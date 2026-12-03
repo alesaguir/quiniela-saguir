@@ -4893,7 +4893,9 @@ async function crearSubagencia() {
 async function cargarSubagencias() {
   try {
     const res = await fetchConRenovacion(
-      `${SUPABASE_URL}/rest/v1/usuarios_roles?rol=neq.superadmin&order=rol.desc,agencia_id.asc`,
+      // Orden fijo: nivel, agencia y nombre (si no, al cambiar un permiso el usuario se movía de lugar,
+      // porque varios tienen la misma agencia y la base los devuelve en cualquier orden)
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?rol=neq.superadmin&order=rol.desc,agencia_id.asc,nombre.asc,user_id.asc`,
       { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } }
     );
     const rows = await res.json();
