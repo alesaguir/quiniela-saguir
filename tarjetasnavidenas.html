@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f0b429">
+<link rel="manifest" href="/quiniela-saguir/manifest.json">
+<link rel="icon" type="image/png" href="/quiniela-saguir/icon-192.png">
+<link rel="apple-touch-icon" href="/quiniela-saguir/icon-192.png">
+<title>Tarjetas Navideñas — Quiniela Saguir</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<!-- Letras de las tarjetas (las mismas de la vista previa y del PDF) -->
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Great+Vibes&family=Kaushan+Script&family=Lora:ital,wght@0,400;0,700;1,400&family=Merienda:wght@500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --bg:#0a0c10; --surface:#111318; --surface2:#191c23;
+    --border:#22262f; --gold:#f0b429; --red:#e63946;
+    --green:#2ec4b6; --text:#e8eaf0; --muted:#6b7280; --radius:12px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+  .login-wrap{flex:1;display:flex;align-items:center;justify-content:center;}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:100%;max-width:380px;}
+  .login-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:2px;color:var(--gold);margin-bottom:6px;}
+  .login-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+  .form-group{margin-bottom:16px;}
+  .form-label{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-bottom:6px;}
+  .form-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:all 0.2s;}
+  .form-input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,180,41,0.1);}
+  textarea.form-input{resize:vertical;min-height:64px;line-height:1.45;}
+  select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%236b7280' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;}
+
+  .btn{padding:12px 20px;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  .btn-primary{background:var(--gold);color:#000;}
+  .btn-primary:hover:not(:disabled){background:#ffd166;}
+  .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+  .btn-ghost:hover:not(:disabled){border-color:var(--gold);}
+  .btn-danger{background:rgba(230,57,70,0.15);color:var(--red);border:1px solid rgba(230,57,70,0.3);}
+  .btn-chico{padding:7px 12px;font-size:12.5px;border-radius:9px;}
+  .btn-ancho{width:100%;}
+  .error-msg{color:var(--red);font-size:13px;margin-top:8px;display:none;}
+
+  .app{display:none;flex-direction:column;min-height:100vh;}
+
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;flex-wrap:wrap;row-gap:10px;}
+  .topbar-logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--gold);}
+  .topbar-logo span{color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;row-gap:10px;}
+  .user-chip{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);}
+
+  .content{padding:24px;max-width:1340px;margin:0 auto;width:100%;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:18px;}
+  .card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);flex-wrap:wrap;gap:8px;}
+  .card-title{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:1px;}
+  .card-title small{font-family:'DM Sans',sans-serif;font-size:12px;letter-spacing:0;color:var(--muted);font-weight:500;}
+  .card-body{padding:18px;}
+  .ayuda{color:var(--muted);font-size:12px;line-height:1.5;}
+
+  .toast{position:fixed;bottom:24px;right:24px;padding:14px 20px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 8px 32px rgba(0,0,0,0.4);transform:translateY(80px);opacity:0;transition:all 0.35s cubic-bezier(0.16,1,0.3,1);z-index:9999;border:1px solid;max-width:360px;pointer-events:none;}
+  .toast.show{transform:translateY(0);opacity:1;}
+  .toast-ok{background:var(--surface);border-color:var(--green);color:var(--green);}
+  .toast-err{background:var(--surface);border-color:var(--red);color:var(--red);}
+
+  .loading{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:spin 0.7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .access-denied{text-align:center;padding:60px 20px;color:var(--muted);line-height:1.6;}
+  .access-denied h2{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;color:var(--text);margin-bottom:10px;}
+
+  /* Resumen */
+  .resumen{display:flex;flex-wrap:wrap;align-items:center;gap:18px 28px;}
+  .total{display:flex;align-items:center;gap:14px;}
+  .total-num{font-family:'Bebas Neue',sans-serif;font-size:58px;line-height:1;color:var(--gold);}
+  .total-txt{font-size:14px;font-weight:600;line-height:1.35;}
+  .total-txt small{display:block;font-weight:400;color:var(--muted);font-size:12px;}
+  .resumen-pdf{display:flex;flex-direction:column;gap:6px;max-width:420px;}
+
+  /* Columnas: listas a la izquierda; vista previa y diseño a la derecha */
+  .grilla{display:grid;grid-template-columns:minmax(0,1fr) 540px;gap:18px;align-items:start;}
+  .col-derecha{position:sticky;top:78px;max-height:calc(100vh - 90px);overflow:auto;border-radius:var(--radius);}
+  @media (max-width: 1150px){
+    .grilla{grid-template-columns:minmax(0,1fr);}
+    .col-derecha{position:static;max-height:none;overflow:visible;}
+  }
+
+  /* Pestañas */
+  .pestanas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+  .pestana{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:8px 14px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;display:inline-flex;gap:8px;align-items:center;}
+  .pestana:hover{border-color:var(--gold);}
+  .pestana.activa{background:var(--gold);color:#000;border-color:var(--gold);}
+  .pestana.oculta{opacity:.55;border-style:dashed;}
+  .pestana.activa.oculta{opacity:.8;}
+  .pestana .cant{background:rgba(255,255,255,.08);border-radius:999px;padding:1px 8px;font-size:12px;}
+  .pestana.activa .cant{background:rgba(0,0,0,.15);}
+  .pestana-agregar{background:transparent;border-style:dashed;color:var(--muted);}
+
+  .acciones{display:flex;gap:6px;flex-wrap:wrap;}
+  .barra{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:12px;}
+  .barra-izq{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+  .aviso{font-size:12.5px;line-height:1.5;border-radius:9px;padding:9px 12px;margin-bottom:12px;}
+  .aviso-oro{color:var(--gold);background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);}
+  .aviso-rojo{color:var(--red);background:rgba(230,57,70,0.08);border:1px solid rgba(230,57,70,0.35);}
+  .conteo{font-size:13px;color:var(--muted);}
+  .conteo b{color:var(--text);}
+
+  /* Lista de personas */
+  .tabla-wrap{overflow-x:auto;}
+  .lista{width:100%;border-collapse:collapse;}
+  .lista th{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;padding:8px 6px;border-bottom:1px solid var(--border);white-space:nowrap;}
+  .lista th.centro,.lista td.centro{text-align:center;}
+  .lista td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.04);font-size:14px;vertical-align:middle;}
+  .lista tr.no-va td.col-nombre,.lista tr.no-va td.col-num{opacity:.45;}
+  .lista tr.en-vista{background:rgba(240,180,41,.07);}
+  .lista input[type=checkbox]{width:18px;height:18px;cursor:pointer;accent-color:var(--gold);}
+  .lista input[type=checkbox]:disabled{cursor:default;}
+  .col-num{width:92px;}
+  .col-chk{width:74px;}
+  .col-acc{width:86px;white-space:nowrap;text-align:right;}
+  .inp{background:transparent;border:1px solid transparent;color:var(--text);border-radius:7px;padding:6px 8px;font:inherit;width:100%;}
+  .inp:hover{border-color:var(--border);}
+  .inp:focus{border-color:var(--gold);outline:none;background:var(--surface2);}
+  .num-fijo{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--gold);padding:0 8px;}
+  .etiq{display:inline-block;font-size:10.5px;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle;white-space:nowrap;}
+  .etiq-rep{color:var(--muted);border:1px solid var(--border);}
+  .etiq-inact{color:var(--gold);border:1px solid rgba(240,180,41,.4);}
+  .btn-ico{background:transparent;border:1px solid transparent;color:var(--muted);border-radius:7px;padding:4px 7px;cursor:pointer;font-size:14px;}
+  .btn-ico:hover{border-color:var(--border);color:var(--text);}
+  .btn-txt{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:5px 9px;cursor:pointer;font-size:12px;}
+  .btn-txt:hover{border-color:var(--gold);}
+  .vacio{color:var(--muted);font-size:13px;padding:14px 4px;}
+
+  .agregar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--border);}
+  .agregar .form-input{padding:9px 11px;}
+  .chk{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:13.5px;}
+  .chk input{width:18px;height:18px;accent-color:var(--gold);cursor:pointer;}
+
+  .inactivas{margin-top:16px;padding-top:12px;border-top:1px dashed var(--border);}
+  .inactivas-tit{font-size:12px;color:var(--muted);margin-bottom:8px;}
+  .inactiva-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;font-size:13.5px;color:var(--muted);}
+
+  /* Vista previa */
+  .vista-marco{width:100%;}
+  #vista{display:block;width:100%;background:#fff;border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.5);}
+  .vista-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;}
+  .vista-etiqueta{font-size:13px;text-align:center;flex:1;line-height:1.35;}
+  .vista-etiqueta small{display:block;color:var(--muted);font-size:11.5px;}
+  .segmento{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden;}
+  .segmento button{background:var(--surface2);border:none;color:var(--muted);padding:6px 11px;font:600 12px 'DM Sans',sans-serif;cursor:pointer;}
+  .segmento button.sel{background:var(--gold);color:#000;}
+
+  /* Diseño y texto */
+  .op-bloque{margin-bottom:14px;}
+  .disenos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .diseno-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 6px;cursor:pointer;font:600 12.5px 'DM Sans',sans-serif;line-height:1.3;}
+  .diseno-btn small{display:block;color:var(--muted);font-weight:400;font-size:11px;}
+  .diseno-btn.sel{border-color:var(--gold);box-shadow:0 0 0 2px rgba(240,180,41,.35);}
+  .fila-op{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;}
+  .estado-op{font-size:12.5px;font-weight:600;}
+
+  /* Ventana para confirmar o escribir */
+  .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:440px;}
+  .modal-titulo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1px;margin-bottom:8px;}
+  .modal-texto{font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;white-space:pre-line;}
+  .modal-botones{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;}
+
+  @media (max-width: 640px) {
+    .topbar{padding:12px 16px;}
+    .topbar-logo{font-size:18px;flex:1 1 100%;}
+    .topbar-right{width:100%;justify-content:flex-start;}
+    .content{padding:14px;}
+    .card-body{padding:14px;}
+    /* En el celular cada persona ocupa dos renglones: el nombre arriba, número y tildes abajo */
+    .lista thead{display:none;}
+    .lista tr{display:grid;grid-template-columns:minmax(70px,110px) auto auto 1fr;grid-template-areas:"nombre nombre nombre nombre" "num flia va acc";align-items:center;column-gap:10px;border-bottom:1px solid var(--border);padding:6px 0;}
+    .lista td{border-bottom:none;padding:2px 4px;width:auto;}
+    .lista td.col-nombre{grid-area:nombre;}
+    .lista td.col-num{grid-area:num;}
+    .lista td.col-chk{display:flex;align-items:center;gap:6px;}
+    .lista td.col-chk[data-et]::before{content:attr(data-et);font-size:11.5px;color:var(--muted);white-space:nowrap;}
+    .lista td.col-flia{grid-area:flia;}
+    .lista td.col-va{grid-area:va;}
+    .lista td.col-acc{grid-area:acc;}
+  }
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="login-wrap">
+  <div class="login-box">
+    <div class="login-title">Tarjetas Navideñas</div>
+    <div class="login-sub">Quiniela Agencia N° 670 · Cajas navideñas</div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="inp-user" type="email" placeholder="tu@email.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="form-input" id="inp-pass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div class="error-msg" id="login-error">Usuario o contraseña incorrectos</div>
+    <br>
+    <button class="btn btn-primary btn-ancho" onclick="login()" id="btn-login">Ingresar</button>
+    <div style="text-align:center;margin-top:16px;">
+      <a href="admin.html" style="font-size:12.5px;color:var(--muted);text-decoration:underline;">← Volver al panel principal</a>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-logo">Quiniela<span>Saguir</span> — Tarjetas Navideñas</div>
+    <div class="topbar-right">
+      <a href="admin.html" class="btn btn-ghost" style="padding:7px 14px;font-size:13px;">← Panel principal</a>
+      <span class="user-chip" id="chip-user">—</span>
+      <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <div id="sin-permiso" style="display:none;" class="access-denied">
+      <h2>Sin acceso a esta sección</h2>
+      <div>Tu usuario no tiene el permiso de Tarjetas Navideñas. Pedile al Superadmin que te lo active en el panel principal.</div>
+    </div>
+
+    <div id="falta-sql" style="display:none;" class="access-denied">
+      <h2>Falta preparar la base de datos</h2>
+      <div>Corré una sola vez el archivo <b>migracion_tarjetas_navidenas.sql</b> en Supabase → SQL Editor, y después volvé a entrar a esta página.</div>
+    </div>
+
+    <div id="error-carga" style="display:none;" class="access-denied">
+      <h2>No se pudieron traer las listas</h2>
+      <div id="error-carga-texto"></div>
+      <button class="btn btn-ghost" style="margin-top:16px;" onclick="initApp()">🔄 Volver a intentar</button>
+    </div>
+
+    <div id="cargando" style="display:none;" class="access-denied">Cargando…</div>
+
+    <div id="contenido" style="display:none;">
+
+      <!-- RESUMEN: cuántas cajas comprar + PDF de todo -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">🎄 Tarjetas navideñas <small id="resumen-anio"></small></div>
+          <button class="btn btn-ghost btn-chico" onclick="actualizarDatos()">🔄 Actualizar</button>
+        </div>
+        <div class="card-body resumen">
+          <div class="total">
+            <div class="total-num" id="total-num">0</div>
+            <div class="total-txt">cajas para comprar<small>Una tarjeta por caja. Suma de todas las pestañas que no están ocultas.</small></div>
+          </div>
+          <div class="resumen-pdf">
+            <button class="btn btn-primary" id="btn-pdf-todo" onclick="generarPDF(false)">📄 Generar PDF de todo</button>
+            <div class="ayuda" id="resumen-hojas"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grilla">
+
+        <!-- IZQUIERDA: pestañas y listas -->
+        <div class="col-izquierda">
+          <div class="pestanas" id="pestanas"></div>
+          <div class="card" id="panel-pestana"></div>
+        </div>
+
+        <!-- DERECHA: vista previa + diseño y texto -->
+        <div class="col-derecha">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">👁 Vista previa</div>
+              <div class="segmento">
+                <button id="vista-modo-tarjeta" class="sel" onclick="cambiarModoVista('tarjeta')">Tarjeta</button>
+                <button id="vista-modo-hoja" onclick="cambiarModoVista('hoja')">Hoja A4</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="aviso-letras" class="aviso aviso-rojo" style="display:none;">
+                No se pudieron cargar las letras de la tarjeta (puede ser internet). La vista previa y el PDF saldrían con otra letra: recargá la página antes de imprimir.
+              </div>
+              <div class="vista-marco" id="vista-marco"><canvas id="vista"></canvas></div>
+              <div class="vista-nav">
+                <button class="btn btn-ghost btn-chico" id="vista-ant" onclick="moverVista(-1)" title="Anterior">◀</button>
+                <div class="vista-etiqueta" id="vista-etiqueta">—</div>
+                <button class="btn btn-ghost btn-chico" id="vista-sig" onclick="moverVista(1)" title="Siguiente">▶</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🎨 Diseño y texto <small>— igual para todas las tarjetas</small></div>
+            </div>
+            <div class="card-body">
+              <div class="op-bloque">
+                <label class="form-label">Diseño</label>
+                <div class="disenos">
+                  <button class="diseno-btn" data-diseno="1" onclick="cambiarOpcion('diseno', 1)">1 · Clásica<small>campanas y chimenea</small></button>
+                  <button class="diseno-btn" data-diseno="2" onclick="cambiarOpcion('diseno', 2)">2 · Felices Fiestas<small>Navidad, Año Nuevo, Reyes</small></button>
+                  <button class="diseno-btn" data-diseno="3" onclick="cambiarOpcion('diseno', 3)">3 · Guirnalda<small>guirnalda y acebo</small></button>
+                </div>
+              </div>
+              <div class="op-bloque fila-op">
+                <label class="chk"><input type="radio" name="op-color" id="op-color-si" onchange="cambiarOpcion('a_color', true)"> A color</label>
+                <label class="chk"><input type="radio" name="op-color" id="op-color-no" onchange="cambiarOpcion('a_color', false)"> Blanco y negro</label>
+              </div>
+              <div class="op-bloque">
+                <label class="chk"><input type="checkbox" id="op-borde" onchange="cambiarOpcion('con_borde', this.checked)"> Borde punteado alrededor de cada tarjeta</label>
+              </div>
+              <div class="op-bloque">
+                <label class="chk" style="margin-bottom:8px;"><input type="checkbox" id="op-con-titulo" onchange="cambiarOpcion('con_titulo', this.checked)"> Título arriba del nombre</label>
+                <input class="form-input" id="op-titulo" maxlength="60" oninput="cambiarOpcion('titulo', this.value)">
+              </div>
+              <div class="op-bloque">
+                <label class="form-label">Texto</label>
+                <textarea class="form-input" id="op-cuerpo" rows="3" maxlength="400" oninput="cambiarOpcion('cuerpo', this.value)"></textarea>
+              </div>
+              <div class="op-bloque">
+                <label class="form-label">Línea del año</label>
+                <input class="form-input" id="op-linea-anio" maxlength="120" oninput="cambiarOpcion('linea_anio', this.value)">
+                <div class="ayuda" id="ayuda-anio" style="margin-top:5px;"></div>
+              </div>
+              <div class="op-bloque">
+                <label class="form-label">Antes de la firma</label>
+                <input class="form-input" id="op-deseos" maxlength="80" oninput="cambiarOpcion('deseos', this.value)">
+              </div>
+              <div class="op-bloque">
+                <label class="form-label">Firma</label>
+                <input class="form-input" id="op-firma" maxlength="80" oninput="cambiarOpcion('firma', this.value)">
+              </div>
+              <div id="op-guardar" style="display:none;">
+                <div class="fila-op">
+                  <button class="btn btn-primary btn-chico" id="btn-guardar-op" onclick="guardarOpciones()">💾 Guardar como predeterminado</button>
+                  <button class="btn btn-ghost btn-chico" id="btn-deshacer-op" onclick="deshacerOpciones()">↺ Volver a lo guardado</button>
+                  <span class="estado-op" id="estado-op"></span>
+                </div>
+                <div class="ayuda" style="margin-top:8px;">Lo que cambies se ve al instante en la vista previa y sale así en el PDF. Guardalo para que quede así la próxima vez.</div>
+              </div>
+              <div id="op-solo-ver" class="ayuda" style="display:none;">Podés probar diseños y textos para ver e imprimir. Guardarlos como predeterminados lo puede hacer solo quien tiene el permiso de editar.</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-fondo" id="modal">
+  <div class="modal">
+    <div class="modal-titulo" id="modal-titulo"></div>
+    <div class="modal-texto" id="modal-texto"></div>
+    <input class="form-input" id="modal-input" maxlength="60" style="display:none;">
+    <div class="modal-botones">
+      <button class="btn btn-ghost btn-chico" id="modal-cancelar">Cancelar</button>
+      <button class="btn btn-primary btn-chico" id="modal-aceptar">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
+
+let usuarioActual = null;
+let puedeEditar = false;
+
+// Todo lo que se trae de la base, y lo que se está mirando
+const E = {
+  config: null,      // texto y opciones guardados (tarjetas_config)
+  op: null,          // texto y opciones en pantalla (pueden no estar guardados todavía)
+  pestanas: [],      // tarjetas_pestanas
+  personas: [],      // tarjetas_personas (cargadas a mano)
+  marcas: {},        // tarjetas_subagentes: marcas de cada subagente de la 670, por número
+  subs670: [],       // subagentes de la 670 que figuran en reportes (sin la 670-00)
+  subsError: null,   // si no se pudo traer la lista de reportes
+  actual: null,      // pestaña elegida
+  vista: { modo: 'tarjeta', idx: 0 },
+  generando: false
+};
+
+const CONFIG_DEFECTO = {
+  titulo: 'Felices Fiestas',
+  cuerpo: 'Que esta navidad abra todas las puertas de un maravilloso año que ya comienza....',
+  linea_anio: '¡ FELIZ NAVIDAD Y UN BUEN AÑO [AÑO] !',
+  deseos: 'Son los deseos de',
+  firma: '“QUINIELA SAGUIR”',
+  diseno: 1, a_color: true, con_borde: true, con_titulo: false
+};
+const CAMPOS_CONFIG = Object.keys(CONFIG_DEFECTO);
+
+const $ = id => document.getElementById(id);
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+// Para pasar un texto como parámetro dentro de onclick="..."
+function arg(s) { return esc(JSON.stringify(String(s))); }
+
+function showToast(msg, tipo = 'ok') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${tipo} show`;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => t.classList.remove('show'), tipo === 'err' ? 5000 : 3200);
+}
+
+// =====================
+// LOGIN / SESIÓN
+// =====================
+async function login() {
+  const email = $('inp-user').value.trim();
+  const pass = $('inp-pass').value;
+  const btn = $('btn-login');
+  btn.innerHTML = '<div class="loading"></div> Ingresando...';
+  btn.disabled = true;
+
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.access_token) {
+      mostrarErrorLogin('Usuario o contraseña incorrectos');
+      return;
+    }
+
+    // select=* : si todavía no se corrió el SQL, los permisos nuevos no existen y no se rompe el ingreso
+    const rolRes = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${data.user.id}&select=*`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${data.access_token}` } }
+    );
+    const rolData = await rolRes.json();
+
+    if (!Array.isArray(rolData) || rolData.length === 0 || !rolData[0].activo) {
+      mostrarErrorLogin('Usuario sin acceso al sistema.');
+      return;
+    }
+
+    const r = rolData[0];
+    usuarioActual = {
+      user_id: data.user.id,
+      nombre: r.nombre,
+      rol: r.rol,
+      agencia_id: r.agencia_id || '670-00',
+      puede_ver_tarjetas: r.puede_ver_tarjetas === true,
+      puede_editar_tarjetas: r.puede_editar_tarjetas === true,
+      email: email,
+      token: data.access_token,
+      refreshToken: data.refresh_token
+    };
+
+    iniciarRenovacionSesion();
+
+    $('login-wrap').style.display = 'none';
+    $('app').style.display = 'flex';
+    $('chip-user').textContent = usuarioActual.nombre + (usuarioActual.rol === 'superadmin' ? ' ⬟' : '');
+
+    // "Editar" incluye "ver e imprimir". El Superadmin entra siempre.
+    puedeEditar = usuarioActual.rol === 'superadmin' || usuarioActual.puede_editar_tarjetas;
+    const puedeVer = puedeEditar || usuarioActual.puede_ver_tarjetas;
+    mostrarSolo(puedeVer ? 'cargando' : 'sin-permiso');
+    if (puedeVer) await initApp();
+  } catch (e) {
+    console.error(e);
+    mostrarErrorLogin('Ocurrió un error de conexión.');
+  }
+  btn.innerHTML = 'Ingresar';
+  btn.disabled = false;
+}
+
+function mostrarErrorLogin(msg) {
+  const err = $('login-error');
+  err.textContent = msg;
+  err.style.display = 'block';
+  $('btn-login').innerHTML = 'Ingresar';
+  $('btn-login').disabled = false;
+}
+
+let renovacionSesionTimer = null;
+
+function iniciarRenovacionSesion() {
+  if (renovacionSesionTimer) clearInterval(renovacionSesionTimer);
+  renovacionSesionTimer = setInterval(renovarSesion, 20 * 60 * 1000);
+}
+
+function detenerRenovacionSesion() {
+  if (renovacionSesionTimer) { clearInterval(renovacionSesionTimer); renovacionSesionTimer = null; }
+}
+
+async function renovarSesion() {
+  if (!usuarioActual || !usuarioActual.refreshToken) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: usuarioActual.refreshToken })
+    });
+    const data = await res.json();
+    if (res.ok && data.access_token) {
+      usuarioActual.token = data.access_token;
+      usuarioActual.refreshToken = data.refresh_token || usuarioActual.refreshToken;
+    }
+  } catch (e) { console.error('Error de red al renovar la sesión', e); }
+}
+
+async function fetchConRenovacion(url, opciones) {
+  let res = await fetch(url, opciones);
+  if (res.status === 401 && usuarioActual?.refreshToken) {
+    await renovarSesion();
+    const opcionesRenovadas = {
+      ...opciones,
+      headers: { ...(opciones.headers || {}), 'Authorization': `Bearer ${usuarioActual.token}` }
+    };
+    res = await fetch(url, opcionesRenovadas);
+  }
+  return res;
+}
+
+async function logout() {
+  if (hayCambiosSinGuardar() && !(await dialogo({ titulo: 'Cambios sin guardar', texto: 'Cambiaste el diseño o el texto y no lo guardaste. Si salís, se pierde.', aceptar: 'Salir igual' }))) return;
+  detenerRenovacionSesion();
+  if (usuarioActual && usuarioActual.token) {
+    await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
+    }).catch(() => {});
+  }
+  usuarioActual = null;
+  puedeEditar = false;
+  E.config = null; E.op = null;
+  $('login-wrap').style.display = 'flex';
+  $('app').style.display = 'none';
+  $('inp-pass').value = '';
+  $('inp-user').value = '';
+  $('login-error').style.display = 'none';
+}
+
+async function registrarActividad(accion, detalle) {
+  try {
+    const dispositivo = `${navigator.platform} — ${navigator.userAgent.split('(')[1]?.split(')')[0] || 'Desconocido'}`.substring(0, 100);
+    await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/actividad_log`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify([{ usuario: usuarioActual.nombre, accion, detalle, dispositivo }])
+    });
+  } catch (e) { console.error('No se pudo registrar actividad', e); }
+}
+
+// Llamada a la base. Si falla, tira un error con el mensaje de Supabase.
+async function api(ruta, { method = 'GET', body, prefer } = {}) {
+  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (prefer) headers['Prefer'] = prefer;
+  const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const txt = await res.text();
+  let data = null;
+  if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+  if (!res.ok) {
+    const err = new Error((data && (data.message || data.hint)) || `Error ${res.status}`);
+    err.status = res.status;
+    err.code = data && data.code;
+    throw err;
+  }
+  return data;
+}
+
+// Cambios: se pide que devuelva lo que cambió, para saber si de verdad se guardó
+async function apiCambiar(ruta, method, body, combinar = false) {
+  const prefer = (combinar ? 'resolution=merge-duplicates,' : '') + 'return=representation';
+  const filas = await api(ruta, { method, body, prefer });
+  if (!Array.isArray(filas) || filas.length === 0) {
+    const err = new Error('No se guardó');
+    err.code = 'sin-filas';
+    throw err;
+  }
+  return filas;
+}
+
+function sello() {
+  return { actualizado_en: new Date().toISOString(), actualizado_por: usuarioActual.nombre };
+}
+
+function textoError(e) {
+  if (!e) return 'error desconocido';
+  if (e.code === '42501' || e.code === 'sin-filas' || e.status === 403) return 'no tenés permiso para cambiar esto (o ya no existe: tocá 🔄 Actualizar)';
+  if (e instanceof TypeError) return 'sin conexión';
+  return e.message || 'error desconocido';
+}
+function errorGuardar(e) {
+  console.error(e);
+  showToast('❌ No se pudo guardar: ' + textoError(e), 'err');
+}
+
+// Falta correr el SQL (la tabla o la función todavía no existen)
+function esFaltaSQL(e) {
+  return !!e && (e.status === 404 || ['42P01', 'PGRST205', 'PGRST202', '42883', '42703'].includes(e.code));
+}
+
+function mostrarSolo(id) {
+  ['sin-permiso', 'falta-sql', 'error-carga', 'cargando', 'contenido'].forEach(x => { $(x).style.display = x === id ? 'block' : 'none'; });
+}
+
+// =====================
+// CARGA
+// =====================
+async function initApp() {
+  mostrarSolo('cargando');
+  try {
+    await cargarTodo();
+  } catch (e) {
+    console.error(e);
+    if (esFaltaSQL(e)) { mostrarSolo('falta-sql'); return; }
+    $('error-carga-texto').textContent = textoError(e);
+    mostrarSolo('error-carga');
+    return;
+  }
+  $('op-guardar').style.display = puedeEditar ? 'block' : 'none';
+  $('op-solo-ver').style.display = puedeEditar ? 'none' : 'block';
+  mostrarSolo('contenido');
+  pintarOpciones();
+  refrescar();
+  fuentesListas().then(ok => { $('aviso-letras').style.display = ok ? 'none' : 'block'; programarVista(); });
+}
+
+// 5 consultas en total, todas juntas
+async function cargarTodo() {
+  const [cfg, pestanas, personas, marcas, subs] = await Promise.all([
+    api('tarjetas_config?id=eq.1&select=*'),
+    api('tarjetas_pestanas?select=*&order=orden.asc,id.asc'),
+    api('tarjetas_personas?select=*&order=id.asc'),
+    api('tarjetas_subagentes?select=*'),
+    api('rpc/tarjetas_subagencias_670', { method: 'POST', body: {} }).catch(e => ({ __error: e }))
+  ]);
+  if (subs && subs.__error && esFaltaSQL(subs.__error)) throw subs.__error;
+
+  const guardada = {};
+  const fila = (cfg && cfg[0]) || {};
+  CAMPOS_CONFIG.forEach(k => { guardada[k] = (fila[k] === undefined || fila[k] === null) ? CONFIG_DEFECTO[k] : fila[k]; });
+  guardada.diseno = [1, 2, 3].includes(Number(guardada.diseno)) ? Number(guardada.diseno) : 1;
+  const habiaCambios = hayCambiosSinGuardar();
+  E.config = guardada;
+  if (!habiaCambios) E.op = { ...guardada };   // si estaba probando algo sin guardar, no se lo piso
+
+  E.pestanas = ordenarPestanas(pestanas || []);
+  E.personas = personas || [];
+  E.marcas = {};
+  (marcas || []).forEach(m => { E.marcas[m.agencia_id] = m; });
+  if (subs && subs.__error) { E.subs670 = []; E.subsError = subs.__error; }
+  else { E.subs670 = subs || []; E.subsError = null; }
+
+  if (!E.pestanas.some(p => p.id === E.actual)) {
+    const primera = E.pestanas.find(p => !p.oculta) || E.pestanas[0];
+    E.actual = primera ? primera.id : null;
+    E.vista.idx = 0;
+  }
+}
+
+async function actualizarDatos() {
+  try {
+    await cargarTodo();
+    pintarOpciones();
+    refrescar();
+    showToast('✅ Listas actualizadas');
+  } catch (e) {
+    showToast('❌ No se pudo actualizar: ' + textoError(e), 'err');
+  }
+}
+
+function ordenarPestanas(lista) {
+  return lista.slice().sort((a, b) => (a.orden - b.orden) || (a.id - b.id));
+}
+
+// =====================
+// LISTAS Y CONTEO
+// =====================
+const colNombre = new Intl.Collator('es', { sensitivity: 'base' });
+const colNumero = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+
+function pestanaActual() { return E.pestanas.find(p => p.id === E.actual) || null; }
+
+// Todas las personas de una pestaña (vayan o no este año), ya ordenadas
+function itemsDePestana(p) {
+  const lista = [];
+  if (p.es_670) {
+    for (const s of E.subs670) {
+      const m = E.marcas[s.agencia_id] || {};
+      if (!s.activa && m.incluir_inactiva !== true) continue;
+      const nombre = (s.nombre_titular || '').trim();
+      lista.push({
+        tipo: 'sub', clave: 's:' + s.agencia_id, agencia_id: s.agencia_id, numero: s.agencia_id,
+        nombre: nombre || `SUBAGENCIA ${s.agencia_id}`, sinNombre: !nombre,
+        con_flia: m.con_flia !== false, va: m.va !== false, inactiva: !s.activa
+      });
+    }
+  }
+  for (const x of E.personas) {
+    if (x.pestana_id !== p.id) continue;
+    lista.push({ tipo: 'persona', clave: 'p:' + x.id, id: x.id, numero: (x.numero || '').trim(), nombre: x.nombre, con_flia: x.con_flia, va: x.va });
+  }
+  return ordenarItems(lista, p.ordenar_por);
+}
+
+// Por número de subagencia (los que no tienen número van al final, por nombre) o por nombre
+function ordenarItems(lista, por) {
+  return lista.slice().sort((a, b) => {
+    if (por === 'numero') {
+      const an = !!a.numero, bn = !!b.numero;
+      if (an !== bn) return an ? -1 : 1;
+      if (an) { const c = colNumero.compare(a.numero, b.numero); if (c) return c; }
+    }
+    return colNombre.compare(a.nombre, b.nombre) || colNumero.compare(a.numero || '', b.numero || '');
+  });
+}
+
+// Las tarjetas que se imprimen de una pestaña (solo las tildadas en "Va este año")
+function tarjetasDe(p) { return itemsDePestana(p).filter(i => i.va); }
+
+// Subagentes de la 670 inactivos en reportes que no se incluyeron a mano
+function inactivas670() {
+  return E.subs670.filter(s => !s.activa && !(E.marcas[s.agencia_id] && E.marcas[s.agencia_id].incluir_inactiva === true));
+}
+
+// El nombre tal como sale en la tarjeta
+function nombreEnTarjeta(it) {
+  const n = String(it.nombre || '').trim().replace(/\s+/g, ' ');
+  if (!it.con_flia || /\bY\s+(FLIA|FAMILIA)\b/i.test(n)) return n;
+  return n + ' Y FLIA.';
+}
+
+// El año que va en la tarjeta: el siguiente al de hoy (el día que se genera el PDF)
+function anioTarjeta() { return new Date().getFullYear() + 1; }
+function reemplazarAnio(txt, anio) { return String(txt || '').replace(/\[(AÑO|ANO|ANIO)\]/giu, String(anio)); }
+
+// =====================
+// PANTALLA
+// =====================
+function refrescar() {
+  pintarResumen();
+  pintarPestanas();
+  pintarPanel();
+  programarVista();
+}
+
+function pintarResumen() {
+  const visibles = E.pestanas.filter(p => !p.oculta);
+  let total = 0, hojas = 0;
+  visibles.forEach(p => { const n = tarjetasDe(p).length; total += n; hojas += Math.ceil(n / 3); });
+  $('total-num').textContent = total;
+  $('resumen-anio').textContent = `— año ${anioTarjeta()}`;
+  const ocultas = E.pestanas.length - visibles.length;
+  $('resumen-hojas').textContent = total
+    ? `${hojas} ${hojas === 1 ? 'hoja' : 'hojas'} A4: 3 tarjetas por hoja y cada pestaña empieza en una hoja nueva.` +
+      (ocultas ? ` ${ocultas === 1 ? 'La pestaña oculta no sale' : 'Las pestañas ocultas no salen'}.` : '')
+    : 'No hay tarjetas para imprimir.';
+  $('btn-pdf-todo').disabled = E.generando || total === 0;
+}
+
+function pintarPestanas() {
+  const cont = $('pestanas');
+  cont.innerHTML = E.pestanas.map(p => {
+    const n = tarjetasDe(p).length;
+    return `<button class="pestana${p.id === E.actual ? ' activa' : ''}${p.oculta ? ' oculta' : ''}" onclick="elegirPestana(${p.id})"
+      title="${p.oculta ? 'Oculta: no suma ni se imprime' : n + ' tarjetas'}">${p.oculta ? '🙈 ' : ''}${esc(p.nombre)} <span class="cant">${p.oculta ? 'oculta' : n}</span></button>`;
+  }).join('') + (puedeEditar ? `<button class="pestana pestana-agregar" onclick="agregarPestana()">➕ Agregar pestaña</button>` : '');
+}
+
+function elegirPestana(id) {
+  if (E.actual === id) return;
+  E.actual = id;
+  E.vista.idx = 0;
+  refrescar();
+}
+
+function pintarPanel() {
+  const cont = $('panel-pestana');
+  const p = pestanaActual();
+  // Lo que se estaba escribiendo para agregar a alguien no se pierde al redibujar
+  const previo = $('nuevo-nombre') ? {
+    pestana: Number($('nuevo-nombre').dataset.pestana), nombre: $('nuevo-nombre').value, numero: $('nuevo-numero').value,
+    flia: $('nuevo-flia').checked, foco: document.activeElement && document.activeElement.id
+  } : null;
+
+  if (!p) {
+    cont.innerHTML = `<div class="card-body vacio">No hay pestañas.${puedeEditar ? ' Tocá «➕ Agregar pestaña».' : ''}</div>`;
+    return;
+  }
+  const items = itemsDePestana(p);
+  const van = items.filter(i => i.va).length;
+  const enVista = tarjetasDe(p)[E.vista.idx];
+  const idx = E.pestanas.indexOf(p);
+
+  let h = `<div class="card-header">
+    <div class="card-title">${p.oculta ? '🙈 ' : ''}${esc(p.nombre)}${p.es_670 ? ' <small>— subagentes de reportes + los que agregues</small>' : ''}</div>`;
+  if (puedeEditar) {
+    h += `<div class="acciones">
+      <button class="btn btn-ghost btn-chico" onclick="renombrarPestana()">✏️ Renombrar</button>
+      <button class="btn btn-ghost btn-chico" onclick="moverPestana(-1)" ${idx <= 0 ? 'disabled' : ''} title="Mover a la izquierda">◀</button>
+      <button class="btn btn-ghost btn-chico" onclick="moverPestana(1)" ${idx >= E.pestanas.length - 1 ? 'disabled' : ''} title="Mover a la derecha">▶</button>
+      <button class="btn btn-ghost btn-chico" onclick="ocultarPestana()">${p.oculta ? '👁 Mostrar' : '🙈 Ocultar'}</button>
+      ${p.es_670 ? '' : `<button class="btn btn-danger btn-chico" onclick="borrarPestana()">🗑 Borrar</button>`}
+    </div>`;
+  }
+  h += `</div><div class="card-body">`;
+
+  if (p.oculta) {
+    h += `<div class="aviso aviso-oro">Esta pestaña está oculta: no suma al total y no sale en el PDF. La lista queda guardada.${puedeEditar ? ' Para que vuelva a contar, tocá «👁 Mostrar».' : ''}</div>`;
+  }
+  if (p.es_670 && E.subsError) {
+    h += `<div class="aviso aviso-rojo">No se pudo traer la lista de subagentes de reportes (${esc(textoError(E.subsError))}). Tocá 🔄 Actualizar.</div>`;
+  }
+
+  h += `<div class="barra">
+    <div class="barra-izq">
+      <span class="conteo">Van este año: <b>${van}</b>${items.length !== van ? ` de ${items.length}` : ''}</span>
+      ${puedeEditar
+        ? `<label class="conteo" style="display:inline-flex;align-items:center;gap:6px;">Ordenar por
+            <select class="form-input" style="width:auto;padding:6px 30px 6px 10px;font-size:13px;" onchange="cambiarOrden(this.value)">
+              <option value="numero" ${p.ordenar_por === 'numero' ? 'selected' : ''}>N° de subagencia</option>
+              <option value="nombre" ${p.ordenar_por === 'nombre' ? 'selected' : ''}>Nombre</option>
+            </select></label>`
+        : `<span class="conteo">Ordenada por ${p.ordenar_por === 'numero' ? 'N° de subagencia' : 'nombre'}</span>`}
+    </div>
+    <button class="btn btn-primary btn-chico btn-pdf-pestana" onclick="generarPDF(true)" ${E.generando || p.oculta || van === 0 ? 'disabled' : ''}
+      title="${p.oculta ? 'Está oculta: mostrala para imprimirla' : ''}">📄 Generar PDF de esta pestaña</button>
+  </div>`;
+
+  if (!items.length) {
+    h += `<div class="vacio">Esta pestaña no tiene a nadie todavía.${puedeEditar ? ' Agregalos abajo.' : ''}</div>`;
+  } else {
+    h += `<div class="tabla-wrap"><table class="lista"><thead><tr>
+      <th class="col-num">N°</th><th>Nombre</th><th class="col-chk centro">Y FLIA.</th><th class="col-chk centro">Va este año</th><th class="col-acc"></th>
+    </tr></thead><tbody>`;
+    for (const it of items) h += filaItem(it, enVista && enVista.clave === it.clave);
+    h += `</tbody></table></div>`;
+  }
+
+  if (p.es_670) {
+    const inact = inactivas670();
+    if (inact.length) {
+      h += `<div class="inactivas"><div class="inactivas-tit">Subagencias inactivas en reportes — no salen. Si alguna tiene que llevar tarjeta igual, incluila:</div>`;
+      for (const s of inact) {
+        h += `<div class="inactiva-fila"><span><span class="num-fijo">${esc(s.agencia_id)}</span>${esc((s.nombre_titular || '').trim() || '(sin nombre en reportes)')}</span>
+          ${puedeEditar ? `<button class="btn-txt" onclick="incluirInactiva(${arg(s.agencia_id)}, true)">➕ Incluir</button>` : ''}</div>`;
+      }
+      h += `</div>`;
+    }
+  }
+
+  if (puedeEditar) {
+    h += `<div class="agregar">
+      <input class="form-input" id="nuevo-nombre" data-pestana="${p.id}" style="flex:1 1 220px;" maxlength="80" placeholder="Nombre (sin «Y FLIA.»)" onkeydown="if(event.key==='Enter')agregarPersona()">
+      <input class="form-input" id="nuevo-numero" style="flex:0 1 130px;" maxlength="20" placeholder="N° (si tiene)" onkeydown="if(event.key==='Enter')agregarPersona()">
+      <label class="chk"><input type="checkbox" id="nuevo-flia" checked> Y FLIA.</label>
+      <button class="btn btn-ghost btn-chico" onclick="agregarPersona()">➕ Agregar</button>
+    </div>`;
+    if (p.es_670) h += `<div class="ayuda" style="margin-top:8px;">Los subagentes salen solos de reportes, con el nombre del titular tal cual está ahí. Acá agregás a los que no son subagentes (por ejemplo, empleados).</div>`;
+  }
+  h += `</div>`;
+  cont.innerHTML = h;
+
+  if (previo && previo.pestana === p.id && $('nuevo-nombre')) {
+    $('nuevo-nombre').value = previo.nombre;
+    $('nuevo-numero').value = previo.numero;
+    $('nuevo-flia').checked = previo.flia;
+    if (previo.foco === 'nuevo-nombre' || previo.foco === 'nuevo-numero') $(previo.foco).focus();
+  }
+}
+
+function filaItem(it, enVista) {
+  const ed = puedeEditar;
+  const k = arg(it.clave);
+  let num, nom, acc = '';
+  if (it.tipo === 'persona') {
+    num = ed ? `<input class="inp" value="${esc(it.numero)}" maxlength="20" placeholder="—" onchange="cambiarNumero(${it.id}, this)">` : `<span class="num-fijo">${esc(it.numero || '—')}</span>`;
+    nom = ed ? `<input class="inp" value="${esc(it.nombre)}" maxlength="80" onchange="cambiarNombre(${it.id}, this)">` : `<span style="padding:0 8px;">${esc(it.nombre)}</span>`;
+    if (ed) acc = `<button class="btn-ico" title="Borrar de la lista" onclick="borrarPersona(${it.id})">🗑</button>`;
+  } else {
+    num = `<span class="num-fijo">${esc(it.numero)}</span>`;
+    nom = `<span style="padding:0 8px;">${esc(it.nombre)}</span><span class="etiq etiq-rep" title="El nombre sale de reportes (titular)">reportes</span>` +
+      (it.sinNombre ? `<span class="etiq etiq-inact">sin nombre en reportes</span>` : '') +
+      (it.inactiva ? `<span class="etiq etiq-inact">inactiva en reportes</span>` : '');
+    if (ed && it.inactiva) acc = `<button class="btn-txt" title="Que no figure más" onclick="incluirInactiva(${arg(it.agencia_id)}, false)">Quitar</button>`;
+  }
+  const ver = it.va ? `<button class="btn-ico" title="Ver en la vista previa" onclick="verEnVista(${k})">👁</button>` : '';
+  return `<tr class="${it.va ? '' : 'no-va'}${enVista ? ' en-vista' : ''}">
+    <td class="col-num">${num}</td>
+    <td class="col-nombre">${nom}</td>
+    <td class="col-chk col-flia centro" data-et="Y FLIA."><input type="checkbox" ${it.con_flia ? 'checked' : ''} ${ed ? '' : 'disabled'} title="Agregar «Y FLIA.» al nombre" onchange="cambiarMarca(${k}, 'con_flia', this.checked)"></td>
+    <td class="col-chk col-va centro" data-et="Va este año"><input type="checkbox" ${it.va ? 'checked' : ''} ${ed ? '' : 'disabled'} title="Si no va este año, queda guardado igual" onchange="cambiarMarca(${k}, 'va', this.checked)"></td>
+    <td class="col-acc">${ver}${acc}</td>
+  </tr>`;
+}
+
+// =====================
+// CAMBIOS EN LAS LISTAS
+// =====================
+async function cambiarMarca(clave, campo, valor) {
+  if (!puedeEditar) return;
+  if (clave.startsWith('p:')) {
+    const id = Number(clave.slice(2));
+    const x = E.personas.find(r => r.id === id);
+    if (!x) return;
+    const antes = x[campo];
+    x[campo] = valor;
+    refrescar();
+    try {
+      await apiCambiar(`tarjetas_personas?id=eq.${id}`, 'PATCH', { [campo]: valor, ...sello() });
+    } catch (e) { x[campo] = antes; refrescar(); errorGuardar(e); }
+  } else {
+    await guardarMarcaSub(clave.slice(2), { [campo]: valor });
+  }
+}
+
+// Marcas de un subagente de la 670 (no toca reportes: se guardan aparte)
+async function guardarMarcaSub(agencia, cambios) {
+  const previo = E.marcas[agencia] ? { ...E.marcas[agencia] } : null;
+  const base = previo || { con_flia: true, va: true, incluir_inactiva: false };
+  const fila = {
+    agencia_id: agencia, con_flia: base.con_flia !== false, va: base.va !== false, incluir_inactiva: base.incluir_inactiva === true,
+    ...cambios, ...sello()
+  };
+  E.marcas[agencia] = fila;
+  refrescar();
+  try {
+    await apiCambiar('tarjetas_subagentes?on_conflict=agencia_id', 'POST', [fila], true).catch(async e => {
+      if (e.code !== 'sin-filas') throw e;
+      return apiCambiar(`tarjetas_subagentes?agencia_id=eq.${encodeURIComponent(agencia)}`, 'PATCH', fila);
+    });
+  } catch (e) {
+    if (previo) E.marcas[agencia] = previo; else delete E.marcas[agencia];
+    refrescar();
+    errorGuardar(e);
+  }
+}
+
+async function incluirInactiva(agencia, incluir) {
+  if (!puedeEditar) return;
+  await guardarMarcaSub(agencia, incluir ? { incluir_inactiva: true, va: true } : { incluir_inactiva: false });
+}
+
+function limpiarTexto(v) { return String(v || '').trim().replace(/\s+/g, ' '); }
+
+async function cambiarNombre(id, input) {
+  const x = E.personas.find(r => r.id === id);
+  if (!x || !puedeEditar) return;
+  const v = limpiarTexto(input.value);
+  if (!v) { input.value = x.nombre; showToast('❌ El nombre no puede quedar vacío. Si no va este año, destildá «Va este año».', 'err'); return; }
+  if (v === x.nombre) { input.value = v; return; }
+  const antes = x.nombre;
+  x.nombre = v;
+  refrescar();
+  try {
+    await apiCambiar(`tarjetas_personas?id=eq.${id}`, 'PATCH', { nombre: v, ...sello() });
+    showToast('✅ Nombre guardado');
+  } catch (e) { x.nombre = antes; refrescar(); errorGuardar(e); }
+}
+
+async function cambiarNumero(id, input) {
+  const x = E.personas.find(r => r.id === id);
+  if (!x || !puedeEditar) return;
+  const v = limpiarTexto(input.value) || null;
+  if (v === (x.numero || null)) { input.value = v || ''; return; }
+  const antes = x.numero;
+  x.numero = v;
+  refrescar();
+  try {
+    await apiCambiar(`tarjetas_personas?id=eq.${id}`, 'PATCH', { numero: v, ...sello() });
+    showToast('✅ Número guardado');
+  } catch (e) { x.numero = antes; refrescar(); errorGuardar(e); }
+}
+
+async function agregarPersona() {
+  const p = pestanaActual();
+  if (!p || !puedeEditar) return;
+  const nombre = limpiarTexto($('nuevo-nombre').value);
+  const numero = limpiarTexto($('nuevo-numero').value) || null;
+  const conFlia = $('nuevo-flia').checked;
+  if (!nombre) { showToast('❌ Escribí el nombre', 'err'); $('nuevo-nombre').focus(); return; }
+  try {
+    const filas = await apiCambiar('tarjetas_personas', 'POST', [{ pestana_id: p.id, nombre, numero, con_flia: conFlia, va: true, ...sello() }]);
+    E.personas.push(filas[0]);
+    $('nuevo-nombre').value = '';
+    $('nuevo-numero').value = '';
+    $('nuevo-flia').checked = true;
+    refrescar();
+    $('nuevo-nombre').focus();
+    showToast(`✅ ${nombre} agregado a ${p.nombre}`);
+  } catch (e) { errorGuardar(e); }
+}
+
+async function borrarPersona(id) {
+  const x = E.personas.find(r => r.id === id);
+  if (!x || !puedeEditar) return;
+  const ok = await dialogo({
+    titulo: 'Borrar de la lista',
+    texto: `¿Borrar a ${x.nombre} de la lista? Ya no queda guardado para el año que viene.\n\nSi solo no va este año, mejor destildá «Va este año».`,
+    aceptar: '🗑 Borrar', peligro: true
+  });
+  if (!ok) return;
+  try {
+    await apiCambiar(`tarjetas_personas?id=eq.${id}`, 'DELETE');
+    E.personas = E.personas.filter(r => r.id !== id);
+    refrescar();
+    showToast('✅ Borrado de la lista');
+    const p = E.pestanas.find(q => q.id === x.pestana_id);
+    registrarActividad('Tarjetas navideñas', `Borró a ${x.nombre} de la pestaña ${p ? p.nombre : ''}`);
+  } catch (e) { errorGuardar(e); }
+}
+
+// =====================
+// PESTAÑAS
+// =====================
+async function agregarPestana() {
+  if (!puedeEditar) return;
+  const nombre = limpiarTexto(await dialogo({ titulo: 'Nueva pestaña', texto: 'Nombre de la pestaña (por ejemplo, «Agencia 192»):', conInput: true, aceptar: 'Agregar' }));
+  if (!nombre) return;
+  const orden = E.pestanas.reduce((m, p) => Math.max(m, p.orden || 0), 0) + 1;
+  try {
+    const filas = await apiCambiar('tarjetas_pestanas', 'POST', [{ nombre, orden, oculta: false, ordenar_por: 'nombre', ...sello() }]);
+    E.pestanas = ordenarPestanas([...E.pestanas, filas[0]]);
+    E.actual = filas[0].id;
+    E.vista.idx = 0;
+    refrescar();
+    showToast(`✅ Pestaña «${nombre}» agregada`);
+  } catch (e) { errorGuardar(e); }
+}
+
+async function renombrarPestana() {
+  const p = pestanaActual();
+  if (!p || !puedeEditar) return;
+  const nombre = limpiarTexto(await dialogo({ titulo: 'Renombrar pestaña', texto: 'Nuevo nombre:', conInput: true, valor: p.nombre, aceptar: 'Guardar' }));
+  if (!nombre || nombre === p.nombre) return;
+  const antes = p.nombre;
+  p.nombre = nombre;
+  refrescar();
+  try {
+    await apiCambiar(`tarjetas_pestanas?id=eq.${p.id}`, 'PATCH', { nombre, ...sello() });
+    showToast('✅ Pestaña renombrada');
+  } catch (e) { p.nombre = antes; refrescar(); errorGuardar(e); }
+}
+
+async function moverPestana(dir) {
+  const p = pestanaActual();
+  if (!p || !puedeEditar) return;
+  const lista = E.pestanas.slice();
+  const i = lista.indexOf(p), j = i + dir;
+  if (j < 0 || j >= lista.length) return;
+  [lista[i], lista[j]] = [lista[j], lista[i]];
+  // Se numeran de nuevo 1, 2, 3...; solo se guardan las que cambiaron (normalmente 2)
+  const cambios = [];
+  lista.forEach((q, n) => { if (q.orden !== n + 1) cambios.push({ q, antes: q.orden, nuevo: n + 1 }); });
+  cambios.forEach(c => { c.q.orden = c.nuevo; });
+  E.pestanas = ordenarPestanas(lista);
+  refrescar();
+  try {
+    for (const c of cambios) await apiCambiar(`tarjetas_pestanas?id=eq.${c.q.id}`, 'PATCH', { orden: c.nuevo, ...sello() });
+  } catch (e) {
+    errorGuardar(e);
+    try { await cargarTodo(); } catch (e2) { cambios.forEach(c => { c.q.orden = c.antes; }); E.pestanas = ordenarPestanas(E.pestanas); }
+    refrescar();
+  }
+}
+
+async function ocultarPestana() {
+  const p = pestanaActual();
+  if (!p || !puedeEditar) return;
+  const nuevo = !p.oculta;
+  p.oculta = nuevo;
+  refrescar();
+  try {
+    await apiCambiar(`tarjetas_pestanas?id=eq.${p.id}`, 'PATCH', { oculta: nuevo, ...sello() });
+    showToast(nuevo ? '🙈 Pestaña oculta: no suma ni se imprime' : '👁 Pestaña visible otra vez');
+  } catch (e) { p.oculta = !nuevo; refrescar(); errorGuardar(e); }
+}
+
+async function borrarPestana() {
+  const p = pestanaActual();
+  if (!p || !puedeEditar || p.es_670) return;
+  const n = E.personas.filter(x => x.pestana_id === p.id).length;
+  const ok = await dialogo({
+    titulo: 'Borrar pestaña',
+    texto: `¿Borrar la pestaña «${p.nombre}»?${n ? ` Se borran también las ${n} ${n === 1 ? 'persona guardada' : 'personas guardadas'} en ella.` : ''} No se puede deshacer.\n\nSi solo no va este año, mejor tocá «🙈 Ocultar»: la lista queda guardada.`,
+    aceptar: '🗑 Borrar', peligro: true
+  });
+  if (!ok) return;
+  try {
+    await apiCambiar(`tarjetas_pestanas?id=eq.${p.id}`, 'DELETE');
+    E.pestanas = E.pestanas.filter(q => q.id !== p.id);
+    E.personas = E.personas.filter(x => x.pestana_id !== p.id);
+    const sig = E.pestanas.find(q => !q.oculta) || E.pestanas[0];
+    E.actual = sig ? sig.id : null;
+    E.vista.idx = 0;
+    refrescar();
+    showToast(`✅ Pestaña «${p.nombre}» borrada`);
+    registrarActividad('Tarjetas navideñas', `Borró la pestaña ${p.nombre} (${n} personas)`);
+  } catch (e) { errorGuardar(e); }
+}
+
+async function cambiarOrden(valor) {
+  const p = pestanaActual();
+  if (!p || !puedeEditar || !['numero', 'nombre'].includes(valor) || p.ordenar_por === valor) return;
+  const antes = p.ordenar_por;
+  p.ordenar_por = valor;
+  E.vista.idx = 0;
+  refrescar();
+  try {
+    await apiCambiar(`tarjetas_pestanas?id=eq.${p.id}`, 'PATCH', { ordenar_por: valor, ...sello() });
+  } catch (e) { p.ordenar_por = antes; refrescar(); errorGuardar(e); }
+}
+
+// =====================
+// DISEÑO Y TEXTO
+// =====================
+function pintarOpciones() {
+  const o = E.op;
+  document.querySelectorAll('.diseno-btn').forEach(b => b.classList.toggle('sel', Number(b.dataset.diseno) === o.diseno));
+  $('op-color-si').checked = o.a_color;
+  $('op-color-no').checked = !o.a_color;
+  $('op-borde').checked = o.con_borde;
+  $('op-con-titulo').checked = o.con_titulo;
+  $('op-titulo').value = o.titulo;
+  $('op-titulo').disabled = !o.con_titulo;
+  $('op-cuerpo').value = o.cuerpo;
+  $('op-linea-anio').value = o.linea_anio;
+  $('op-deseos').value = o.deseos;
+  $('op-firma').value = o.firma;
+  pintarEstadoOpciones();
+}
+
+function cambiarOpcion(campo, valor) {
+  if (!E.op) return;
+  E.op[campo] = valor;
+  if (campo === 'diseno') document.querySelectorAll('.diseno-btn').forEach(b => b.classList.toggle('sel', Number(b.dataset.diseno) === valor));
+  if (campo === 'con_titulo') $('op-titulo').disabled = !valor;
+  pintarEstadoOpciones();
+  programarVista();
+}
+
+function hayCambiosSinGuardar() {
+  return !!(puedeEditar && E.op && E.config && CAMPOS_CONFIG.some(k => E.op[k] !== E.config[k]));
+}
+
+function pintarEstadoOpciones() {
+  const anio = anioTarjeta();
+  $('ayuda-anio').innerHTML = `Donde dice <b>[AÑO]</b> va solo el año siguiente al del día en que generás el PDF (hoy: ${anio}).`;
+  if (!puedeEditar) return;
+  const cambios = hayCambiosSinGuardar();
+  $('estado-op').textContent = cambios ? '✏️ Sin guardar' : '✓ Guardado';
+  $('estado-op').style.color = cambios ? 'var(--gold)' : 'var(--green)';
+  $('btn-guardar-op').disabled = !cambios;
+  $('btn-deshacer-op').disabled = !cambios;
+}
+
+async function guardarOpciones() {
+  if (!puedeEditar || !hayCambiosSinGuardar()) return;
+  const datos = {};
+  CAMPOS_CONFIG.forEach(k => { datos[k] = typeof E.op[k] === 'string' ? E.op[k].trim() : E.op[k]; });
+  const btn = $('btn-guardar-op');
+  btn.disabled = true;
+  try {
+    await apiCambiar('tarjetas_config?id=eq.1', 'PATCH', { ...datos, ...sello() }).catch(e => {
+      if (e.code !== 'sin-filas') throw e;
+      return apiCambiar('tarjetas_config?on_conflict=id', 'POST', [{ id: 1, ...datos, ...sello() }], true);  // por si falta el renglón
+    });
+    E.config = { ...datos };
+    E.op = { ...datos };
+    pintarOpciones();
+    programarVista();
+    showToast('✅ Diseño y texto guardados');
+  } catch (e) { errorGuardar(e); pintarEstadoOpciones(); }
+}
+
+function deshacerOpciones() {
+  E.op = { ...E.config };
+  pintarOpciones();
+  programarVista();
+}
+
+window.addEventListener('beforeunload', e => {
+  if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// Lo que necesita el dibujo de la tarjeta
+function opcionesDibujo(anio) {
+  const o = E.op;
+  const t = v => String(v || '').trim();
+  return {
+    diseno: o.diseno, color: !!o.a_color, borde: !!o.con_borde,
+    titulo: o.con_titulo ? t(o.titulo) : '',
+    cuerpo: t(o.cuerpo), anio: t(reemplazarAnio(o.linea_anio, anio)), deseos: t(o.deseos), firma: t(o.firma)
+  };
+}
+
+// =====================
+// VISTA PREVIA
+// =====================
+let vistaPendiente = null;
+function programarVista() {
+  if (vistaPendiente) return;
+  vistaPendiente = requestAnimationFrame(() => { vistaPendiente = null; dibujarVista(); });
+}
+window.addEventListener('resize', () => { if (E.op) programarVista(); });
+
+function cambiarModoVista(modo) {
+  E.vista.modo = modo;
+  $('vista-modo-tarjeta').classList.toggle('sel', modo === 'tarjeta');
+  $('vista-modo-hoja').classList.toggle('sel', modo === 'hoja');
+  programarVista();
+}
+
+function moverVista(dir) {
+  const p = pestanaActual();
+  const n = p ? tarjetasDe(p).length : 0;
+  if (!n) return;
+  if (E.vista.modo === 'hoja') {
+    const hoja = Math.floor(E.vista.idx / 3) + dir;
+    if (hoja < 0 || hoja * 3 >= n) return;
+    E.vista.idx = hoja * 3;
+  } else {
+    const i = E.vista.idx + dir;
+    if (i < 0 || i >= n) return;
+    E.vista.idx = i;
+  }
+  pintarPanel();
+  programarVista();
+}
+
+function verEnVista(clave) {
+  const p = pestanaActual();
+  if (!p) return;
+  const i = tarjetasDe(p).findIndex(t => t.clave === clave);
+  if (i < 0) return;
+  E.vista.idx = i;
+  pintarPanel();
+  programarVista();
+  if (window.innerWidth <= 1150) $('vista-marco').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function dibujarVista() {
+  if (!E.op || $('contenido').style.display === 'none') return;
+  await fuentesListas();
+  const canvas = $('vista');
+  const anchoCss = Math.max(200, $('vista-marco').clientWidth);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const p = pestanaActual();
+  const tarjetas = p ? tarjetasDe(p) : [];
+  if (E.vista.idx >= tarjetas.length) E.vista.idx = Math.max(0, tarjetas.length - 1);
+  const anio = anioTarjeta();
+  const op = opcionesDibujo(anio);
+  const hoja = E.vista.modo === 'hoja';
+  const altoCss = anchoCss * (hoja ? 297 : 99) / 210;
+  canvas.style.height = altoCss + 'px';
+  canvas.width = Math.round(anchoCss * dpr);
+  canvas.height = Math.round(altoCss * dpr);
+  const ctx = canvas.getContext('2d');
+  const s = canvas.width / 210;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const nombrePestana = p ? p.nombre : '';
+  let etiqueta, sub = '';
+  if (!tarjetas.length) {
+    ctx.save();
+    dibujarTarjeta(ctx, s, 'APELLIDO NOMBRE Y FLIA.', op);
+    ctx.restore();
+    etiqueta = 'Ejemplo';
+    sub = p ? (p.oculta ? 'Esta pestaña está oculta' : 'Esta pestaña no tiene tarjetas para imprimir') : '';
+  } else if (!hoja) {
+    dibujarTarjeta(ctx, s, nombreEnTarjeta(tarjetas[E.vista.idx]), op);
+    etiqueta = `${E.vista.idx + 1} de ${tarjetas.length}`;
+    sub = nombrePestana + (p.oculta ? ' (oculta: no se imprime)' : '');
+  } else {
+    const h = Math.floor(E.vista.idx / 3);
+    tarjetas.slice(h * 3, h * 3 + 3).forEach((t, i) => {
+      ctx.save();
+      ctx.translate(0, i * 99 * s);
+      dibujarTarjeta(ctx, s, nombreEnTarjeta(t), op);
+      ctx.restore();
+    });
+    etiqueta = `Hoja ${h + 1} de ${Math.ceil(tarjetas.length / 3)}`;
+    sub = nombrePestana + (p.oculta ? ' (oculta: no se imprime)' : '');
+  }
+  $('vista-etiqueta').innerHTML = `${esc(etiqueta)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  const n = tarjetas.length;
+  const paso = hoja ? 3 : 1;
+  $('vista-ant').disabled = !n || E.vista.idx - (hoja ? E.vista.idx % 3 : 0) <= 0;
+  $('vista-sig').disabled = !n || (hoja ? (Math.floor(E.vista.idx / 3) + 1) * 3 >= n : E.vista.idx + paso >= n);
+}
+
+// =====================
+// LETRAS DE LA TARJETA
+// =====================
+const FUENTES_TARJETA = [
+  '500 20px "Merienda"', '700 20px "Merienda"', '20px "Kaushan Script"', '20px "Great Vibes"',
+  '700 20px "Playfair Display"', '20px "Lora"', '700 20px "Lora"', 'italic 20px "Lora"', 'italic 500 20px "Cormorant Garamond"'
+];
+let promesaFuentes = null;
+function fuentesListas() {
+  if (!promesaFuentes) {
+    promesaFuentes = (async () => {
+      if (!document.fonts || !document.fonts.load) return false;
+      const muestra = 'AÁÉÍÓÚÑaáéíóúñ¡!“”';
+      try {
+        const cargas = await Promise.race([
+          Promise.all(FUENTES_TARJETA.map(f => document.fonts.load(f, muestra))),
+          new Promise(r => setTimeout(() => r(null), 10000))
+        ]);
+        return !!cargas && cargas.every(lista => lista && lista.length > 0);
+      } catch (e) { return false; }
+    })();
+  }
+  return promesaFuentes;
+}
+
+// =====================
+// DIBUJOS (en milímetros, igual que las propuestas aprobadas)
+// =====================
+const r2 = v => Math.round(v * 100) / 100;
+const f2 = v => v.toFixed(2);
+const HOJA_ACEBO = 'M0,0 C1.5,-2.2 3,-2.6 4.5,-4.2 C5.2,-2.4 6.8,-2.6 8.5,-4.6 C9.2,-2.6 10.8,-2.6 12.6,-4.4 ' +
+  'C13,-2.4 14.6,-1.4 17.5,-1.2 L18.2,0 L17.5,1.2 C14.6,1.4 13,2.4 12.6,4.4 C10.8,2.6 9.2,2.6 8.5,4.6 ' +
+  'C6.8,2.6 5.2,2.4 4.5,4.2 C3,2.6 1.5,2.2 0,0 Z';
+
+function hoja(x, y, ang, escala = 1) {
+  return `<g transform="translate(${x},${y}) rotate(${ang}) scale(${escala})">` +
+    `<path class="c-verde" stroke-width="0.45" stroke-linejoin="round" d="${HOJA_ACEBO}"/>` +
+    `<path class="nervio" stroke-width="0.35" d="M0.6,0 L16.8,0"/></g>`;
+}
+function baya(x, y, r = 1.6) {
+  return `<circle class="c-rojo bn-negro" stroke-width="0.35" cx="${x}" cy="${y}" r="${r}"/>` +
+    `<circle class="brillo-p" cx="${r2(x - r * 0.35)}" cy="${r2(y - r * 0.35)}" r="${r2(r * 0.3)}"/>`;
+}
+function campana(x, y, ang) {
+  return `<g transform="translate(${x},${y}) rotate(${ang})">` +
+    '<rect class="c-oro-osc" stroke-width="0.4" x="-1.6" y="-12.6" width="3.2" height="2.8" rx="1.2"/>' +
+    '<path class="c-oro" stroke-width="0.5" stroke-linejoin="round" d="M-8,7 C-8,-2 -6.5,-9.4 0,-10.6 C6.5,-9.4 8,-2 8,7 L10,9.3 C10,11.2 -10,11.2 -10,9.3 Z"/>' +
+    '<path class="c-oro-osc" stroke-width="0.4" d="M-10,9.3 C-10,11.2 10,11.2 10,9.3 C9,10.2 -9,10.2 -10,9.3 Z"/>' +
+    '<circle class="c-oro-osc bn-negro" stroke-width="0.4" cx="0" cy="11.6" r="2"/>' +
+    '<path class="brillo" stroke-width="0.9" d="M-4.6,-6.5 C-6,-2.5 -6.2,1.5 -6.1,5.5"/>' +
+    '<path class="linea-fina" stroke-width="0.35" d="M-8.2,4.3 C-3,5.6 3,5.6 8.2,4.3"/>' +
+    '</g>';
+}
+// 1) Clásica: campanas con moño rojo y acebo
+function campanasConMono() {
+  return '<svg viewBox="0 -7 50 55">' +
+    hoja(23, 10, -155) + hoja(27, 10, -25) + hoja(25, 9, -92, 0.85) +
+    campana(17, 28, -17) + campana(33, 29, 15) +
+    '<g transform="translate(25,14)">' +
+    '<path class="c-rojo" stroke-width="0.45" stroke-linejoin="round" d="M-0.5,1 C-3,6 -6.5,13 -10.5,24 L-7.3,23.2 C-5,15 -2.4,8 1,1.6 Z"/>' +
+    '<path class="c-rojo" stroke-width="0.45" stroke-linejoin="round" d="M0.5,1 C2.6,7 4.6,15 4.4,28 L7.6,26.4 C7.6,16 5,8 -0.6,1.6 Z"/>' +
+    '<path class="c-rojo" stroke-width="0.45" stroke-linejoin="round" d="M0,0.5 C-4,-6 -12.5,-6.5 -11.5,-1 C-10.6,3.2 -4,2.4 0,0.5 Z"/>' +
+    '<path class="c-rojo" stroke-width="0.45" stroke-linejoin="round" d="M0,0.5 C4,-6 12.5,-6.5 11.5,-1 C10.6,3.2 4,2.4 0,0.5 Z"/>' +
+    '<path class="linea-roja" stroke-width="0.35" d="M-2.5,-0.4 C-5,-3 -8.5,-3.4 -9.4,-1.2 M2.5,-0.4 C5,-3 8.5,-3.4 9.4,-1.2"/>' +
+    '<ellipse class="c-rojo-osc" stroke-width="0.45" cx="0" cy="0.6" rx="2.3" ry="2.1"/>' +
+    '</g>' +
+    baya(21.5, 8.2) + baya(24.8, 6.6) + baya(28, 8.6) +
+    '</svg>';
+}
+// 1) Clásica: chimenea con el gorro de Papá Noel y un regalito
+function chimeneaConGorro() {
+  const lineas = [];
+  [20.3, 24.6, 28.9, 33.2, 37.5].forEach((y, i) => {
+    lineas.push(`M8,${y} L32,${y}`);
+    const x0 = i % 2 === 0 ? 12 : 16;
+    const top = y > 20.3 ? r2(y - 4.3) : 16.6;
+    for (let x = x0; x < 32; x += 8) lineas.push(`M${x},${top} L${x},${y}`);
+  });
+  for (let x = 12; x < 32; x += 8) lineas.push(`M${x + 4},37.5 L${x + 4},41.6`);
+  return '<svg viewBox="0 0 42 44">' +
+    '<rect class="c-ladrillo" stroke-width="0.6" x="8" y="16" width="24" height="25.6"/>' +
+    `<path class="mortero" stroke-width="0.45" d="${lineas.join(' ')}"/>` +
+    '<rect class="c-ladrillo-osc" stroke-width="0.6" x="5.2" y="11.6" width="29.6" height="5" rx="0.6"/>' +
+    '<path class="mortero" stroke-width="0.45" d="M13,11.6 L13,16.6 M22,11.6 L22,16.6 M30,11.6 L30,16.6"/>' +
+    '<path class="c-rojo" stroke-width="0.55" stroke-linejoin="round" d="M9.5,10.6 C10.2,3.4 17.6,0.6 24,2.4 C29.2,3.9 32.6,8.4 33.2,15.2 C31,10.6 27.6,8 23.5,7.4 C21.6,8.4 21.4,9.6 21.4,10.6 Z"/>' +
+    '<path class="brillo" stroke-width="0.7" d="M13,8.8 C14.5,5.2 18,3.6 21.6,3.8"/>' +
+    '<rect class="c-blanco" stroke-width="0.5" x="7.6" y="9.1" width="16.4" height="3.8" rx="1.9"/>' +
+    '<circle class="c-blanco" stroke-width="0.5" cx="33.3" cy="16.9" r="2.5"/>' +
+    '<rect class="c-verde-cl" stroke-width="0.5" x="33" y="34" width="8" height="7.6" rx="0.5"/>' +
+    '<path class="c-oro" stroke-width="0.4" d="M36.4,34 L37.6,34 L37.6,41.6 L36.4,41.6 Z"/>' +
+    '<path class="c-oro" stroke-width="0.4" d="M37,34 C35,31.2 33.2,32.4 34.6,33.8 Z M37,34 C39,31.2 40.8,32.4 39.4,33.8 Z"/>' +
+    '</svg>';
+}
+function estrella(cx, cy, r, puntas = 5, interior = 0.45, clase = 'c-oro', sw = 0.4, rot = -90) {
+  const pts = [];
+  for (let i = 0; i < puntas * 2; i++) {
+    const rr = i % 2 === 0 ? r : r * interior;
+    const a = (rot + i * 180 / puntas) * Math.PI / 180;
+    pts.push(`${f2(cx + rr * Math.cos(a))},${f2(cy + rr * Math.sin(a))}`);
+  }
+  return `<polygon class="${clase}" stroke-width="${sw}" stroke-linejoin="round" points="${pts.join(' ')}"/>`;
+}
+// Estrella de los Reyes: 4 rayos largos (el de abajo más largo) y 4 cortos
+function estrellaReyes(cx, cy, r, sw = 0.4) {
+  const largos = [r, r * 0.95, r * 1.55, r * 0.95];
+  const pts = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (-90 + i * 45) * Math.PI / 180;
+    const rr = i % 2 === 0 ? largos[i / 2] : r * 0.38;
+    pts.push(`${f2(cx + rr * Math.cos(a))},${f2(cy + rr * Math.sin(a))}`);
+  }
+  return `<polygon class="c-oro" stroke-width="${sw}" stroke-linejoin="round" points="${pts.join(' ')}"/>` +
+    `<circle class="brillo-p" cx="${cx}" cy="${cy}" r="${r2(r * 0.18)}"/>`;
+}
+function destello(cx, cy, r, sw = 0.3) {
+  const q = r * 0.18;
+  return `<path class="c-oro" stroke-width="${sw}" stroke-linejoin="round" d="M${r2(cx)},${r2(cy - r)} Q${r2(cx + q)},${r2(cy - q)} ${r2(cx + r)},${r2(cy)} ` +
+    `Q${r2(cx + q)},${r2(cy + q)} ${r2(cx)},${r2(cy + r)} Q${r2(cx - q)},${r2(cy + q)} ${r2(cx - r)},${r2(cy)} Q${r2(cx - q)},${r2(cy - q)} ${r2(cx)},${r2(cy - r)} Z"/>`;
+}
+// 2) Felices Fiestas: Navidad
+function arbolito() {
+  const adornos = [[12.5, 11, 'c-rojo'], [17.5, 10, 'c-oro'], [10, 17, 'c-oro'], [15.5, 16, 'c-rojo'], [20.5, 17.5, 'c-blanco'],
+    [8, 23, 'c-rojo'], [13, 22.5, 'c-blanco'], [18, 23.5, 'c-oro'], [22.5, 22.6, 'c-rojo']];
+  return '<svg viewBox="0 0 30 30">' +
+    '<rect class="c-marron" stroke-width="0.45" x="13.2" y="25" width="3.6" height="3.4" rx="0.3"/>' +
+    '<path class="c-verde" stroke-width="0.5" stroke-linejoin="round" d="M15,11 L27,25.4 Q15,27 3,25.4 Z"/>' +
+    '<path class="c-verde" stroke-width="0.5" stroke-linejoin="round" d="M15,6.6 L24.4,19 Q15,20.6 5.6,19 Z"/>' +
+    '<path class="c-verde" stroke-width="0.5" stroke-linejoin="round" d="M15,3 L22,12.6 Q15,14 8,12.6 Z"/>' +
+    '<path class="guirnalda" stroke-width="0.5" d="M9.4,12.4 Q15,15.6 21.6,11 M7.2,19 Q15,22.4 23.6,17.6 M4.6,25.2 Q15,28 25.8,24.2"/>' +
+    adornos.map(([x, y, c]) => `<circle class="${c} bn-negro-si-rojo" stroke-width="0.3" cx="${x}" cy="${y}" r="0.95"/>`).join('') +
+    estrella(15, 3, 2.8, 5, 0.45, 'c-oro', 0.35) +
+    '</svg>';
+}
+// 2) Felices Fiestas: Año Nuevo
+function copas() {
+  const copa = (x, ang) => `<g transform="translate(${x},17) rotate(${ang})">` +
+    '<path class="c-vidrio" stroke-width="0.45" stroke-linejoin="round" d="M-3.2,-11.5 L3.2,-11.5 L2.4,0.6 Q0,2.9 -2.4,0.6 Z"/>' +
+    '<path class="c-oro" stroke-width="0.3" d="M-2.95,-7.6 L2.95,-7.6 L2.4,0.6 Q0,2.9 -2.4,0.6 Z"/>' +
+    '<path class="linea-oro" stroke-width="0.6" d="M0,2.4 L0,9.6"/>' +
+    '<ellipse class="c-vidrio" stroke-width="0.45" cx="0" cy="10" rx="3.3" ry="0.9"/>' +
+    '<circle class="brillo-p" cx="-0.8" cy="-4.4" r="0.45"/><circle class="brillo-p" cx="0.9" cy="-2.2" r="0.35"/><circle class="brillo-p" cx="-0.4" cy="-0.6" r="0.3"/>' +
+    '</g>';
+  let rayos = '';
+  for (let a = -180; a <= 0; a += 36) {
+    const ra = a * Math.PI / 180;
+    rayos += `<path class="linea-oro" stroke-width="0.5" stroke-linecap="round" d="M${f2(15 + 2.6 * Math.cos(ra))},${f2(4.6 + 2.6 * Math.sin(ra))} L${f2(15 + 4.6 * Math.cos(ra))},${f2(4.6 + 4.6 * Math.sin(ra))}"/>`;
+  }
+  return '<svg viewBox="0 0 30 30">' + copa(11.2, -15) + copa(18.8, 15) + rayos +
+    destello(4.5, 6, 2.2) + destello(26, 8.5, 1.8) + destello(25, 25, 1.4) + '</svg>';
+}
+function corona(x, y, escala, joya) {
+  return `<g transform="translate(${x},${y}) scale(${escala})">` +
+    '<path class="c-oro" stroke-width="0.45" stroke-linejoin="round" d="M-5.4,3 L-5.6,-3.6 L-2.7,-0.6 L0,-5 L2.7,-0.6 L5.6,-3.6 L5.4,3 Z"/>' +
+    '<rect class="c-oro-osc" stroke-width="0.4" x="-5.6" y="2.6" width="11.2" height="2.2" rx="0.4"/>' +
+    `<circle class="${joya} bn-negro" stroke-width="0.3" cx="0" cy="3.7" r="0.75"/>` +
+    '<circle class="c-oro" stroke-width="0.3" cx="-5.6" cy="-3.9" r="0.7"/><circle class="c-oro" stroke-width="0.3" cx="0" cy="-5.3" r="0.7"/><circle class="c-oro" stroke-width="0.3" cx="5.6" cy="-3.9" r="0.7"/>' +
+    '</g>';
+}
+// 2) Felices Fiestas: Reyes
+function reyes() {
+  return '<svg viewBox="0 0 30 30">' + estrellaReyes(15, 6.6, 4.8) +
+    corona(7, 21.4, 0.8, 'c-verde') + corona(15, 20.2, 0.95, 'c-rojo') + corona(23, 21.4, 0.8, 'c-azul') +
+    destello(5, 6, 1.4) + destello(25.5, 4.5, 1.2) + '</svg>';
+}
+// 3) Guirnalda de lado a lado, con adornos colgando y la estrella de Reyes al medio
+function guirnaldaSuperior() {
+  const yCurva = x => { const t = x <= 99 ? (x - 2) / 97 : (x - 99) / 97; return 3.5 + 9.5 * 4 * t * (1 - t); };
+  const d = 'M2,3.5 Q50.5,22.5 99,3.5 Q147.5,22.5 196,3.5';
+  const piezas = [[18, 5, 'c-rojo'], [34, 9, 'estrella'], [50, 6, 'c-oro'], [66, 8.5, 'c-verde'], [82, 4.5, 'c-rojo'],
+    [116, 4.5, 'c-rojo'], [132, 8.5, 'c-verde'], [148, 6, 'c-oro'], [164, 9, 'estrella'], [180, 5, 'c-rojo']];
+  let s = '<svg viewBox="0 0 198 34">';
+  for (const [x, largo, tipo] of piezas) {
+    const y0 = yCurva(x), y1 = y0 + largo;
+    s += `<path class="hilo" stroke-width="0.3" d="M${x},${f2(y0)} L${x},${f2(y1)}"/>`;
+    if (tipo === 'estrella') {
+      s += estrella(x, y1 + 3.2, 3.4, 5, 0.45, 'c-oro', 0.35);
+    } else {
+      const r = 3.6, cy = y1 + 1.2 + r;
+      s += `<rect class="c-oro-osc" stroke-width="0.3" x="${r2(x - 1.1)}" y="${f2(y1)}" width="2.2" height="1.4" rx="0.3"/>`;
+      s += `<circle class="${tipo}" stroke-width="0.4" cx="${x}" cy="${f2(cy)}" r="${r}"/>`;
+      s += `<path class="linea-fina-cl" stroke-width="0.3" d="M${r2(x - r * 0.95)},${f2(cy)} Q${x},${f2(cy + 1.6)} ${r2(x + r * 0.95)},${f2(cy)}"/>`;
+      s += `<circle class="brillo-p" cx="${r2(x - r * 0.4)}" cy="${f2(y1 + 1.2 + r * 0.6)}" r="${r2(r * 0.22)}"/>`;
+    }
+  }
+  s += '<path class="hilo" stroke-width="0.3" d="M99,3.5 L99,9"/>';
+  s += estrellaReyes(99, 15.5, 5.6);
+  s += `<path class="guir-osc" stroke-width="2.6" stroke-linecap="round" d="${d}"/>`;
+  s += `<path class="guir-cl" stroke-width="1.2" stroke-dasharray="0.6 1.1" stroke-linecap="round" d="${d}"/>`;
+  for (const x of [2, 99, 196]) s += `<circle class="c-rojo bn-negro" stroke-width="0.3" cx="${x}" cy="3.5" r="1.5"/>`;
+  for (const [x, y, r] of [[10, 16, 1.6], [27, 23, 1.2], [60, 27, 1.0], [88, 20, 1.3], [110, 20, 1.3], [140, 27, 1.0], [172, 23, 1.2], [189, 16, 1.6]]) s += destello(x, y, r);
+  return s + '</svg>';
+}
+// 3) Ramita de acebo de las esquinas de abajo
+function ramita(espejo) {
+  return `<svg viewBox="0 0 30 22"><g transform="${espejo ? 'scale(-1,1) translate(-30,0)' : ''}">` +
+    hoja(14.5, 11, -160, 0.72) + hoja(15.5, 11, -20, 0.72) + hoja(15, 11.5, 75, 0.5) +
+    baya(15, 10.4, 1.35) + baya(12.9, 11.6, 1.15) + baya(17.1, 11.6, 1.15) + '</g></svg>';
+}
+
+// Colores de cada parte del dibujo (a color) — los mismos de las propuestas
+const COLORES = {
+  'c-rojo': { fill: '#c8232c', stroke: '#7c1016' }, 'c-rojo-osc': { fill: '#8f141b', stroke: '#5a0b10' },
+  'c-oro': { fill: '#f0bd2e', stroke: '#8a6410' }, 'c-oro-osc': { fill: '#c18a14', stroke: '#6b4d06' },
+  'c-verde': { fill: '#2f7d34', stroke: '#14461a' }, 'c-verde-cl': { fill: '#4f9d4f', stroke: '#1d5a22' },
+  'c-azul': { fill: '#2a5db0', stroke: '#15335f' },
+  'c-blanco': { fill: '#ffffff', stroke: '#9a9a9a' }, 'c-marron': { fill: '#7a5236', stroke: '#3e2614' },
+  'c-ladrillo': { fill: '#b84a33', stroke: '#6d2416' }, 'c-ladrillo-osc': { fill: '#963722', stroke: '#5a1b0e' },
+  'c-vidrio': { fill: '#fff8df', stroke: '#a07a16' },
+  'nervio': { fill: 'none', stroke: '#174d1c' }, 'mortero': { fill: 'none', stroke: '#e8b9a8' },
+  'linea-fina': { fill: 'none', stroke: '#8a6410' }, 'linea-roja': { fill: 'none', stroke: '#7c1016' }, 'linea-oro': { fill: 'none', stroke: '#b8860b' },
+  'linea-fina-cl': { fill: 'none', stroke: 'rgba(255,255,255,0.55)' },
+  'brillo': { fill: 'none', stroke: '#ffffff', opacity: 0.85, cap: 'round' }, 'brillo-p': { fill: '#ffffff', opacity: 0.8 },
+  'guirnalda': { fill: 'none', stroke: '#f0bd2e', dash: [0.9, 0.7] },
+  'guir-osc': { fill: 'none', stroke: '#1f5e26' }, 'guir-cl': { fill: 'none', stroke: '#5fae5a' },
+  'hilo': { fill: 'none', stroke: '#8a6410' }
+};
+const LINEAS_BN = ['nervio', 'linea-fina', 'linea-roja', 'linea-oro', 'hilo', 'guirnalda', 'mortero'];
+const OCULTOS_BN = ['brillo', 'brillo-p', 'linea-fina-cl'];
+
+// En blanco y negro el dibujo queda de línea: blanco con borde negro (y algunos detalles negros)
+function estiloDe(clases, aColor) {
+  const e = { fill: '#000', stroke: 'none', opacity: 1, cap: null, dash: null, oculto: false };
+  clases.forEach(c => { if (COLORES[c]) Object.assign(e, COLORES[c]); });
+  if (!aColor) {
+    e.opacity = 1;
+    if (clases.some(c => c.startsWith('c-'))) { e.fill = '#ffffff'; e.stroke = '#000'; }
+    if (clases.includes('bn-negro')) e.fill = '#000';
+    if (clases.some(c => LINEAS_BN.includes(c))) e.stroke = '#000';
+    if (clases.some(c => OCULTOS_BN.includes(c))) e.oculto = true;
+    if (clases.includes('guir-osc')) e.stroke = '#000';
+    if (clases.includes('guir-cl')) e.stroke = '#ffffff';
+  }
+  return e;
+}
+
+const cacheDibujos = new Map();
+function dibujo(clave, generar) {
+  if (!cacheDibujos.has(clave)) {
+    const doc = new DOMParser().parseFromString(generar(), 'image/svg+xml');
+    cacheDibujos.set(clave, doc.documentElement);
+  }
+  return cacheDibujos.get(clave);
+}
+
+function rectRedondeado(x, y, w, h, r) {
+  const p = new Path2D();
+  r = Math.max(0, Math.min(r || 0, w / 2, h / 2));
+  if (!r) { p.rect(x, y, w, h); return p; }
+  p.moveTo(x + r, y);
+  p.lineTo(x + w - r, y); p.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+  p.lineTo(x + w, y + h - r); p.arc(x + w - r, y + h - r, r, 0, Math.PI / 2);
+  p.lineTo(x + r, y + h); p.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
+  p.lineTo(x, y + r); p.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5);
+  p.closePath();
+  return p;
+}
+
+function aplicarTransform(ctx, t) {
+  const re = /(translate|rotate|scale)\s*\(([^)]*)\)/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const v = m[2].trim().split(/[\s,]+/).map(Number);
+    if (m[1] === 'translate') ctx.translate(v[0], v[1] || 0);
+    else if (m[1] === 'rotate') ctx.rotate(v[0] * Math.PI / 180);
+    else ctx.scale(v[0], v.length > 1 ? v[1] : v[0]);
+  }
+}
+
+// Pinta un dibujo SVG (de los de arriba) directamente en el canvas, en el rectángulo pedido (mm)
+function pintarSVG(ctx, raiz, x, y, w, h, aColor) {
+  const vb = raiz.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number);
+  const k = Math.min(w / vb[2], h / vb[3]);
+  ctx.save();
+  ctx.translate(x + (w - vb[2] * k) / 2, y + (h - vb[3] * k) / 2);
+  ctx.scale(k, k);
+  ctx.translate(-vb[0], -vb[1]);
+  pintarHijos(ctx, raiz, aColor);
+  ctx.restore();
+}
+function pintarHijos(ctx, nodo, aColor) {
+  for (const el of Array.from(nodo.children)) {
+    const tag = el.tagName.toLowerCase();
+    ctx.save();
+    const t = el.getAttribute('transform');
+    if (t) aplicarTransform(ctx, t);
+    if (tag === 'g') pintarHijos(ctx, el, aColor);
+    else pintarForma(ctx, el, tag, aColor);
+    ctx.restore();
+  }
+}
+function pintarForma(ctx, el, tag, aColor) {
+  const e = estiloDe((el.getAttribute('class') || '').split(/\s+/).filter(Boolean), aColor);
+  if (e.oculto) return;
+  const n = a => parseFloat(el.getAttribute(a)) || 0;
+  let path;
+  if (tag === 'path') path = new Path2D(el.getAttribute('d'));
+  else if (tag === 'circle') { path = new Path2D(); path.arc(n('cx'), n('cy'), n('r'), 0, Math.PI * 2); }
+  else if (tag === 'ellipse') { path = new Path2D(); path.ellipse(n('cx'), n('cy'), n('rx'), n('ry'), 0, 0, Math.PI * 2); }
+  else if (tag === 'rect') path = rectRedondeado(n('x'), n('y'), n('width'), n('height'), n('rx'));
+  else if (tag === 'polygon') {
+    const p = el.getAttribute('points').trim().split(/[\s,]+/).map(Number);
+    path = new Path2D();
+    for (let i = 0; i + 1 < p.length; i += 2) { if (i) path.lineTo(p[i], p[i + 1]); else path.moveTo(p[i], p[i + 1]); }
+    path.closePath();
+  } else return;
+  ctx.globalAlpha = e.opacity;
+  if (e.fill !== 'none') { ctx.fillStyle = e.fill; ctx.fill(path); }
+  if (e.stroke !== 'none') {
+    const sw = parseFloat(el.getAttribute('stroke-width'));
+    ctx.lineWidth = isNaN(sw) ? 1 : sw;
+    ctx.strokeStyle = e.stroke;
+    ctx.lineJoin = el.getAttribute('stroke-linejoin') || 'miter';
+    ctx.lineCap = e.cap || el.getAttribute('stroke-linecap') || 'butt';
+    ctx.miterLimit = 4;
+    const da = el.getAttribute('stroke-dasharray');
+    ctx.setLineDash(e.dash || (da ? da.trim().split(/[\s,]+/).map(Number) : []));
+    ctx.stroke(path);
+    ctx.setLineDash([]);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// =====================
+// TEXTO DE LA TARJETA
+// =====================
+const PX = 25.4 / 96;  // 1 px de pantalla, en mm (los tamaños de letra son los de las propuestas)
+const K = 10;          // las letras se dibujan en décimas de mm, para que salgan nítidas
+
+function fuenteCss(b, tam) { return `${b.st || 'normal'} ${b.w || 400} ${(tam * K).toFixed(2)}px "${b.fam}"`; }
+
+function anchoTexto(ctx, txt, b, tam) {
+  ctx.font = fuenteCss(b, tam);
+  const ls = (b.ls || 0) * tam;
+  if (!ls) return ctx.measureText(txt).width / K;
+  const letras = Array.from(txt);
+  let w = 0;
+  letras.forEach(ch => { w += ctx.measureText(ch).width / K; });
+  return w + ls * Math.max(0, letras.length - 1);
+}
+
+function metricas(ctx, b, tam) {
+  ctx.font = fuenteCss(b, tam);
+  const m = ctx.measureText('ÁÑgjy');
+  let asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+  if (!(asc > 0) || !(desc >= 0)) { asc = tam * K * 0.92; desc = tam * K * 0.26; }  // navegadores viejos
+  return { asc: asc / K, desc: desc / K };
+}
+
+// Corta el texto en renglones que entren en el ancho (respeta los Enter)
+function partir(ctx, txt, b, tam, ancho) {
+  const out = [];
+  for (const parrafo of String(txt).split('\n')) {
+    const palabras = parrafo.trim().split(/\s+/).filter(Boolean);
+    if (!palabras.length) { out.push(''); continue; }
+    let linea = palabras[0];
+    for (let i = 1; i < palabras.length; i++) {
+      const prueba = linea + ' ' + palabras[i];
+      if (anchoTexto(ctx, prueba, b, tam) <= ancho) linea = prueba;
+      else { out.push(linea); linea = palabras[i]; }
+    }
+    out.push(linea);
+  }
+  return out;
+}
+
+// Un renglón: una o más partes en la misma línea, alineadas por la base de las letras
+function renglon(ctx, partes, gap) {
+  let x = 0, base = 0, abajo = 0;
+  const ps = partes.map(({ txt, b, tam }, i) => {
+    const m = metricas(ctx, b, tam);
+    const alto = tam * (b.lh || 1.3);
+    const bi = (alto - (m.asc + m.desc)) / 2 + m.asc;
+    const w = anchoTexto(ctx, txt, b, tam);
+    const p = { txt, b, tam, dx: x, w };
+    x += w + (i < partes.length - 1 ? gap : 0);
+    base = Math.max(base, bi);
+    abajo = Math.max(abajo, alto - bi);
+    return p;
+  });
+  return { partes: ps, ancho: x, base, alto: base + abajo };
+}
+
+// Arma todos los renglones con el tamaño de letra multiplicado por f
+function armarTexto(ctx, bloques, caja, f) {
+  const renglones = [];
+  let y = 0, cabe = true;
+  for (const b of bloques) {
+    y += (b.mt || 0) * f;
+    const ancho = b.derecha ? Math.min(caja.w, b.derecha - caja.x) : caja.w;
+    if (b.par) {
+      // Dos textos en el mismo renglón (por ejemplo «Son los deseos de» + firma); si no entran, uno abajo del otro
+      const partes = b.par.map(q => ({ txt: q.txt, b: q, tam: q.px * PX * f }));
+      const juntos = renglon(ctx, partes, (b.gap || 0) * f);
+      const lista = juntos.ancho <= ancho ? [juntos] : partes.map(q => renglon(ctx, [q], 0));
+      lista.forEach(r => { if (r.ancho > ancho + 0.01) cabe = false; renglones.push({ ...r, top: y, al: b.al, anchoCaja: ancho }); y += r.alto; });
+    } else {
+      const tam = b.px * PX * f;
+      for (const linea of partir(ctx, b.txt, b, tam, ancho)) {
+        const r = renglon(ctx, [{ txt: linea, b, tam }], 0);
+        if (r.ancho > ancho + 0.01) cabe = false;
+        renglones.push({ ...r, top: y, al: b.al, anchoCaja: ancho });
+        y += r.alto;
+      }
+    }
+    y += (b.mb || 0) * f;
+  }
+  return { renglones, alto: y, cabe };
+}
+
+// Si no entra en la caja, achica todas las letras en la misma proporción (hasta 55 %).
+// Queda centrado de arriba a abajo, o pegado arriba si se pide (diseño 3, como la propuesta).
+function acomodarTexto(ctx, bloques, caja, arriba = false) {
+  let f = 1, t;
+  for (;;) {
+    t = armarTexto(ctx, bloques, caja, f);
+    if ((t.cabe && t.alto <= caja.h + 0.01) || f <= 0.55) break;
+    f = Math.max(0.55, f - 0.03);
+  }
+  t.y0 = caja.y + (arriba ? 0 : Math.max(0, (caja.h - t.alto) / 2));
+  t.caja = caja;
+  return t;
+}
+
+// Dónde queda cada renglón (para revisar que no pise un dibujo)
+function cajasDeRenglones(t) {
+  return t.renglones.map(r => {
+    const x = r.al === 'center' ? t.caja.x + (r.anchoCaja - r.ancho) / 2 : r.al === 'right' ? t.caja.x + r.anchoCaja - r.ancho : t.caja.x;
+    return { x, y: t.y0 + r.top, w: r.ancho, h: r.alto };
+  });
+}
+
+function escribirTexto(ctx, t) {
+  const cajas = cajasDeRenglones(t);
+  t.renglones.forEach((r, i) => {
+    const c = cajas[i];
+    r.partes.forEach(p => escribir(ctx, p.txt, p.b, p.tam, c.x + p.dx, c.y + r.base));
+  });
+}
+
+function escribir(ctx, txt, b, tam, x, yBase) {
+  if (!txt) return;
+  ctx.save();
+  ctx.scale(1 / K, 1 / K);
+  ctx.font = fuenteCss(b, tam);
+  ctx.fillStyle = b.col;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const ls = (b.ls || 0) * tam * K;
+  if (!ls) ctx.fillText(txt, x * K, yBase * K);
+  else {
+    let xx = x * K;
+    for (const ch of Array.from(txt)) { ctx.fillText(ch, xx, yBase * K); xx += ctx.measureText(ch).width + ls; }
+  }
+  ctx.restore();
+}
+
+// =====================
+// LA TARJETA (210 × 99 mm: un tercio de A4)
+// =====================
+// ctx: el canvas, ya ubicado donde empieza la tarjeta; s: píxeles por mm
+function dibujarTarjeta(ctx, s, nombre, op) {
+  ctx.save();
+  ctx.scale(s, s);
+  ctx.beginPath();
+  ctx.rect(0, 0, 210, 99);
+  ctx.clip();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 210, 99);
+  const col = c => (op.color ? c : '#000');
+  if (op.borde) {
+    // Borde punteado (como el de las propuestas): a 5 mm del corte
+    ctx.strokeStyle = col(op.diseno === 2 ? '#a3161f' : op.diseno === 3 ? '#1f5e26' : '#1f5fa8');
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([0.8, 0.53]);
+    ctx.strokeRect(5.25, 5.25, 199.5, 88.5);
+    ctx.setLineDash([]);
+  }
+  if (op.diseno === 2) disenoFiestas(ctx, nombre, op, col);
+  else if (op.diseno === 3) disenoGuirnalda(ctx, nombre, op, col);
+  else disenoClasica(ctx, nombre, op, col);
+  ctx.restore();
+}
+
+function disenoClasica(ctx, nombre, op, col) {
+  pintarSVG(ctx, dibujo('campanas', campanasConMono), 8, 7, 42, 42 * 55 / 50, op.color);
+  const hChim = 33 * 44 / 42;
+  pintarSVG(ctx, dibujo('chimenea', chimeneaConGorro), 210 - 7 - 33, 99 - 7 - hChim, 33, hChim, op.color);
+  const bloques = [
+    op.titulo && { txt: op.titulo, fam: 'Great Vibes', px: 40, lh: 1, col: col('#a3161f'), al: 'center', mb: 1.5 },
+    { txt: nombre, fam: 'Merienda', w: 500, px: 21, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 3.4 },
+    op.cuerpo && { txt: op.cuerpo, fam: 'Lora', px: 15, lh: 1.45, col: col('#222222'), al: 'left' },
+    op.anio && { txt: op.anio, fam: 'Lora', w: 700, px: 15, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 3.2, mb: 2.6 },
+    op.deseos && { txt: op.deseos, fam: 'Lora', st: 'italic', px: 13, lh: 1.3, col: col('#333333'), al: 'left' },
+    op.firma && { txt: op.firma, fam: 'Merienda', w: 700, px: 20, lh: 1.3, col: col('#1d4f2a'), al: 'right', mt: 1.6, derecha: 162 }
+  ].filter(Boolean);
+  // Que ningún renglón pise la chimenea (abajo a la derecha): si pasa, el texto se angosta
+  const chimenea = { x: 174, y: 57 };
+  let t = acomodarTexto(ctx, bloques, { x: 53, y: 9, w: 143, h: 81 });
+  const pisa = cajasDeRenglones(t).some(c => c.y + c.h > chimenea.y && c.x + c.w > chimenea.x);
+  if (pisa) t = acomodarTexto(ctx, bloques, { x: 53, y: 9, w: chimenea.x - 1 - 53, h: 81 });
+  escribirTexto(ctx, t);
+}
+
+function disenoFiestas(ctx, nombre, op, col) {
+  const b = op.borde;
+  const panel = b ? { x: 210 - 8 - 61, y: 8, w: 61, h: 83 } : { x: 210 - 6 - 61, y: 6, w: 61, h: 87 };
+  const ins = (d, r) => rectRedondeado(panel.x + d, panel.y + d, panel.w - 2 * d, panel.h - 2 * d, r);
+  if (op.color) {
+    ctx.fillStyle = '#a3161f'; ctx.fill(ins(0, 3));
+    ctx.strokeStyle = '#f0bd2e'; ctx.lineWidth = 0.3; ctx.stroke(ins(1.45, 1.55));
+  } else {
+    ctx.fillStyle = '#ffffff'; ctx.fill(ins(0, 3));
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 0.4; ctx.stroke(ins(0.2, 2.8));
+    ctx.lineWidth = 0.3; ctx.stroke(ins(1.45, 1.55));
+  }
+  // Las tres viñetas: Navidad, Año Nuevo y Reyes, repartidas parejo de arriba a abajo
+  const vinetas = [['arbolito', arbolito, 'Navidad'], ['copas', copas, 'Año Nuevo'], ['reyes', reyes, 'Reyes']];
+  const diam = 22;
+  const hueco = (panel.h - 4 - 3 * diam) / 4;
+  const rot = { fam: 'Kaushan Script', px: 19, col: op.color ? '#fbe7a8' : '#000' };
+  vinetas.forEach(([clave, gen, rotulo], i) => {
+    const top = panel.y + 2 + hueco * (i + 1) + diam * i;
+    const cx = panel.x + 5 + diam / 2, cy = top + diam / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, diam / 2 + (op.color ? 0.6 : 0.4), 0, Math.PI * 2);
+    ctx.fillStyle = op.color ? '#f0bd2e' : '#000'; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, diam / 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    pintarSVG(ctx, dibujo(clave, gen), cx - 9.4, cy - 9.4, 18.8, 18.8, op.color);
+    const tam = rot.px * PX, m = metricas(ctx, rot, tam);
+    escribir(ctx, rotulo, rot, tam, panel.x + 5 + diam + 3, cy + (m.asc - m.desc) / 2);
+  });
+  const bloques = [
+    op.titulo && { txt: op.titulo, fam: 'Great Vibes', px: 44, lh: 1, col: col('#a3161f'), al: 'center', mb: 2.5 },
+    { txt: nombre, fam: 'Kaushan Script', px: 20, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 2.6 },
+    op.cuerpo && { txt: op.cuerpo, fam: 'Lora', px: 14, lh: 1.45, col: col('#222222'), al: 'center' },
+    op.anio && { txt: op.anio, fam: 'Lora', w: 700, px: 14, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 2.6, mb: 2.6 }
+  ];
+  const pie = [
+    op.deseos && { txt: op.deseos, fam: 'Lora', st: 'italic', px: 13, lh: 1.3, col: col('#333333') },
+    op.firma && { txt: op.firma, fam: 'Kaushan Script', px: 19, lh: 1.3, col: col('#1d4f2a') }
+  ].filter(Boolean);
+  if (pie.length) bloques.push({ par: pie, gap: 3, al: 'center' });
+  const caja = { x: 12, y: 8, w: 210 - (b ? 76 : 74) - 12, h: 83 };
+  escribirTexto(ctx, acomodarTexto(ctx, bloques.filter(Boolean), caja));
+}
+
+function disenoGuirnalda(ctx, nombre, op, col) {
+  const b = op.borde;
+  const g = b ? { x: 8.5, y: 7.5, w: 193 } : { x: 6, y: 3.5, w: 198 };
+  pintarSVG(ctx, dibujo('guirnalda', guirnaldaSuperior), g.x, g.y, g.w, g.w * 34 / 198, op.color);
+  const lado = b ? 8.5 : 7, abajo = b ? 7.5 : 5.5, hRam = 24 * 22 / 30;
+  pintarSVG(ctx, dibujo('ramita', () => ramita(false)), lado, 99 - abajo - hRam, 24, hRam, op.color);
+  pintarSVG(ctx, dibujo('ramita-espejo', () => ramita(true)), 210 - lado - 24, 99 - abajo - hRam, 24, hRam, op.color);
+  const bloques = [
+    op.titulo && { txt: op.titulo, fam: 'Great Vibes', px: 36, lh: 1, col: col('#a3161f'), al: 'center', mb: 1.6 },
+    { txt: nombre, fam: 'Playfair Display', w: 700, px: 18, lh: 1.25, ls: 0.06, col: col('#1d4f2a'), al: 'center', mb: 1.8 },
+    op.cuerpo && { txt: op.cuerpo, fam: 'Cormorant Garamond', st: 'italic', w: 500, px: 18, lh: 1.25, col: col('#222222'), al: 'center' },
+    op.anio && { txt: op.anio, fam: 'Playfair Display', w: 700, px: 13, lh: 1.3, ls: 0.04, col: col('#a3161f'), al: 'center', mt: 1.8, mb: 1.4 },
+    op.deseos && { txt: op.deseos, fam: 'Cormorant Garamond', st: 'italic', w: 500, px: 15, lh: 1.25, col: col('#444444'), al: 'center' },
+    op.firma && { txt: op.firma, fam: 'Playfair Display', w: 700, px: 16, lh: 1.3, ls: 0.18, col: col('#1d4f2a'), al: 'center', mt: 0.8 }
+  ].filter(Boolean);
+  const arriba = b ? 38 : 35;
+  escribirTexto(ctx, acomodarTexto(ctx, bloques, { x: 30, y: arriba, w: 150, h: 99 - arriba - 6 }, true));
+}
+
+// =====================
+// PDF: 3 tarjetas por hoja A4; cada pestaña empieza en una hoja nueva
+// =====================
+function nombreArchivo(txt) { return String(txt).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim(); }
+// Para la descarga directa, sin acentos ni ñ (algunos equipos no guardan el archivo con el nombre si los tiene)
+function sinAcentos(txt) { return String(txt).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, ''); }
+
+// Como en reportes: en la computadora (Chrome/Edge) abre la ventana "Guardar como". Se pide ANTES de
+// armar el PDF, mientras el clic todavía cuenta. Devuelve null si no hay ventana (se descarga directo).
+async function pedirDondeGuardar(nombre) {
+  if (!window.showSaveFilePicker) return null;
+  try {
+    return await window.showSaveFilePicker({ suggestedName: nombre, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return 'cancelado';
+    console.error(e);
+    return null;
+  }
+}
+
+function marcarBotonesPDF(texto) {
+  const todo = $('btn-pdf-todo');
+  if (texto) { todo.disabled = true; todo.textContent = texto; }
+  else { todo.textContent = '📄 Generar PDF de todo'; }
+  document.querySelectorAll('.btn-pdf-pestana').forEach(b => { b.disabled = !!texto; });
+}
+
+async function generarPDF(soloEsta) {
+  if (E.generando || !E.op) return;
+  const p = pestanaActual();
+  if (soloEsta && (!p || p.oculta)) { showToast('❌ Esta pestaña está oculta: mostrala para imprimirla', 'err'); return; }
+  const pestanas = soloEsta ? [p] : E.pestanas.filter(q => !q.oculta);
+  const grupos = pestanas.map(q => ({ p: q, tarjetas: tarjetasDe(q) })).filter(g => g.tarjetas.length);
+  const total = grupos.reduce((s, g) => s + g.tarjetas.length, 0);
+  if (!total) { showToast('❌ No hay tarjetas para imprimir', 'err'); return; }
+  if (!window.jspdf || !window.jspdf.jsPDF) { showToast('❌ No se pudo cargar el generador de PDF: revisá internet y recargá la página', 'err'); return; }
+  if (!(await fuentesListas())) {
+    const seguir = await dialogo({ titulo: 'Faltan las letras', texto: 'No se pudieron cargar las letras de la tarjeta (puede ser internet): el PDF saldría con otra letra. Lo mejor es recargar la página y probar de nuevo.', aceptar: 'Generar igual' });
+    if (!seguir) return;
+  }
+  const anio = anioTarjeta();
+  const titulo = soloEsta ? `Tarjetas navideñas ${anio} - ${p.nombre}` : `Tarjetas navideñas ${anio} - todas`;
+  const archivo = nombreArchivo(titulo) + '.pdf';
+  E.generando = true;
+  marcarBotonesPDF('⏳ Preparando…');
+  const destino = await pedirDondeGuardar(archivo);
+  if (destino === 'cancelado') { E.generando = false; marcarBotonesPDF(null); refrescar(); return; }
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+    const s = 300 / 25.4;   // 300 puntos por pulgada
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(210 * s);
+    cv.height = Math.round(99 * s);
+    const ctx = cv.getContext('2d');
+    const op = opcionesDibujo(anio);
+    let hechas = 0, hojas = 0;
+    for (const g of grupos) {
+      for (let i = 0; i < g.tarjetas.length; i++) {
+        if (i % 3 === 0) { if (hojas) pdf.addPage('a4', 'portrait'); hojas++; }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        dibujarTarjeta(ctx, cv.width / 210, nombreEnTarjeta(g.tarjetas[i]), op);
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, (i % 3) * 99, 210, 99);
+        hechas++;
+        marcarBotonesPDF(`⏳ Generando ${hechas} de ${total}…`);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    pdf.setProperties({ title: titulo });
+    let guardado = false;
+    if (destino) {
+      try {
+        const w = await destino.createWritable();
+        await w.write(pdf.output('blob'));
+        await w.close();
+        guardado = true;
+      } catch (e) { console.error(e); }   // si falla, se descarga directo
+    }
+    if (!guardado) pdf.save(sinAcentos(archivo));
+    showToast(`✅ PDF listo: ${total} ${total === 1 ? 'tarjeta' : 'tarjetas'} en ${hojas} ${hojas === 1 ? 'hoja' : 'hojas'}`);
+  } catch (e) {
+    console.error(e);
+    showToast('❌ No se pudo generar el PDF: ' + (e && e.message ? e.message : 'error'), 'err');
+  } finally {
+    E.generando = false;
+    marcarBotonesPDF(null);
+    refrescar();
+  }
+}
+
+// =====================
+// VENTANA PARA CONFIRMAR O ESCRIBIR
+// =====================
+function dialogo({ titulo, texto, conInput = false, valor = '', aceptar = 'Aceptar', peligro = false }) {
+  return new Promise(resolver => {
+    const fondo = $('modal'), inp = $('modal-input'), ok = $('modal-aceptar'), no = $('modal-cancelar');
+    $('modal-titulo').textContent = titulo || '';
+    $('modal-texto').textContent = texto || '';
+    inp.style.display = conInput ? 'block' : 'none';
+    inp.value = valor;
+    ok.textContent = aceptar;
+    ok.className = 'btn btn-chico ' + (peligro ? 'btn-danger' : 'btn-primary');
+    fondo.style.display = 'flex';
+    const cerrar = r => {
+      fondo.style.display = 'none';
+      ok.onclick = no.onclick = fondo.onclick = inp.onkeydown = null;
+      document.removeEventListener('keydown', teclas);
+      resolver(r);
+    };
+    const teclas = ev => { if (ev.key === 'Escape') cerrar(conInput ? null : false); };
+    ok.onclick = () => cerrar(conInput ? inp.value : true);
+    no.onclick = () => cerrar(conInput ? null : false);
+    fondo.onclick = ev => { if (ev.target === fondo) cerrar(conInput ? null : false); };
+    inp.onkeydown = ev => { if (ev.key === 'Enter') cerrar(inp.value); };
+    document.addEventListener('keydown', teclas);
+    setTimeout(() => (conInput ? inp : ok).focus(), 30);
+    if (conInput) setTimeout(() => inp.select(), 40);
+  });
+}
+</script>
+</body>
+</html>
