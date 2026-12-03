@@ -13,7 +13,7 @@
 <title>Tarjetas Navideñas — Quiniela Saguir</title>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
 <!-- Letras de las tarjetas (las mismas de la vista previa y del PDF) -->
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Great+Vibes&family=Kaushan+Script&family=Lora:ital,wght@0,400;0,700;1,400&family=Merienda:wght@500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Great+Vibes&family=Kaushan+Script&family=Lora:ital,wght@0,400;0,700;1,400&family=Merienda:wght@500;700&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
   :root {
@@ -176,6 +176,18 @@
   .estado-op{font-size:12.5px;font-weight:600;}
   .op-titulo{font-size:12px;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin:18px 0 10px;padding-top:14px;border-top:1px solid var(--border);}
   .mayus{text-transform:uppercase;}
+  .parte-fila{display:grid;grid-template-columns:118px minmax(0,1fr) 92px 30px;gap:8px;align-items:center;margin-bottom:8px;}
+  .parte-fila.apagada > :not(.aviso-tam){opacity:.45;}
+  .parte-nombre{font-size:13px;}
+  .parte-fila select.form-input,.parte-fila input.form-input{padding:8px 10px;}
+  .parte-fila select.form-input{padding-right:28px;}
+  .pt-caja{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--muted);}
+  .pt-caja input.form-input{width:100%;min-width:0;}
+  .parte-fila input.mal{border-color:var(--red);}
+  .aviso-tam{grid-column:1 / -1;font-size:11.5px;line-height:1.4;color:var(--gold);background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);border-radius:8px;padding:6px 8px;}
+  .aviso-tam.gris{color:var(--muted);background:transparent;border-color:var(--border);}
+  .aviso-tam:empty{display:none;}
+  @media (max-width: 640px){ .parte-fila{grid-template-columns:minmax(0,1fr) 84px 30px;} .parte-nombre{grid-column:1 / -1;} }
   .chk input.inp-mm{width:96px;height:auto;padding:8px 10px;cursor:text;accent-color:auto;}
   .inp-mm.mal{border-color:var(--red);}
 
@@ -355,6 +367,14 @@
                 <input class="form-input" id="op-firma" maxlength="80" oninput="cambiarOpcion('firma', this.value)">
               </div>
 
+              <div class="op-titulo">Letra y tamaño de cada parte <span id="partes-diseno" style="text-transform:none;letter-spacing:0;color:var(--muted);"></span></div>
+              <div class="aviso-tam" id="aviso-partes" style="margin-bottom:10px;"></div>
+              <div id="partes"></div>
+              <div class="fila-op" style="margin-top:4px;">
+                <button class="btn btn-ghost btn-chico" onclick="volverTodasLasPartes()">↺ Volver a las letras del diseño</button>
+              </div>
+              <div class="ayuda" style="margin-top:6px;">El tamaño va en puntos (pt), como en Word. Cada diseño guarda sus propias letras. Si en alguna tarjeta algo no entra, se achica solo para que entre, y acá abajo de esa parte te avisa con qué tamaño sale.</div>
+
               <div class="op-titulo">Nombres</div>
               <div class="op-bloque">
                 <label class="chk"><input type="checkbox" id="op-mayuscula" onchange="cambiarOpcion('nombres_mayuscula', this.checked)"> Nombres en mayúscula</label>
@@ -452,7 +472,8 @@ const CONFIG_DEFECTO = {
   deseos: 'Son los deseos de',
   firma: '“QUINIELA SAGUIR”',
   diseno: 1, a_color: true, con_borde: true, con_titulo: false,
-  nombres_mayuscula: true, salto_por_pestana: true, hoja: 'A4', hoja_ancho: 210, hoja_alto: 297, tarjetas_por_hoja: 3
+  nombres_mayuscula: true, salto_por_pestana: true, hoja: 'A4', hoja_ancho: 210, hoja_alto: 297, tarjetas_por_hoja: 3,
+  estilos: {}   // letra y tamaño elegidos para cada parte, por diseño (solo lo que se cambió)
 };
 const CAMPOS_CONFIG = Object.keys(CONFIG_DEFECTO);
 
@@ -465,7 +486,71 @@ const HOJAS = {
 };
 const MEDIDA_LIMITES = { hoja_ancho: [100, 330], hoja_alto: [140, 500] };
 const NOMBRE_OPCION = { nombres_mayuscula: 'mayúsculas', salto_por_pestana: 'salto de hoja', hoja: 'tamaño de hoja',
-  hoja_ancho: 'ancho de hoja', hoja_alto: 'alto de hoja', tarjetas_por_hoja: 'tarjetas por hoja' };
+  hoja_ancho: 'ancho de hoja', hoja_alto: 'alto de hoja', tarjetas_por_hoja: 'tarjetas por hoja', estilos: 'letra y tamaño de cada parte' };
+
+// Las letras que se pueden elegir (todas se cargan con la página, para que la vista previa y el PDF salgan iguales)
+const LETRAS = {
+  'merienda': { nombre: 'Merienda', fam: 'Merienda', w: 500 },
+  'merienda-negrita': { nombre: 'Merienda negrita', fam: 'Merienda', w: 700 },
+  'kaushan': { nombre: 'Kaushan Script', fam: 'Kaushan Script', w: 400 },
+  'great-vibes': { nombre: 'Great Vibes', fam: 'Great Vibes', w: 400 },
+  'playfair': { nombre: 'Playfair Display', fam: 'Playfair Display', w: 400 },
+  'playfair-negrita': { nombre: 'Playfair Display negrita', fam: 'Playfair Display', w: 700 },
+  'lora': { nombre: 'Lora', fam: 'Lora', w: 400 },
+  'lora-negrita': { nombre: 'Lora negrita', fam: 'Lora', w: 700 },
+  'lora-cursiva': { nombre: 'Lora cursiva', fam: 'Lora', w: 400, st: 'italic' },
+  'cormorant': { nombre: 'Cormorant', fam: 'Cormorant Garamond', w: 500 },
+  'cormorant-cursiva': { nombre: 'Cormorant cursiva', fam: 'Cormorant Garamond', w: 500, st: 'italic' }
+};
+const PARTES = [['titulo', 'Título'], ['nombre', 'Nombre'], ['cuerpo', 'Texto'], ['anio', 'Línea del año'], ['deseos', 'Antes de la firma'], ['firma', 'Firma']];
+// Las letras de cada diseño, como en las propuestas (tamaños en px de pantalla: 1 px = 0,75 pt)
+const ESTILO_DISENO = {
+  1: { titulo: { letra: 'great-vibes', px: 40 }, nombre: { letra: 'merienda', px: 21 }, cuerpo: { letra: 'lora', px: 15 },
+       anio: { letra: 'lora-negrita', px: 15 }, deseos: { letra: 'lora-cursiva', px: 13 }, firma: { letra: 'merienda-negrita', px: 20 } },
+  2: { titulo: { letra: 'great-vibes', px: 44 }, nombre: { letra: 'kaushan', px: 20 }, cuerpo: { letra: 'lora', px: 14 },
+       anio: { letra: 'lora-negrita', px: 14 }, deseos: { letra: 'lora-cursiva', px: 13 }, firma: { letra: 'kaushan', px: 19 } },
+  3: { titulo: { letra: 'great-vibes', px: 36 }, nombre: { letra: 'playfair-negrita', px: 18, ls: 0.06 }, cuerpo: { letra: 'cormorant-cursiva', px: 18 },
+       anio: { letra: 'playfair-negrita', px: 13, ls: 0.04 }, deseos: { letra: 'cormorant-cursiva', px: 15 }, firma: { letra: 'playfair-negrita', px: 16, ls: 0.18 } }
+};
+const PT_MIN = 6, PT_MAX = 72;
+const redondear2 = v => Math.round(v * 100) / 100;
+
+// Letra, tamaño y espaciado de una parte, con lo elegido (si se eligió algo) o lo del diseño
+function estiloParte(op, parte) {
+  const def = ESTILO_DISENO[op.diseno][parte];
+  const o = (op.estilos && op.estilos[op.diseno] && op.estilos[op.diseno][parte]) || {};
+  const clave = LETRAS[o.letra] ? o.letra : def.letra;
+  const L = LETRAS[clave];
+  const px = (typeof o.pt === 'number' && o.pt >= PT_MIN && o.pt <= PT_MAX) ? o.pt / 0.75 : def.px;
+  // el espaciado entre letras es parte del diseño: con otra letra no va
+  return { fam: L.fam, w: L.w, st: L.st || 'normal', px, ls: clave === def.letra ? (def.ls || 0) : 0, clave };
+}
+
+// Lo guardado puede venir de otra versión: se queda solo con lo que tiene sentido
+function limpiarEstilos(x) {
+  const out = {};
+  if (!x || typeof x !== 'object') return out;
+  for (const d of ['1', '2', '3']) {
+    const ed = x[d];
+    if (!ed || typeof ed !== 'object') continue;
+    for (const [parte] of PARTES) {
+      const o = ed[parte];
+      if (!o || typeof o !== 'object') continue;
+      const r = {};
+      if (LETRAS[o.letra]) r.letra = o.letra;
+      const pt = Number(o.pt);
+      if (pt >= PT_MIN && pt <= PT_MAX) r.pt = redondear2(pt);
+      if (Object.keys(r).length) { out[d] = out[d] || {}; out[d][parte] = r; }
+    }
+  }
+  return out;
+}
+const clonar = o => JSON.parse(JSON.stringify(o));
+// Para comparar objetos sin importar el orden de las claves
+function canon(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
 
 const $ = id => document.getElementById(id);
 
@@ -727,9 +812,10 @@ async function cargarTodo() {
   guardada.hoja_alto = Number(guardada.hoja_alto) || CONFIG_DEFECTO.hoja_alto;
   if (!HOJAS[guardada.hoja] && guardada.hoja !== 'otra') guardada.hoja = 'A4';
   guardada.tarjetas_por_hoja = [2, 3, 4].includes(Number(guardada.tarjetas_por_hoja)) ? Number(guardada.tarjetas_por_hoja) : 3;
+  guardada.estilos = limpiarEstilos(fila.estilos);
   const habiaCambios = hayCambiosSinGuardar();
   E.config = guardada;
-  if (!habiaCambios) E.op = { ...guardada };   // si estaba probando algo sin guardar, no se lo piso
+  if (!habiaCambios) E.op = clonar(guardada);   // si estaba probando algo sin guardar, no se lo piso
 
   E.pestanas = ordenarPestanas(pestanas || []);
   E.personas = personas || [];
@@ -1260,6 +1346,130 @@ function pintarOpciones() {
   $('op-hoja-ancho').classList.remove('mal');
   $('op-hoja-alto').classList.remove('mal');
   pintarEstadoOpciones();
+  pintarPartes();
+}
+
+// =====================
+// LETRA Y TAMAÑO DE CADA PARTE (por diseño)
+// =====================
+const NOMBRE_DISENO = { 1: '1 · Clásica', 2: '2 · Felices Fiestas', 3: '3 · Guirnalda' };
+const pt1 = v => (Math.round(v * 10) / 10).toLocaleString('es-AR');
+
+function pintarPartes() {
+  if (!E.op) return;
+  const d = E.op.diseno;
+  $('partes-diseno').textContent = `— diseño ${NOMBRE_DISENO[d]}`;
+  const op = { diseno: d, estilos: E.op.estilos };
+  $('partes').innerHTML = PARTES.map(([parte, etiqueta]) => {
+    const e = estiloParte(op, parte);
+    const apagada = parte === 'titulo' && !E.op.con_titulo;
+    const opciones = Object.entries(LETRAS).map(([k, L]) =>
+      `<option value="${k}" ${k === e.clave ? 'selected' : ''}>${L.nombre}${k === ESTILO_DISENO[d][parte].letra ? ' (la del diseño)' : ''}</option>`).join('');
+    return `<div class="parte-fila${apagada ? ' apagada' : ''}" data-parte="${parte}">
+      <div class="parte-nombre">${etiqueta}${apagada ? ' <small style="color:var(--muted);">(apagado)</small>' : ''}</div>
+      <select class="form-input" id="letra-${parte}" onchange="cambiarLetra('${parte}', this.value)">${opciones}</select>
+      <span class="pt-caja"><input type="number" class="form-input" id="pt-${parte}" min="${PT_MIN}" max="${PT_MAX}" step="0.5" value="${Math.round(e.px * 0.75 * 10) / 10}" oninput="cambiarTamano('${parte}', this)"> pt</span>
+      <button class="btn-ico" title="Volver a la letra y el tamaño del diseño" onclick="volverParte('${parte}')">↺</button>
+      <div class="aviso-tam" id="aviso-parte-${parte}"></div>
+    </div>`;
+  }).join('');
+  programarAvisos();
+}
+
+// Los avisos miden todas las tarjetas: se calculan un momento después del último cambio
+// (así, mientras se escribe un tamaño, no se traba)
+let avisosPendientes = null;
+function programarAvisos() {
+  clearTimeout(avisosPendientes);
+  avisosPendientes = setTimeout(pintarAvisos, 250);
+}
+
+// Guarda en E.op.estilos solo lo que cambia respecto del diseño (null = volver a lo del diseño)
+function ajustarEstilo(parte, cambio) {
+  if (!E.op) return;
+  const d = String(E.op.diseno);
+  const est = E.op.estilos || (E.op.estilos = {});
+  const ed = est[d] || {};
+  const o = { ...(ed[parte] || {}) };
+  Object.entries(cambio).forEach(([k, v]) => { if (v === null) delete o[k]; else o[k] = v; });
+  if (Object.keys(o).length) ed[parte] = o; else delete ed[parte];
+  if (Object.keys(ed).length) est[d] = ed; else delete est[d];
+  pintarEstadoOpciones();
+  programarVista();
+}
+function cambiarLetra(parte, clave) {
+  if (!LETRAS[clave]) return;
+  ajustarEstilo(parte, { letra: clave === ESTILO_DISENO[E.op.diseno][parte].letra ? null : clave });
+}
+function cambiarTamano(parte, input) {
+  const v = parseFloat(String(input.value).replace(',', '.'));
+  const vale = !isNaN(v) && v >= PT_MIN && v <= PT_MAX;
+  input.classList.toggle('mal', !vale);
+  if (!vale) {
+    const el = $('aviso-parte-' + parte);
+    el.textContent = `El tamaño tiene que estar entre ${PT_MIN} y ${PT_MAX} pt.`;
+    el.classList.remove('gris');
+    return;
+  }
+  const delDiseno = ESTILO_DISENO[E.op.diseno][parte].px * 0.75;
+  ajustarEstilo(parte, { pt: Math.abs(v - delDiseno) < 0.06 ? null : redondear2(v) });
+}
+function volverParte(parte) { ajustarEstilo(parte, { letra: null, pt: null }); pintarPartes(); }
+function volverTodasLasPartes() {
+  if (!E.op) return;
+  if (E.op.estilos) delete E.op.estilos[String(E.op.diseno)];
+  pintarEstadoOpciones();
+  pintarPartes();
+  programarVista();
+}
+
+// Avisos: mide todas las tarjetas que se van a imprimir. Si en alguna las letras se achican para
+// que entre todo, o si el tamaño de la tarjeta las cambia, debajo de cada parte dice con qué
+// tamaño sale de verdad ("sale en X pt (elegiste Y)"), como en los avisos de la TV del admin.
+function pintarAvisos() {
+  if (!E.op || !$('aviso-parte-nombre')) return;
+  const op = opcionesDibujo(anioTarjeta());
+  const cuantas = new Map();   // nombre en la tarjeta → cuántas tarjetas con ese nombre
+  E.pestanas.filter(p => !p.oculta).forEach(p => tarjetasDe(p).forEach(t => {
+    const n = nombreEnTarjeta(t, op.mayusculas);
+    cuantas.set(n, (cuantas.get(n) || 0) + 1);
+  }));
+  if (!cuantas.size) cuantas.set('APELLIDO NOMBRE Y FLIA.', 1);
+  let total = 0, achicadas = 0, noEntran = 0, peor = null;
+  for (const [nombre, veces] of cuantas) {
+    const m = medirTarjeta(nombre, op);
+    total += veces;
+    if (m.f < m.fi - 1e-6) achicadas += veces;
+    if (m.noEntra) noEntran += veces;
+    if (!peor || m.f < peor.f) peor = { ...m, nombre };
+  }
+  // Arriba, una vez: qué pasa y en qué tarjeta. Debajo de cada parte: con qué tamaño sale.
+  const formato = Math.abs(peor.k * peor.fi - 1) >= 0.005;
+  const gral = $('aviso-partes');
+  const fin = peor.nombre.endsWith('.') ? '' : '.';
+  if (achicadas) {
+    gral.textContent = (achicadas === total
+      ? '⚠️ Con estos tamaños no entra todo: en todas las tarjetas las letras se achican solas para que entre.'
+      : `⚠️ Con estos tamaños no entra todo en ${achicadas} de ${total} tarjetas: ahí las letras se achican solas para que entre. La más justa es la de ${peor.nombre}${fin}`) +
+      (noEntran ? ' Aun achicándolas no entra del todo: elegí letras más chicas o acortá el texto.' : '');
+    gral.classList.remove('gris');
+  } else if (formato) {
+    gral.textContent = `Con hoja ${op.hoja.nombre} y ${op.porHoja} por hoja, la tarjeta no es como la de A4 con 3: todas las letras salen ${peor.k * peor.fi > 1 ? 'más grandes' : 'más chicas'} que lo elegido.`;
+    gral.classList.add('gris');
+  } else gral.textContent = '';
+  for (const [parte] of PARTES) {
+    const el = $('aviso-parte-' + parte), inp = $('pt-' + parte);
+    if (!el || (inp && inp.classList.contains('mal'))) continue;
+    const hay = parte === 'nombre' || !!op[parte];
+    let msg = '';
+    if (hay && (achicadas || formato)) {
+      const elegido = estiloParte(op, parte).px * 0.75;
+      const sale = elegido * peor.k * peor.f;
+      if (Math.abs(sale - elegido) >= 0.05) msg = `${achicadas ? '⚠️ ' : ''}${achicadas && achicadas < total ? 'En la más justa sale' : 'Sale'} en ${pt1(sale)} pt (elegiste ${pt1(elegido)}).`;
+    }
+    el.textContent = msg;
+    el.classList.toggle('gris', !achicadas);
+  }
 }
 
 // Tamaño de hoja: los de la lista ponen solos su ancho y alto; "Otra medida" deja escribirlos
@@ -1289,13 +1499,14 @@ function cambiarOpcion(campo, valor) {
   if (campo === 'diseno') document.querySelectorAll('.diseno-btn').forEach(b => b.classList.toggle('sel', Number(b.dataset.diseno) === valor));
   if (campo === 'con_titulo') $('op-titulo').disabled = !valor;
   if (campo === 'nombres_mayuscula') pintarPanel();
+  if (campo === 'diseno' || campo === 'con_titulo') pintarPartes();
   if (['salto_por_pestana', 'hoja', 'hoja_ancho', 'hoja_alto', 'tarjetas_por_hoja'].includes(campo)) pintarResumen();
   pintarEstadoOpciones();
   programarVista();
 }
 
 function hayCambiosSinGuardar() {
-  return !!(puedeEditar && E.op && E.config && CAMPOS_CONFIG.some(k => E.op[k] !== E.config[k]));
+  return !!(puedeEditar && E.op && E.config && CAMPOS_CONFIG.some(k => canon(E.op[k]) !== canon(E.config[k])));
 }
 
 function pintarEstadoOpciones() {
@@ -1321,7 +1532,7 @@ function pintarEstadoOpciones() {
 async function guardarOpciones() {
   if (!puedeEditar || !hayCambiosSinGuardar()) return;
   const datos = {};
-  CAMPOS_CONFIG.forEach(k => { datos[k] = typeof E.op[k] === 'string' ? E.op[k].trim() : E.op[k]; });
+  CAMPOS_CONFIG.forEach(k => { datos[k] = typeof E.op[k] === 'string' ? E.op[k].trim() : clonar(E.op[k]); });
   // Si todavía no se corrió el SQL nuevo, se guarda lo que se puede y se avisa
   const faltan = E.columnasConfig ? CAMPOS_CONFIG.filter(k => !E.columnasConfig.has(k)) : [];
   faltan.forEach(k => { delete datos[k]; });
@@ -1332,8 +1543,8 @@ async function guardarOpciones() {
       if (e.code !== 'sin-filas') throw e;
       return apiCambiar('tarjetas_config?on_conflict=id', 'POST', [{ id: 1, ...datos, ...sello() }], true);  // por si falta el renglón
     });
-    E.config = { ...E.config, ...datos };
-    E.op = { ...E.op, ...datos };
+    E.config = { ...E.config, ...clonar(datos) };
+    E.op = { ...E.op, ...clonar(datos) };
     pintarOpciones();
     programarVista();
     if (faltan.length) showToast('⚠️ Se guardó lo demás, pero para guardar ' + faltan.map(k => NOMBRE_OPCION[k] || k).join(', ') + ' falta correr de nuevo migracion_tarjetas_navidenas.sql en Supabase.', 'err');
@@ -1342,7 +1553,7 @@ async function guardarOpciones() {
 }
 
 function deshacerOpciones() {
-  E.op = { ...E.config };
+  E.op = clonar(E.config);
   pintarOpciones();
   programarVista();
 }
@@ -1358,7 +1569,7 @@ function opcionesDibujo(anio) {
   const h = medidaHoja(o);
   return {
     hoja: h, ancho: h.ancho, alto: h.tarjetaAlto, porHoja: h.porHoja,   // la hoja y el tamaño de cada tarjeta, en mm
-    mayusculas: !!o.nombres_mayuscula, salto: !!o.salto_por_pestana,
+    mayusculas: !!o.nombres_mayuscula, salto: !!o.salto_por_pestana, estilos: o.estilos,
     diseno: o.diseno, color: !!o.a_color, borde: !!o.con_borde,
     titulo: o.con_titulo ? t(o.titulo) : '',
     cuerpo: t(o.cuerpo), anio: t(reemplazarAnio(o.linea_anio, anio)), deseos: t(o.deseos), firma: t(o.firma)
@@ -1462,6 +1673,7 @@ async function dibujarVista() {
   const ph = op.porHoja;
   $('vista-ant').disabled = !n || E.vista.idx - (modoHoja ? E.vista.idx % ph : 0) <= 0;
   $('vista-sig').disabled = !n || (modoHoja ? (Math.floor(E.vista.idx / ph) + 1) * ph >= n : E.vista.idx + 1 >= n);
+  programarAvisos();
 }
 
 // =====================
@@ -1469,7 +1681,8 @@ async function dibujarVista() {
 // =====================
 const FUENTES_TARJETA = [
   '500 20px "Merienda"', '700 20px "Merienda"', '20px "Kaushan Script"', '20px "Great Vibes"',
-  '700 20px "Playfair Display"', '20px "Lora"', '700 20px "Lora"', 'italic 20px "Lora"', 'italic 500 20px "Cormorant Garamond"'
+  '700 20px "Playfair Display"', '20px "Playfair Display"', '20px "Lora"', '700 20px "Lora"', 'italic 20px "Lora"',
+  'italic 500 20px "Cormorant Garamond"', '500 20px "Cormorant Garamond"'
 ];
 let promesaFuentes = null;
 function fuentesListas() {
@@ -1734,6 +1947,7 @@ function aplicarTransform(ctx, t) {
 
 // Pinta un dibujo SVG (de los de arriba) directamente en el canvas, en el rectángulo pedido (mm)
 function pintarSVG(ctx, raiz, x, y, w, h, aColor) {
+  if (medicion) return;
   const vb = raiz.getAttribute('viewBox').trim().split(/[\s,]+/).map(Number);
   const k = Math.min(w / vb[2], h / vb[3]);
   ctx.save();
@@ -1884,6 +2098,7 @@ function acomodarTexto(ctx, bloques, caja, arriba = false, fInicial = 1) {
     f = Math.max(0.55, f - 0.03);
   }
   t.y0 = caja.y + (arriba ? 0 : Math.max(0, (caja.h - t.alto) / 2));
+  if (medicion) { medicion.f = f; medicion.fi = fInicial; medicion.noEntra = !(t.cabe && t.alto <= caja.h + 0.01); }
   t.caja = caja;
   return t;
 }
@@ -1897,6 +2112,7 @@ function cajasDeRenglones(t) {
 }
 
 function escribirTexto(ctx, t) {
+  if (medicion) return;
   const cajas = cajasDeRenglones(t);
   t.renglones.forEach((r, i) => {
     const c = cajas[i];
@@ -1905,7 +2121,7 @@ function escribirTexto(ctx, t) {
 }
 
 function escribir(ctx, txt, b, tam, x, yBase) {
-  if (!txt) return;
+  if (!txt || medicion) return;
   ctx.save();
   ctx.scale(1 / K, 1 / K);
   ctx.font = fuenteCss(b, tam);
@@ -1925,6 +2141,20 @@ function escribir(ctx, txt, b, tam, x, yBase) {
 // LA TARJETA (un tercio de la hoja: en A4, 210 × 99 mm)
 // =====================
 // ctx: el canvas, ya ubicado donde empieza la tarjeta; s: píxeles por mm
+// Medir sin dibujar: arma la tarjeta igual que para imprimirla, pero solo anota cuánto se
+// tuvieron que achicar (o agrandar) las letras para que entre todo.
+let medicion = null;
+const lienzoMedir = document.createElement('canvas');
+function medirTarjeta(nombre, op) {
+  const ctx = lienzoMedir.getContext('2d');
+  medicion = {};
+  let m;
+  try { ctx.setTransform(1, 0, 0, 1, 0, 0); dibujarTarjeta(ctx, 0.02, nombre, op); }
+  finally { m = medicion; medicion = null; }
+  m.k = Math.min((op.ancho || 210) / 210, (op.alto || 99) / 99);
+  return m;
+}
+
 // La tarjeta mide op.ancho × op.alto mm (la hoja dividida en 2, 3 o 4). Los diseños están hechos
 // para 210 × 99 mm (A4, 3 por hoja). Con otro tamaño, todo se agranda o achica en la misma proporción
 // hasta que entra, y los dibujos se acomodan a las esquinas y bordes de la tarjeta (como en A4).
@@ -1967,12 +2197,12 @@ function disenoClasica(ctx, nombre, op, col, VW = 210, VH = 99) {
   const hChim = 33 * 44 / 42;
   pintarSVG(ctx, dibujo('chimenea', chimeneaConGorro), VW - 7 - 33, VH - 7 - hChim, 33, hChim, op.color);
   const bloques = [
-    op.titulo && { txt: op.titulo, fam: 'Great Vibes', px: 40, lh: 1, col: col('#a3161f'), al: 'center', mb: 1.5 },
-    { txt: nombre, fam: 'Merienda', w: 500, px: 21, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 3.4 },
-    op.cuerpo && { txt: op.cuerpo, fam: 'Lora', px: 15, lh: 1.45, col: col('#222222'), al: 'left' },
-    op.anio && { txt: op.anio, fam: 'Lora', w: 700, px: 15, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 3.2, mb: 2.6 },
-    op.deseos && { txt: op.deseos, fam: 'Lora', st: 'italic', px: 13, lh: 1.3, col: col('#333333'), al: 'left' },
-    op.firma && { txt: op.firma, fam: 'Merienda', w: 700, px: 20, lh: 1.3, col: col('#1d4f2a'), al: 'right', mt: 1.6, derecha: VW - 48 }
+    op.titulo && { ...estiloParte(op, 'titulo'), txt: op.titulo, lh: 1, col: col('#a3161f'), al: 'center', mb: 1.5 },
+    { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 3.4 },
+    op.cuerpo && { ...estiloParte(op, 'cuerpo'), txt: op.cuerpo, lh: 1.45, col: col('#222222'), al: 'left' },
+    op.anio && { ...estiloParte(op, 'anio'), txt: op.anio, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 3.2, mb: 2.6 },
+    op.deseos && { ...estiloParte(op, 'deseos'), txt: op.deseos, lh: 1.3, col: col('#333333'), al: 'left' },
+    op.firma && { ...estiloParte(op, 'firma'), txt: op.firma, lh: 1.3, col: col('#1d4f2a'), al: 'right', mt: 1.6, derecha: VW - 48 }
   ].filter(Boolean);
   // Que ningún renglón pise la chimenea (abajo a la derecha): si pasa, el texto se angosta
   const chimenea = { x: VW - 36, y: VH - 42 };
@@ -2015,14 +2245,14 @@ function disenoFiestas(ctx, nombre, op, col, VW = 210, VH = 99) {
     escribir(ctx, rotulo, rot, tam, panel.x + 5 + diam + 3, cy + (m.asc - m.desc) / 2);
   });
   const bloques = [
-    op.titulo && { txt: op.titulo, fam: 'Great Vibes', px: 44, lh: 1, col: col('#a3161f'), al: 'center', mb: 2.5 },
-    { txt: nombre, fam: 'Kaushan Script', px: 20, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 2.6 },
-    op.cuerpo && { txt: op.cuerpo, fam: 'Lora', px: 14, lh: 1.45, col: col('#222222'), al: 'center' },
-    op.anio && { txt: op.anio, fam: 'Lora', w: 700, px: 14, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 2.6, mb: 2.6 }
+    op.titulo && { ...estiloParte(op, 'titulo'), txt: op.titulo, lh: 1, col: col('#a3161f'), al: 'center', mb: 2.5 },
+    { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 2.6 },
+    op.cuerpo && { ...estiloParte(op, 'cuerpo'), txt: op.cuerpo, lh: 1.45, col: col('#222222'), al: 'center' },
+    op.anio && { ...estiloParte(op, 'anio'), txt: op.anio, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 2.6, mb: 2.6 }
   ];
   const pie = [
-    op.deseos && { txt: op.deseos, fam: 'Lora', st: 'italic', px: 13, lh: 1.3, col: col('#333333') },
-    op.firma && { txt: op.firma, fam: 'Kaushan Script', px: 19, lh: 1.3, col: col('#1d4f2a') }
+    op.deseos && { ...estiloParte(op, 'deseos'), txt: op.deseos, lh: 1.3, col: col('#333333') },
+    op.firma && { ...estiloParte(op, 'firma'), txt: op.firma, lh: 1.3, col: col('#1d4f2a') }
   ].filter(Boolean);
   if (pie.length) bloques.push({ par: pie, gap: 3, al: 'center' });
   const caja = { x: 12, y: 8, w: VW - (b ? 76 : 74) - 12, h: VH - 16 };
@@ -2042,12 +2272,12 @@ function disenoGuirnalda(ctx, nombre, op, col, VW = 210, VH = 99) {
   pintarSVG(ctx, dibujo('ramita', () => ramita(false)), lado, VH - abajo - hRam, 24, hRam, op.color);
   pintarSVG(ctx, dibujo('ramita-espejo', () => ramita(true)), VW - lado - 24, VH - abajo - hRam, 24, hRam, op.color);
   const bloques = [
-    op.titulo && { txt: op.titulo, fam: 'Great Vibes', px: 36, lh: 1, col: col('#a3161f'), al: 'center', mb: 1.6 },
-    { txt: nombre, fam: 'Playfair Display', w: 700, px: 18, lh: 1.25, ls: 0.06, col: col('#1d4f2a'), al: 'center', mb: 1.8 },
-    op.cuerpo && { txt: op.cuerpo, fam: 'Cormorant Garamond', st: 'italic', w: 500, px: 18, lh: 1.25, col: col('#222222'), al: 'center' },
-    op.anio && { txt: op.anio, fam: 'Playfair Display', w: 700, px: 13, lh: 1.3, ls: 0.04, col: col('#a3161f'), al: 'center', mt: 1.8, mb: 1.4 },
-    op.deseos && { txt: op.deseos, fam: 'Cormorant Garamond', st: 'italic', w: 500, px: 15, lh: 1.25, col: col('#444444'), al: 'center' },
-    op.firma && { txt: op.firma, fam: 'Playfair Display', w: 700, px: 16, lh: 1.3, ls: 0.18, col: col('#1d4f2a'), al: 'center', mt: 0.8 }
+    op.titulo && { ...estiloParte(op, 'titulo'), txt: op.titulo, lh: 1, col: col('#a3161f'), al: 'center', mb: 1.6 },
+    { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 1.8 },
+    op.cuerpo && { ...estiloParte(op, 'cuerpo'), txt: op.cuerpo, lh: 1.25, col: col('#222222'), al: 'center' },
+    op.anio && { ...estiloParte(op, 'anio'), txt: op.anio, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 1.8, mb: 1.4 },
+    op.deseos && { ...estiloParte(op, 'deseos'), txt: op.deseos, lh: 1.25, col: col('#444444'), al: 'center' },
+    op.firma && { ...estiloParte(op, 'firma'), txt: op.firma, lh: 1.3, col: col('#1d4f2a'), al: 'center', mt: 0.8 }
   ].filter(Boolean);
   // El texto empieza debajo de la guirnalda (en A4: a 35 mm, o 38 con borde). En una tarjeta más alta
   // que la de A4 queda centrado en el lugar que sobra; en la de A4, pegado arriba como en la propuesta.
