@@ -80,7 +80,18 @@
   .total-num{font-family:'Bebas Neue',sans-serif;font-size:58px;line-height:1;color:var(--gold);}
   .total-txt{font-size:14px;font-weight:600;line-height:1.35;}
   .total-txt small{display:block;font-weight:400;color:var(--muted);font-size:12px;}
-  .resumen-pdf{display:flex;flex-direction:column;gap:6px;max-width:420px;}
+  .resumen-pdf{display:flex;flex-direction:column;gap:8px;max-width:360px;flex:1 1 260px;}
+  .resumen-detalle{flex:1 1 280px;max-width:400px;}
+  .tabla-detalle{width:100%;border-collapse:collapse;font-size:13.5px;}
+  .tabla-detalle th{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;padding:0 8px 6px;font-weight:500;}
+  .tabla-detalle th.n,.tabla-detalle td.n{text-align:right;}
+  .tabla-detalle td{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.05);}
+  .tabla-detalle td.n{font-weight:600;font-variant-numeric:tabular-nums;}
+  .tabla-detalle tr.fila-pest{cursor:pointer;}
+  .tabla-detalle tr.fila-pest:hover td{background:rgba(240,180,41,.06);}
+  .tabla-detalle tr.actual td:first-child{color:var(--gold);}
+  .tabla-detalle tr.oculta td{color:var(--muted);}
+  .tabla-detalle tr.fila-total td{border-bottom:none;border-top:1px solid var(--border);font-weight:700;color:var(--gold);padding-top:7px;}
 
   /* Columnas: listas a la izquierda; vista previa y diseño a la derecha */
   .grilla{display:grid;grid-template-columns:minmax(0,1fr) 540px;gap:18px;align-items:start;}
@@ -261,9 +272,12 @@
             <div class="total-num" id="total-num">0</div>
             <div class="total-txt">cajas para comprar<small>Una tarjeta por caja. Suma de todas las pestañas que no están ocultas.</small></div>
           </div>
+          <div class="resumen-detalle" id="resumen-detalle"></div>
           <div class="resumen-pdf">
             <button class="btn btn-primary" id="btn-pdf-todo" onclick="generarPDF(false)">📄 Generar PDF de todo</button>
             <div class="ayuda" id="resumen-hojas"></div>
+            <button class="btn btn-ghost" id="btn-pdf-detalle" onclick="generarDetallePDF()">📋 Generar PDF del detalle</button>
+            <div class="ayuda">Para controlar: cuántas tarjetas lleva cada pestaña y la lista de nombres, en el mismo orden en que salen las tarjetas, con un casillero para ir tildando.</div>
           </div>
         </div>
       </div>
@@ -853,6 +867,16 @@ function pintarResumen() {
       (ocultas ? ` ${ocultas === 1 ? 'La pestaña oculta no sale' : 'Las pestañas ocultas no salen'}.` : '')
     : 'No hay tarjetas para imprimir.';
   $('btn-pdf-todo').disabled = E.generando || total === 0;
+  $('btn-pdf-detalle').disabled = E.generando || E.pestanas.length === 0;
+  // Detalle: cuántas tarjetas lleva cada pestaña (tocando una, se abre)
+  let d = '<table class="tabla-detalle"><thead><tr><th>Pestaña</th><th class="n">Tarjetas</th></tr></thead><tbody>';
+  for (const p of E.pestanas) {
+    const n = tarjetasDe(p).length;
+    d += `<tr class="fila-pest${p.oculta ? ' oculta' : ''}${p.id === E.actual ? ' actual' : ''}" onclick="elegirPestana(${p.id})" title="Ver la lista">
+      <td>${p.oculta ? '🙈 ' : ''}${esc(p.nombre)}</td><td class="n">${p.oculta ? 'oculta, no suma' : n}</td></tr>`;
+  }
+  d += `<tr class="fila-total"><td>Total</td><td class="n">${total}</td></tr></tbody></table>`;
+  $('resumen-detalle').innerHTML = d;
 }
 
 function pintarPestanas() {
@@ -2051,10 +2075,13 @@ async function pedirDondeGuardar(nombre) {
   }
 }
 
-function marcarBotonesPDF(texto) {
-  const todo = $('btn-pdf-todo');
-  if (texto) { todo.disabled = true; todo.textContent = texto; }
-  else { todo.textContent = '📄 Generar PDF de todo'; }
+// Mientras se arma un PDF, los botones de PDF quedan quietos; el texto de espera va en el que se tocó
+function marcarBotonesPDF(texto, enDetalle = false) {
+  const todo = $('btn-pdf-todo'), det = $('btn-pdf-detalle');
+  todo.textContent = (texto && !enDetalle) ? texto : '📄 Generar PDF de todo';
+  det.textContent = (texto && enDetalle) ? texto : '📋 Generar PDF del detalle';
+  if (texto) todo.disabled = true;
+  det.disabled = !!texto;
   document.querySelectorAll('.btn-pdf-pestana').forEach(b => { b.disabled = !!texto; });
 }
 
@@ -2123,6 +2150,164 @@ async function generarPDF(soloEsta) {
   } catch (e) {
     console.error(e);
     showToast('❌ No se pudo generar el PDF: ' + (e && e.message ? e.message : 'error'), 'err');
+  } finally {
+    E.generando = false;
+    marcarBotonesPDF(null);
+    refrescar();
+  }
+}
+
+// =====================
+// PDF DEL DETALLE (para controlar): total, cuántas lleva cada pestaña y la lista de nombres
+// =====================
+// Las letras del PDF (Helvetica) no tienen algunos signos: se cambian por los parecidos
+function textoPDF(t) {
+  return String(t == null ? '' : t).normalize('NFC')
+    .replace(/[“”„«»]/g, '"').replace(/[‘’‚]/g, "'").replace(/[–—]/g, '-').replace(/…/g, '...')
+    .replace(/[^\x20-\x7e\xa0-\xff]/g, '');
+}
+
+async function generarDetallePDF() {
+  if (E.generando || !E.op) return;
+  if (!E.pestanas.length) { showToast('❌ No hay pestañas', 'err'); return; }
+  if (!window.jspdf || !window.jspdf.jsPDF) { showToast('❌ No se pudo cargar el generador de PDF: revisá internet y recargá la página', 'err'); return; }
+  const anio = anioTarjeta();
+  const op = opcionesDibujo(anio);
+  const archivo = nombreArchivo(`Tarjetas navideñas ${anio} - detalle`) + '.pdf';
+  E.generando = true;
+  marcarBotonesPDF('⏳ Preparando…', true);
+  const destino = await pedirDondeGuardar(archivo);
+  if (destino === 'cancelado') { E.generando = false; marcarBotonesPDF(null); refrescar(); return; }
+  try {
+    const { jsPDF } = window.jspdf;
+    const hj = op.hoja;
+    const pdf = new jsPDF({ unit: 'mm', format: [hj.ancho, hj.alto], orientation: hj.ancho > hj.alto ? 'l' : 'p', compress: true });
+    const M = 15, ancho = hj.ancho - 2 * M, limite = hj.alto - 18;
+    let y = M;
+    const fuente = (tam, estilo = 'normal', gris = 0) => { pdf.setFont('helvetica', estilo); pdf.setFontSize(tam); pdf.setTextColor(gris); };
+    const lugar = alto => { if (y + alto > limite) { pdf.addPage([hj.ancho, hj.alto], hj.ancho > hj.alto ? 'l' : 'p'); y = M; return true; } return false; };
+    const linea = (x1, x2, gris = 180, grosor = 0.2) => { pdf.setDrawColor(gris); pdf.setLineWidth(grosor); pdf.line(x1, y, x2, y); };
+
+    const visibles = E.pestanas.filter(p => !p.oculta);
+    const ocultas = E.pestanas.filter(p => p.oculta);
+    const datos = visibles.map(p => { const items = itemsDePestana(p); return { p, van: items.filter(i => i.va), noVan: items.filter(i => !i.va) }; });
+    const total = datos.reduce((s, d) => s + d.van.length, 0);
+    const hojas = contarHojas(datos.map(d => d.van.length), op.salto, op.porHoja);
+
+    // Encabezado
+    fuente(17, 'bold');
+    pdf.text(textoPDF(`Tarjetas navideñas ${anio}`), M, y + 5);
+    fuente(10, 'normal', 90);
+    const ahora = new Date();
+    const hora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+    pdf.text(textoPDF(`Detalle por pestaña · ${ahora.toLocaleDateString('es-AR')} ${hora} · ${usuarioActual.nombre}`), M, y + 11);
+    y += 20;
+
+    // Resumen: cuántas lleva cada pestaña
+    fuente(10, 'bold', 90);
+    pdf.text('PESTAÑA', M, y); pdf.text('TARJETAS', M + ancho, y, { align: 'right' });
+    y += 2; linea(M, M + ancho, 120, 0.3); y += 5.5;
+    fuente(11);
+    for (const d of datos) {
+      pdf.text(textoPDF(d.p.nombre), M, y);
+      pdf.text(String(d.van.length), M + ancho, y, { align: 'right' });
+      y += 2; linea(M, M + ancho, 215); y += 5;
+    }
+    fuente(12, 'bold');
+    y += 1;
+    pdf.text('Total de tarjetas (cajas para comprar)', M, y);
+    pdf.text(String(total), M + ancho, y, { align: 'right' });
+    y += 7;
+    fuente(9.5, 'normal', 90);
+    const notas = [`Hojas para imprimir: ${hojas} (${hj.nombre}, ${op.porHoja} tarjetas por hoja${op.salto ? ', cada pestaña empieza en una hoja nueva' : ', todas seguidas'}).`];
+    if (ocultas.length) notas.push('Pestañas ocultas (no suman ni se imprimen): ' + ocultas.map(p => `${p.nombre} (${tarjetasDe(p).length})`).join(', ') + '.');
+    for (const n of notas) for (const l of pdf.splitTextToSize(textoPDF(n), ancho)) { pdf.text(l, M, y); y += 4.6; }
+    y += 6;
+
+    // Una lista por pestaña, en el mismo orden en que salen las tarjetas.
+    // (desde acá, y es siempre el borde de arriba de lo próximo que se escribe)
+    const cNum = M + 9, cNom = M + 33, anchoNom = M + ancho - cNom;
+    const INTER = 4.6;                                  // entre renglones de un mismo nombre (mm)
+    const factor = INTER / (10.5 * 25.4 / 72);         // ese interlineado, para jsPDF
+    for (const d of datos) {
+      // Si la pestaña entera entra en una hoja pero no en lo que queda de esta, empieza en la siguiente
+      // (así una lista corta no queda partida); si es más larga que una hoja, sigue en la otra.
+      fuente(10.5);
+      let altoBloque = 8.4 + (d.van.length ? 0 : 7) + 8;
+      for (const it of d.van) altoBloque += pdf.splitTextToSize(textoPDF(nombreEnTarjeta(it, op.mayusculas)), anchoNom).length * INTER + 2.6;
+      if (d.noVan.length) {
+        fuente(9, 'italic');
+        altoBloque += pdf.splitTextToSize(textoPDF('No van este año (quedan guardados, no se imprimen): ' + d.noVan.map(i => nombreEnTarjeta(i, op.mayusculas)).join(', ')), ancho).length * 4.2 + 1.5;
+      }
+      if (altoBloque <= limite - M) lugar(altoBloque); else lugar(26);
+      fuente(13, 'bold');
+      pdf.text(textoPDF(d.p.nombre), M, y + 5);
+      fuente(10.5, 'normal', 70);
+      pdf.text(`${d.van.length} ${d.van.length === 1 ? 'tarjeta' : 'tarjetas'}`, M + ancho, y + 5, { align: 'right' });
+      y += 7.4; linea(M, M + ancho, 60, 0.4); y += 0.6;
+      if (!d.van.length) { fuente(10, 'italic', 110); pdf.text('Sin tarjetas este año.', M, y + 5); y += 7; }
+      // Los que no van (si hay): se arma antes, para que quede en la misma hoja que el último de la lista
+      let notaNoVan = [];
+      if (d.noVan.length) {
+        fuente(9, 'italic', 110);
+        const nombres = d.noVan.map(i => nombreEnTarjeta(i, op.mayusculas)).join(', ');
+        notaNoVan = pdf.splitTextToSize(textoPDF(`No van este año (quedan guardados, no se imprimen): ${nombres}${nombres.endsWith('.') ? '' : '.'}`), ancho);
+      }
+      const altoNota = notaNoVan.length ? notaNoVan.length * 4.2 + 1.5 : 0;
+      let nro = 0;
+      for (const it of d.van) {
+        nro++;
+        fuente(10.5);
+        const renglones = pdf.splitTextToSize(textoPDF(nombreEnTarjeta(it, op.mayusculas)), anchoNom);
+        const alto = renglones.length * INTER + 2.6;
+        if (lugar(alto + (nro === d.van.length ? altoNota : 0))) {   // sigue en otra hoja: se repite el nombre de la pestaña
+          fuente(10, 'bold', 90);
+          pdf.text(textoPDF(`${d.p.nombre} (sigue)`), M, y + 4);
+          y += 7;
+        }
+        const base = y + 4.4;
+        pdf.setDrawColor(60); pdf.setLineWidth(0.3);
+        pdf.rect(M, base - 3.4, 4, 4);                   // casillero para tildar
+        fuente(9, 'normal', 120);
+        pdf.text(String(nro), cNum, base);
+        if (it.numero) { fuente(10, 'normal', 80); pdf.text(textoPDF(it.numero), cNum + 7, base); }
+        fuente(10.5);
+        pdf.text(renglones, cNom, base, { lineHeightFactor: factor });
+        y += alto;
+        linea(M, M + ancho, 225);
+      }
+      if (notaNoVan.length) {
+        fuente(9, 'italic', 110);
+        lugar(altoNota);
+        y += 1.5;
+        for (const l of notaNoVan) { pdf.text(l, M, y + 3.4); y += 4.2; }
+      }
+      y += 8;
+    }
+
+    // Pie: número de hoja
+    const n = pdf.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      pdf.setPage(i);
+      fuente(8.5, 'normal', 130);
+      pdf.text(textoPDF(`Tarjetas navideñas ${anio} — detalle`), M, hj.alto - 9);
+      pdf.text(`Hoja ${i} de ${n}`, hj.ancho - M, hj.alto - 9, { align: 'right' });
+    }
+    pdf.setProperties({ title: `Tarjetas navideñas ${anio} - detalle` });
+    let guardado = false;
+    if (destino) {
+      try {
+        const w = await destino.createWritable();
+        await w.write(pdf.output('blob'));
+        await w.close();
+        guardado = true;
+      } catch (e) { console.error(e); }
+    }
+    if (!guardado) pdf.save(sinAcentos(archivo));
+    showToast(`✅ Detalle listo: ${total} ${total === 1 ? 'tarjeta' : 'tarjetas'} en ${datos.length} ${datos.length === 1 ? 'pestaña' : 'pestañas'}`);
+  } catch (e) {
+    console.error(e);
+    showToast('❌ No se pudo generar el detalle: ' + (e && e.message ? e.message : 'error'), 'err');
   } finally {
     E.generando = false;
     marcarBotonesPDF(null);
