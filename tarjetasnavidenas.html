@@ -163,6 +163,10 @@
   .diseno-btn.sel{border-color:var(--gold);box-shadow:0 0 0 2px rgba(240,180,41,.35);}
   .fila-op{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;}
   .estado-op{font-size:12.5px;font-weight:600;}
+  .op-titulo{font-size:12px;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin:18px 0 10px;padding-top:14px;border-top:1px solid var(--border);}
+  .mayus{text-transform:uppercase;}
+  .chk input.inp-mm{width:96px;height:auto;padding:8px 10px;cursor:text;accent-color:auto;}
+  .inp-mm.mal{border-color:var(--red);}
 
   /* Ventana para confirmar o escribir */
   .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
@@ -279,7 +283,7 @@
               <div class="card-title">👁 Vista previa</div>
               <div class="segmento">
                 <button id="vista-modo-tarjeta" class="sel" onclick="cambiarModoVista('tarjeta')">Tarjeta</button>
-                <button id="vista-modo-hoja" onclick="cambiarModoVista('hoja')">Hoja A4</button>
+                <button id="vista-modo-hoja" onclick="cambiarModoVista('hoja')">Hoja</button>
               </div>
             </div>
             <div class="card-body">
@@ -297,7 +301,7 @@
 
           <div class="card">
             <div class="card-header">
-              <div class="card-title">🎨 Diseño y texto <small>— igual para todas las tarjetas</small></div>
+              <div class="card-title">🎨 Diseño, texto e impresión <small>— igual para todas las tarjetas</small></div>
             </div>
             <div class="card-body">
               <div class="op-bloque">
@@ -335,6 +339,32 @@
               <div class="op-bloque">
                 <label class="form-label">Firma</label>
                 <input class="form-input" id="op-firma" maxlength="80" oninput="cambiarOpcion('firma', this.value)">
+              </div>
+
+              <div class="op-titulo">Nombres</div>
+              <div class="op-bloque">
+                <label class="chk"><input type="checkbox" id="op-mayuscula" onchange="cambiarOpcion('nombres_mayuscula', this.checked)"> Nombres en mayúscula</label>
+                <div class="ayuda" style="margin-top:5px;">Lo que se escribe en las listas se guarda en mayúscula, y en la tarjeta todos los nombres salen en mayúscula (también los que vienen de reportes), igual que «Y FLIA.».</div>
+              </div>
+
+              <div class="op-titulo">Hoja e impresión</div>
+              <div class="op-bloque">
+                <label class="form-label">Tamaño de hoja</label>
+                <select class="form-input" id="op-hoja" onchange="elegirHoja(this.value)">
+                  <option value="A4">A4 (210 × 297 mm)</option>
+                  <option value="carta">Carta (216 × 279 mm)</option>
+                  <option value="oficio">Oficio (216 × 356 mm)</option>
+                  <option value="otra">Otra medida…</option>
+                </select>
+                <div id="hoja-otra" class="fila-op" style="display:none;margin-top:8px;">
+                  <label class="chk">Ancho <input type="number" class="form-input inp-mm" id="op-hoja-ancho" min="100" max="330" step="0.1" oninput="cambiarMedida('hoja_ancho', this)"> mm</label>
+                  <label class="chk">Alto <input type="number" class="form-input inp-mm" id="op-hoja-alto" min="140" max="500" step="0.1" oninput="cambiarMedida('hoja_alto', this)"> mm</label>
+                </div>
+                <div class="ayuda" id="ayuda-hoja" style="margin-top:6px;"></div>
+              </div>
+              <div class="op-bloque">
+                <label class="chk"><input type="checkbox" id="op-salto" onchange="cambiarOpcion('salto_por_pestana', this.checked)"> En el PDF de todo, cada pestaña empieza en una hoja nueva</label>
+                <div class="ayuda" style="margin-top:5px;">Destildado, las tarjetas de todas las pestañas salen seguidas, 3 por hoja, sin dejar lugares vacíos.</div>
               </div>
               <div id="op-guardar" style="display:none;">
                 <div class="fila-op">
@@ -395,9 +425,19 @@ const CONFIG_DEFECTO = {
   linea_anio: '¡ FELIZ NAVIDAD Y UN BUEN AÑO [AÑO] !',
   deseos: 'Son los deseos de',
   firma: '“QUINIELA SAGUIR”',
-  diseno: 1, a_color: true, con_borde: true, con_titulo: false
+  diseno: 1, a_color: true, con_borde: true, con_titulo: false,
+  nombres_mayuscula: true, salto_por_pestana: true, hoja: 'A4', hoja_ancho: 210, hoja_alto: 297
 };
 const CAMPOS_CONFIG = Object.keys(CONFIG_DEFECTO);
+
+// Tamaños de hoja. Siempre van 3 tarjetas por hoja: cada una ocupa un tercio del alto.
+// (Oficio como en Argentina: 216 × 356 mm)
+const HOJAS = {
+  A4: { nombre: 'A4', ancho: 210, alto: 297 },
+  carta: { nombre: 'Carta', ancho: 215.9, alto: 279.4 },
+  oficio: { nombre: 'Oficio', ancho: 216, alto: 356 }
+};
+const MEDIDA_LIMITES = { hoja_ancho: [100, 330], hoja_alto: [140, 500] };
 
 const $ = id => document.getElementById(id);
 
@@ -651,8 +691,13 @@ async function cargarTodo() {
 
   const guardada = {};
   const fila = (cfg && cfg[0]) || {};
+  // Qué opciones se pueden guardar (si todavía no se corrió el SQL nuevo, faltan las últimas)
+  E.columnasConfig = (cfg && cfg[0]) ? new Set(Object.keys(cfg[0])) : null;
   CAMPOS_CONFIG.forEach(k => { guardada[k] = (fila[k] === undefined || fila[k] === null) ? CONFIG_DEFECTO[k] : fila[k]; });
   guardada.diseno = [1, 2, 3].includes(Number(guardada.diseno)) ? Number(guardada.diseno) : 1;
+  guardada.hoja_ancho = Number(guardada.hoja_ancho) || CONFIG_DEFECTO.hoja_ancho;
+  guardada.hoja_alto = Number(guardada.hoja_alto) || CONFIG_DEFECTO.hoja_alto;
+  if (!HOJAS[guardada.hoja] && guardada.hoja !== 'otra') guardada.hoja = 'A4';
   const habiaCambios = hayCambiosSinGuardar();
   E.config = guardada;
   if (!habiaCambios) E.op = { ...guardada };   // si estaba probando algo sin guardar, no se lo piso
@@ -736,11 +781,30 @@ function inactivas670() {
   return E.subs670.filter(s => !s.activa && !(E.marcas[s.agencia_id] && E.marcas[s.agencia_id].incluir_inactiva === true));
 }
 
-// El nombre tal como sale en la tarjeta
-function nombreEnTarjeta(it) {
-  const n = String(it.nombre || '').trim().replace(/\s+/g, ' ');
+function mayuscula(t) { return String(t || '').toLocaleUpperCase('es-AR'); }
+
+// El nombre tal como sale en la tarjeta (en mayúscula si está esa opción)
+function nombreEnTarjeta(it, enMayuscula = !!(E.op && E.op.nombres_mayuscula)) {
+  let n = String(it.nombre || '').trim().replace(/\s+/g, ' ');
+  if (enMayuscula) n = mayuscula(n);
   if (!it.con_flia || /\bY\s+(FLIA|FAMILIA)\b/i.test(n)) return n;
   return n + ' Y FLIA.';
+}
+
+// La hoja elegida (en mm) y el tamaño de cada tarjeta: un tercio del alto
+function medidaHoja(o = E.op) {
+  const pre = HOJAS[o.hoja];
+  const h = pre ? { nombre: pre.nombre, ancho: pre.ancho, alto: pre.alto }
+    : { ancho: Number(o.hoja_ancho) || 210, alto: Number(o.hoja_alto) || 297 };
+  if (!pre) h.nombre = `de ${mm(h.ancho)} × ${mm(h.alto)} mm`;
+  h.tarjetaAlto = h.alto / 3;
+  return h;
+}
+function mm(v) { return (Math.round(v * 10) / 10).toLocaleString('es-AR'); }
+
+// Cuántas hojas salen (con salto: cada pestaña empieza en hoja nueva)
+function contarHojas(cantidades, salto) {
+  return salto ? cantidades.reduce((s, n) => s + Math.ceil(n / 3), 0) : Math.ceil(cantidades.reduce((s, n) => s + n, 0) / 3);
 }
 
 // El año que va en la tarjeta: el siguiente al de hoy (el día que se genera el PDF)
@@ -759,13 +823,16 @@ function refrescar() {
 
 function pintarResumen() {
   const visibles = E.pestanas.filter(p => !p.oculta);
-  let total = 0, hojas = 0;
-  visibles.forEach(p => { const n = tarjetasDe(p).length; total += n; hojas += Math.ceil(n / 3); });
+  const cantidades = visibles.map(p => tarjetasDe(p).length);
+  const total = cantidades.reduce((s, n) => s + n, 0);
+  const salto = !!(E.op && E.op.salto_por_pestana);
+  const hojas = contarHojas(cantidades, salto);
   $('total-num').textContent = total;
   $('resumen-anio').textContent = `— año ${anioTarjeta()}`;
   const ocultas = E.pestanas.length - visibles.length;
   $('resumen-hojas').textContent = total
-    ? `${hojas} ${hojas === 1 ? 'hoja' : 'hojas'} A4: 3 tarjetas por hoja y cada pestaña empieza en una hoja nueva.` +
+    ? `${hojas} ${hojas === 1 ? 'hoja' : 'hojas'} ${E.op ? medidaHoja().nombre : 'A4'}: 3 tarjetas por hoja` +
+      (salto ? ' y cada pestaña empieza en una hoja nueva.' : ', todas seguidas (sin hoja nueva por pestaña).') +
       (ocultas ? ` ${ocultas === 1 ? 'La pestaña oculta no sale' : 'Las pestañas ocultas no salen'}.` : '')
     : 'No hay tarjetas para imprimir.';
   $('btn-pdf-todo').disabled = E.generando || total === 0;
@@ -864,7 +931,7 @@ function pintarPanel() {
 
   if (puedeEditar) {
     h += `<div class="agregar">
-      <input class="form-input" id="nuevo-nombre" data-pestana="${p.id}" style="flex:1 1 220px;" maxlength="80" placeholder="Nombre (sin «Y FLIA.»)" onkeydown="if(event.key==='Enter')agregarPersona()">
+      <input class="form-input${E.op && E.op.nombres_mayuscula ? ' mayus' : ''}" id="nuevo-nombre" data-pestana="${p.id}" style="flex:1 1 220px;" maxlength="80" placeholder="Nombre (sin «Y FLIA.»)" onkeydown="if(event.key==='Enter')agregarPersona()">
       <input class="form-input" id="nuevo-numero" style="flex:0 1 130px;" maxlength="20" placeholder="N° (si tiene)" onkeydown="if(event.key==='Enter')agregarPersona()">
       <label class="chk"><input type="checkbox" id="nuevo-flia" checked> Y FLIA.</label>
       <button class="btn btn-ghost btn-chico" onclick="agregarPersona()">➕ Agregar</button>
@@ -885,14 +952,15 @@ function pintarPanel() {
 function filaItem(it, enVista) {
   const ed = puedeEditar;
   const k = arg(it.clave);
+  const may = E.op && E.op.nombres_mayuscula ? ' mayus' : '';
   let num, nom, acc = '';
   if (it.tipo === 'persona') {
     num = ed ? `<input class="inp" value="${esc(it.numero)}" maxlength="20" placeholder="—" onchange="cambiarNumero(${it.id}, this)">` : `<span class="num-fijo">${esc(it.numero || '—')}</span>`;
-    nom = ed ? `<input class="inp" value="${esc(it.nombre)}" maxlength="80" onchange="cambiarNombre(${it.id}, this)">` : `<span style="padding:0 8px;">${esc(it.nombre)}</span>`;
+    nom = ed ? `<input class="inp${may}" value="${esc(it.nombre)}" maxlength="80" onchange="cambiarNombre(${it.id}, this)">` : `<span class="${may}" style="padding:0 8px;">${esc(it.nombre)}</span>`;
     if (ed) acc = `<button class="btn-ico" title="Borrar de la lista" onclick="borrarPersona(${it.id})">🗑</button>`;
   } else {
     num = `<span class="num-fijo">${esc(it.numero)}</span>`;
-    nom = `<span style="padding:0 8px;">${esc(it.nombre)}</span><span class="etiq etiq-rep" title="El nombre sale de reportes (titular)">reportes</span>` +
+    nom = `<span class="${may}" style="padding:0 8px;">${esc(it.nombre)}</span><span class="etiq etiq-rep" title="El nombre sale de reportes (titular)">reportes</span>` +
       (it.sinNombre ? `<span class="etiq etiq-inact">sin nombre en reportes</span>` : '') +
       (it.inactiva ? `<span class="etiq etiq-inact">inactiva en reportes</span>` : '');
     if (ed && it.inactiva) acc = `<button class="btn-txt" title="Que no figure más" onclick="incluirInactiva(${arg(it.agencia_id)}, false)">Quitar</button>`;
@@ -959,7 +1027,8 @@ function limpiarTexto(v) { return String(v || '').trim().replace(/\s+/g, ' '); }
 async function cambiarNombre(id, input) {
   const x = E.personas.find(r => r.id === id);
   if (!x || !puedeEditar) return;
-  const v = limpiarTexto(input.value);
+  let v = limpiarTexto(input.value);
+  if (E.op && E.op.nombres_mayuscula) v = mayuscula(v);
   if (!v) { input.value = x.nombre; showToast('❌ El nombre no puede quedar vacío. Si no va este año, destildá «Va este año».', 'err'); return; }
   if (v === x.nombre) { input.value = v; return; }
   const antes = x.nombre;
@@ -988,7 +1057,8 @@ async function cambiarNumero(id, input) {
 async function agregarPersona() {
   const p = pestanaActual();
   if (!p || !puedeEditar) return;
-  const nombre = limpiarTexto($('nuevo-nombre').value);
+  let nombre = limpiarTexto($('nuevo-nombre').value);
+  if (E.op && E.op.nombres_mayuscula) nombre = mayuscula(nombre);
   const numero = limpiarTexto($('nuevo-numero').value) || null;
   const conFlia = $('nuevo-flia').checked;
   if (!nombre) { showToast('❌ Escribí el nombre', 'err'); $('nuevo-nombre').focus(); return; }
@@ -1140,7 +1210,35 @@ function pintarOpciones() {
   $('op-linea-anio').value = o.linea_anio;
   $('op-deseos').value = o.deseos;
   $('op-firma').value = o.firma;
+  $('op-mayuscula').checked = !!o.nombres_mayuscula;
+  $('op-salto').checked = !!o.salto_por_pestana;
+  $('op-hoja').value = HOJAS[o.hoja] ? o.hoja : 'otra';
+  $('op-hoja-ancho').value = o.hoja_ancho;
+  $('op-hoja-alto').value = o.hoja_alto;
+  $('op-hoja-ancho').classList.remove('mal');
+  $('op-hoja-alto').classList.remove('mal');
   pintarEstadoOpciones();
+}
+
+// Tamaño de hoja: los de la lista ponen solos su ancho y alto; "Otra medida" deja escribirlos
+function elegirHoja(valor) {
+  if (!E.op) return;
+  const pre = HOJAS[valor];
+  E.op.hoja = pre ? valor : 'otra';
+  if (pre) { E.op.hoja_ancho = pre.ancho; E.op.hoja_alto = pre.alto; }
+  $('op-hoja-ancho').value = E.op.hoja_ancho;
+  $('op-hoja-alto').value = E.op.hoja_alto;
+  $('op-hoja-ancho').classList.remove('mal');
+  $('op-hoja-alto').classList.remove('mal');
+  cambiarOpcion('hoja', E.op.hoja);
+}
+function cambiarMedida(campo, input) {
+  const [min, max] = MEDIDA_LIMITES[campo];
+  const v = parseFloat(String(input.value).replace(',', '.'));
+  const vale = !isNaN(v) && v >= min && v <= max;
+  input.classList.toggle('mal', !vale);
+  if (!vale) { $('ayuda-hoja').innerHTML = `<span style="color:var(--red);">El ${campo === 'hoja_ancho' ? 'ancho' : 'alto'} tiene que estar entre ${min} y ${max} mm.</span>`; return; }
+  cambiarOpcion(campo, Math.round(v * 10) / 10);
 }
 
 function cambiarOpcion(campo, valor) {
@@ -1148,6 +1246,8 @@ function cambiarOpcion(campo, valor) {
   E.op[campo] = valor;
   if (campo === 'diseno') document.querySelectorAll('.diseno-btn').forEach(b => b.classList.toggle('sel', Number(b.dataset.diseno) === valor));
   if (campo === 'con_titulo') $('op-titulo').disabled = !valor;
+  if (campo === 'nombres_mayuscula') pintarPanel();
+  if (['salto_por_pestana', 'hoja', 'hoja_ancho', 'hoja_alto'].includes(campo)) pintarResumen();
   pintarEstadoOpciones();
   programarVista();
 }
@@ -1159,6 +1259,13 @@ function hayCambiosSinGuardar() {
 function pintarEstadoOpciones() {
   const anio = anioTarjeta();
   $('ayuda-anio').innerHTML = `Donde dice <b>[AÑO]</b> va solo el año siguiente al del día en que generás el PDF (hoy: ${anio}).`;
+  const h = medidaHoja();
+  $('hoja-otra').style.display = HOJAS[E.op.hoja] ? 'none' : 'flex';
+  if (!document.querySelector('.inp-mm.mal')) {
+    $('ayuda-hoja').innerHTML = `3 tarjetas por hoja: cada una mide ${mm(h.ancho)} × ${mm(h.tarjetaAlto)} mm. ` +
+      `Para cortar: a ${mm(h.tarjetaAlto)} mm y a ${mm(h.tarjetaAlto * 2)} mm desde el borde de arriba.` +
+      (E.op.hoja === 'A4' ? '' : ' El dibujo se agranda o se achica para entrar y queda centrado.');
+  }
   if (!puedeEditar) return;
   const cambios = hayCambiosSinGuardar();
   $('estado-op').textContent = cambios ? '✏️ Sin guardar' : '✓ Guardado';
@@ -1171,6 +1278,9 @@ async function guardarOpciones() {
   if (!puedeEditar || !hayCambiosSinGuardar()) return;
   const datos = {};
   CAMPOS_CONFIG.forEach(k => { datos[k] = typeof E.op[k] === 'string' ? E.op[k].trim() : E.op[k]; });
+  // Si todavía no se corrió el SQL nuevo, se guarda lo que se puede y se avisa
+  const faltan = E.columnasConfig ? CAMPOS_CONFIG.filter(k => !E.columnasConfig.has(k)) : [];
+  faltan.forEach(k => { delete datos[k]; });
   const btn = $('btn-guardar-op');
   btn.disabled = true;
   try {
@@ -1178,11 +1288,12 @@ async function guardarOpciones() {
       if (e.code !== 'sin-filas') throw e;
       return apiCambiar('tarjetas_config?on_conflict=id', 'POST', [{ id: 1, ...datos, ...sello() }], true);  // por si falta el renglón
     });
-    E.config = { ...datos };
-    E.op = { ...datos };
+    E.config = { ...E.config, ...datos };
+    E.op = { ...E.op, ...datos };
     pintarOpciones();
     programarVista();
-    showToast('✅ Diseño y texto guardados');
+    if (faltan.length) showToast('⚠️ Se guardó el diseño y el texto. Para guardar mayúsculas, salto y tamaño de hoja, falta correr de nuevo migracion_tarjetas_navidenas.sql en Supabase.', 'err');
+    else showToast('✅ Diseño, texto e impresión guardados');
   } catch (e) { errorGuardar(e); pintarEstadoOpciones(); }
 }
 
@@ -1200,7 +1311,10 @@ window.addEventListener('beforeunload', e => {
 function opcionesDibujo(anio) {
   const o = E.op;
   const t = v => String(v || '').trim();
+  const h = medidaHoja(o);
   return {
+    hoja: h, ancho: h.ancho, alto: h.tarjetaAlto,   // la hoja y el tamaño de cada tarjeta, en mm
+    mayusculas: !!o.nombres_mayuscula, salto: !!o.salto_por_pestana,
     diseno: o.diseno, color: !!o.a_color, borde: !!o.con_borde,
     titulo: o.con_titulo ? t(o.titulo) : '',
     cuerpo: t(o.cuerpo), anio: t(reemplazarAnio(o.linea_anio, anio)), deseos: t(o.deseos), firma: t(o.firma)
@@ -1263,13 +1377,14 @@ async function dibujarVista() {
   if (E.vista.idx >= tarjetas.length) E.vista.idx = Math.max(0, tarjetas.length - 1);
   const anio = anioTarjeta();
   const op = opcionesDibujo(anio);
-  const hoja = E.vista.modo === 'hoja';
-  const altoCss = anchoCss * (hoja ? 297 : 99) / 210;
+  const modoHoja = E.vista.modo === 'hoja';
+  // Con la forma de la hoja elegida (o de una tarjeta: un tercio de la hoja)
+  const altoCss = anchoCss * (modoHoja ? op.hoja.alto : op.alto) / op.ancho;
   canvas.style.height = altoCss + 'px';
   canvas.width = Math.round(anchoCss * dpr);
   canvas.height = Math.round(altoCss * dpr);
   const ctx = canvas.getContext('2d');
-  const s = canvas.width / 210;
+  const s = canvas.width / op.ancho;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1282,26 +1397,25 @@ async function dibujarVista() {
     ctx.restore();
     etiqueta = 'Ejemplo';
     sub = p ? (p.oculta ? 'Esta pestaña está oculta' : 'Esta pestaña no tiene tarjetas para imprimir') : '';
-  } else if (!hoja) {
-    dibujarTarjeta(ctx, s, nombreEnTarjeta(tarjetas[E.vista.idx]), op);
+  } else if (!modoHoja) {
+    dibujarTarjeta(ctx, s, nombreEnTarjeta(tarjetas[E.vista.idx], op.mayusculas), op);
     etiqueta = `${E.vista.idx + 1} de ${tarjetas.length}`;
     sub = nombrePestana + (p.oculta ? ' (oculta: no se imprime)' : '');
   } else {
     const h = Math.floor(E.vista.idx / 3);
     tarjetas.slice(h * 3, h * 3 + 3).forEach((t, i) => {
       ctx.save();
-      ctx.translate(0, i * 99 * s);
-      dibujarTarjeta(ctx, s, nombreEnTarjeta(t), op);
+      ctx.translate(0, i * op.alto * s);
+      dibujarTarjeta(ctx, s, nombreEnTarjeta(t, op.mayusculas), op);
       ctx.restore();
     });
-    etiqueta = `Hoja ${h + 1} de ${Math.ceil(tarjetas.length / 3)}`;
+    etiqueta = `Hoja ${op.hoja.nombre}: ${h + 1} de ${Math.ceil(tarjetas.length / 3)}`;
     sub = nombrePestana + (p.oculta ? ' (oculta: no se imprime)' : '');
   }
   $('vista-etiqueta').innerHTML = `${esc(etiqueta)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
   const n = tarjetas.length;
-  const paso = hoja ? 3 : 1;
-  $('vista-ant').disabled = !n || E.vista.idx - (hoja ? E.vista.idx % 3 : 0) <= 0;
-  $('vista-sig').disabled = !n || (hoja ? (Math.floor(E.vista.idx / 3) + 1) * 3 >= n : E.vista.idx + paso >= n);
+  $('vista-ant').disabled = !n || E.vista.idx - (modoHoja ? E.vista.idx % 3 : 0) <= 0;
+  $('vista-sig').disabled = !n || (modoHoja ? (Math.floor(E.vista.idx / 3) + 1) * 3 >= n : E.vista.idx + 1 >= n);
 }
 
 // =====================
@@ -1761,26 +1875,32 @@ function escribir(ctx, txt, b, tam, x, yBase) {
 }
 
 // =====================
-// LA TARJETA (210 × 99 mm: un tercio de A4)
+// LA TARJETA (un tercio de la hoja: en A4, 210 × 99 mm)
 // =====================
 // ctx: el canvas, ya ubicado donde empieza la tarjeta; s: píxeles por mm
+// La tarjeta mide op.ancho × op.alto mm (un tercio de la hoja). Los diseños están hechos para
+// 210 × 99 mm (A4); en otra hoja el dibujo se agranda o se achica para entrar, y queda centrado.
 function dibujarTarjeta(ctx, s, nombre, op) {
+  const W = op.ancho || 210, H = op.alto || 99;
   ctx.save();
   ctx.scale(s, s);
   ctx.beginPath();
-  ctx.rect(0, 0, 210, 99);
+  ctx.rect(0, 0, W, H);
   ctx.clip();
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, 210, 99);
+  ctx.fillRect(0, 0, W, H);
   const col = c => (op.color ? c : '#000');
   if (op.borde) {
     // Borde punteado (como el de las propuestas): a 5 mm del corte
     ctx.strokeStyle = col(op.diseno === 2 ? '#a3161f' : op.diseno === 3 ? '#1f5e26' : '#1f5fa8');
     ctx.lineWidth = 0.5;
     ctx.setLineDash([0.8, 0.53]);
-    ctx.strokeRect(5.25, 5.25, 199.5, 88.5);
+    ctx.strokeRect(5.25, 5.25, W - 10.5, H - 10.5);
     ctx.setLineDash([]);
   }
+  const k = Math.min(W / 210, H / 99);
+  ctx.translate((W - 210 * k) / 2, (H - 99 * k) / 2);
+  ctx.scale(k, k);
   if (op.diseno === 2) disenoFiestas(ctx, nombre, op, col);
   else if (op.diseno === 3) disenoGuirnalda(ctx, nombre, op, col);
   else disenoClasica(ctx, nombre, op, col);
@@ -1870,7 +1990,7 @@ function disenoGuirnalda(ctx, nombre, op, col) {
 }
 
 // =====================
-// PDF: 3 tarjetas por hoja A4; cada pestaña empieza en una hoja nueva
+// PDF: 3 tarjetas por hoja; con salto, cada pestaña empieza en una hoja nueva
 // =====================
 function nombreArchivo(txt) { return String(txt).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim(); }
 // Para la descarga directa, sin acentos ni ñ (algunos equipos no guardan el archivo con el nombre si los tiene)
@@ -1918,22 +2038,28 @@ async function generarPDF(soloEsta) {
   if (destino === 'cancelado') { E.generando = false; marcarBotonesPDF(null); refrescar(); return; }
   try {
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+    const op = opcionesDibujo(anio);
+    const formato = [op.hoja.ancho, op.hoja.alto];
+    const orientacion = op.hoja.ancho > op.hoja.alto ? 'l' : 'p';   // si no se indica, jsPDF la da vuelta
+    const pdf = new jsPDF({ unit: 'mm', format: formato, orientation: orientacion, compress: true });
     const s = 300 / 25.4;   // 300 puntos por pulgada
     const cv = document.createElement('canvas');
-    cv.width = Math.round(210 * s);
-    cv.height = Math.round(99 * s);
+    cv.width = Math.round(op.ancho * s);
+    cv.height = Math.round(op.alto * s);
     const ctx = cv.getContext('2d');
-    const op = opcionesDibujo(anio);
-    let hechas = 0, hojas = 0;
+    // Con salto: cada pestaña empieza en hoja nueva. Sin salto: todas seguidas, 3 por hoja.
+    const salto = soloEsta || op.salto;
+    let hechas = 0, hojas = 0, enHoja = 0;
     for (const g of grupos) {
-      for (let i = 0; i < g.tarjetas.length; i++) {
-        if (i % 3 === 0) { if (hojas) pdf.addPage('a4', 'portrait'); hojas++; }
+      if (salto && enHoja > 0) enHoja = 3;
+      for (const t of g.tarjetas) {
+        if (hojas === 0 || enHoja === 3) { if (hojas) pdf.addPage(formato, orientacion); hojas++; enHoja = 0; }
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, cv.width, cv.height);
-        dibujarTarjeta(ctx, cv.width / 210, nombreEnTarjeta(g.tarjetas[i]), op);
-        pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, (i % 3) * 99, 210, 99);
+        dibujarTarjeta(ctx, cv.width / op.ancho, nombreEnTarjeta(t, op.mayusculas), op);
+        pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, enHoja * op.alto, op.ancho, op.alto);
+        enHoja++;
         hechas++;
         marcarBotonesPDF(`⏳ Generando ${hechas} de ${total}…`);
         await new Promise(r => setTimeout(r, 0));
