@@ -355,7 +355,7 @@
           </div>
           <div class="card-body">
             <div id="poceada-contenido" style="font-size:13px;color:var(--muted);">Cargando...</div>
-            <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.4;">Va debajo del número de la semana. Se arma sola con las dos últimas cifras de la Chaqueña (Nocturna de martes, jueves y sábado), salteando los repetidos. Si por un repetido falta un número, hay que completarlo y confirmar. Se ve hasta las 21 del próximo sorteo.</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.4;">Va debajo del número de la semana. Se arma sola con las dos últimas cifras de la Chaqueña (Nocturna de martes, jueves y sábado), salteando los repetidos. Si por un repetido falta un número, hay que completarlo y tocar "Guardar y publicar en pantalla". Se ve hasta las 21 del próximo sorteo.</div>
           </div>
         </div>
       </div>
@@ -2108,6 +2108,7 @@ function poceadaMarcarSinGuardar() {
   const previos = poceadaFaltantesGuardados(p);
   poner('poceada-faltantes-sin-guardar', !!(mismo && b.faltantes !== null && b.faltantesClave === poceadaClaveFaltantes(p)
     && b.faltantes.some((v, i) => v.trim() !== (previos[i] || ''))));
+  actualizarEstadoPanel();   // el aviso de abajo ("Hay cambios sin guardar") también cuenta la Poceada
 }
 const POCEADA_TURNOS = [['previa', 'Previa'], ['primera', 'Primera'], ['matutina', 'Matutina'], ['vespertina', 'Vespertina'], ['nocturna', 'Nocturna']];
 
@@ -2199,9 +2200,9 @@ function renderPoceadaAdmin() {
   } else if (p.numeros) {
     h += caja(...verde, `✅ Confirmada${p.fila && p.fila.actualizado_por ? ' por ' + tabEsc(p.fila.actualizado_por) : ''}: se ${c.faltan === 1 ? 'completó 1 número' : 'completaron ' + c.faltan + ' números'}.${hasta}`);
   } else if (p.fila && p.fila.confirmado) {
-    h += caja(...rojo, `⚠️ Se corrigió un número de la Chaqueña después de confirmar. Revisá ${c.faltan === 1 ? 'el número que falta' : 'los números que faltan'} y tocá "Confirmar datos". Mientras tanto NO se ve en la TV.`);
+    h += caja(...rojo, `⚠️ Se corrigió un número de la Chaqueña después de confirmar. Revisá ${c.faltan === 1 ? 'el número que falta' : 'los números que faltan'} y tocá "Guardar y publicar en pantalla" (abajo de todo). Mientras tanto NO se ve en la TV.`);
   } else {
-    h += caja(...dorado, `⚠️ Hay ${repetidos === 1 ? 'un número repetido' : repetidos + ' números repetidos'}: ${c.faltan === 1 ? 'falta 1 número' : 'faltan ' + c.faltan + ' números'}. ${c.faltan === 1 ? 'Escribilo' : 'Escribilos'} según el extracto oficial y tocá "Confirmar datos". Mientras tanto NO se ve en la TV.`);
+    h += caja(...dorado, `⚠️ Hay ${repetidos === 1 ? 'un número repetido' : repetidos + ' números repetidos'}: ${c.faltan === 1 ? 'falta 1 número' : 'faltan ' + c.faltan + ' números'}. ${c.faltan === 1 ? 'Escribilo' : 'Escribilos'} según el extracto oficial y tocá "Guardar y publicar en pantalla" (abajo de todo). Mientras tanto NO se ve en la TV.`);
   }
   if (!panelMostrarPoceada) h += '<div style="color:var(--gold);font-size:12px;margin:-4px 0 10px;">El tilde "Mostrar la Poceada" está apagado: aunque esté lista, no se ve en la TV.</div>';
 
@@ -2218,8 +2219,7 @@ function renderPoceadaAdmin() {
     h += `<label class="form-label">${c.faltan === 1 ? 'Número que falta' : 'Números que faltan'} (2 cifras, según el extracto oficial)</label>`;
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">';
     for (let i = 0; i < c.faltan; i++) h += `<input type="text" inputmode="numeric" maxlength="2" class="form-input poceada-faltante" id="poceada-faltante-${i}" value="${previos[i] || ''}" style="width:70px;text-align:center;font-family:'Oswald',sans-serif;font-size:20px;" oninput="this.value=this.value.replace(/[^0-9]/g,'')">`;
-    h += `<button class="btn btn-primary" id="btn-confirmar-poceada" style="width:auto;padding:10px 16px;" onclick="confirmarPoceada()">✔ Confirmar datos</button>`;
-    h += '<span id="poceada-faltantes-sin-guardar" style="display:none;color:var(--gold);font-size:12px;font-weight:600;">✏️ Sin confirmar</span></div>';
+    h += '<span id="poceada-faltantes-sin-guardar" style="display:none;color:var(--gold);font-size:12px;font-weight:600;">✏️ Sin guardar</span></div>';
   }
   // Cómo queda
   if (c.cargada) {
@@ -2232,7 +2232,6 @@ function renderPoceadaAdmin() {
   h += `<label class="form-label">Línea de ganadores (opcional, va debajo de los números)</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
       <input type="text" class="form-input" id="poceada-ganadores" maxlength="80" placeholder="Ej: Sin ganadores · 2 ganadores con 8 aciertos" value="${gan.replace(/"/g, '&quot;')}" style="flex:1;min-width:200px;">
-      <button class="btn btn-ghost" id="btn-guardar-ganadores" style="padding:10px 14px;" onclick="guardarGanadoresPoceada()">💾 Guardar</button>
       <span id="poceada-ganadores-sin-guardar" style="display:none;align-self:center;color:var(--gold);font-size:12px;font-weight:600;">✏️ Sin guardar</span>
     </div>`;
   // Sorteo suspendido
@@ -2277,26 +2276,36 @@ function poceadaRestaurarBorrador(p, foco, detallesAbiertos) {
   poceadaMarcarSinGuardar();
 }
 
+// Guarda en tablero_poceada (un renglón por sorteo) los campos que se le pasan. No avisa nada:
+// devuelve 'ok', 'error' (Supabase dijo que no) o 'conexion' (no hubo respuesta).
+async function poceadaGuardarFila(agencia, sorteo, campos) {
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/tablero_poceada?on_conflict=agencia_id,fecha`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify([{ agencia_id: agencia, fecha: sorteo, ...campos, actualizado_en: new Date().toISOString(), actualizado_por: usuarioActual.nombre }])
+    });
+    if (!res.ok) console.error('No se pudo guardar la Poceada', res.status);
+    return res.ok ? 'ok' : 'error';
+  } catch (e) {
+    console.error(e);
+    return 'conexion';
+  }
+}
+
+// Para "Guardar día y turno" y "Volver a lo normal", que tienen su propio botón.
 // alGuardar: se llama solo si se guardó bien, antes de volver a leer (para olvidar lo escrito de
 // lo que se acaba de guardar; si falló, lo escrito queda en su casillero para volver a intentar)
 async function poceadaGuardar(campos, mensajeOk, alGuardar) {
   if (guardandoPoceada || !poceadaAdmin || !poceadaAdmin.sorteo || !usuarioActual) return false;
   guardandoPoceada = true;
   document.querySelectorAll('#poceada-contenido button').forEach(b => { b.disabled = true; });
-  const agencia = usuarioActual.agencia_id;
   let ok = false;
   try {
-    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/tablero_poceada?on_conflict=agencia_id,fecha`, {
-      method: 'POST',
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify([{ agencia_id: agencia, fecha: poceadaAdmin.sorteo, ...campos, actualizado_en: new Date().toISOString(), actualizado_por: usuarioActual.nombre }])
-    });
-    ok = res.ok;
+    const r = await poceadaGuardarFila(usuarioActual.agencia_id, poceadaAdmin.sorteo, campos);
+    ok = r === 'ok';
     if (ok) { if (alGuardar) alGuardar(); showToast(mensajeOk, 'ok'); }
-    else { console.error('No se pudo guardar la Poceada', res.status); showToast('⚠️ No se pudo guardar — probá de nuevo', 'err'); }
-  } catch (e) {
-    console.error(e);
-    showToast('⚠️ Error de conexión — no se guardó', 'err');
+    else showToast(r === 'conexion' ? '⚠️ Error de conexión — no se guardó' : '⚠️ No se pudo guardar — probá de nuevo', 'err');
   } finally {
     guardandoPoceada = false;
     await cargarPoceadaAdmin();
@@ -2304,28 +2313,65 @@ async function poceadaGuardar(campos, mensajeOk, alGuardar) {
   return ok;
 }
 
-async function confirmarPoceada() {
+// Lo de la Poceada que está escrito y todavía no se guardó (los números que faltan y la línea de
+// ganadores): se guarda con "Guardar y publicar en pantalla", junto con el resto del panel.
+// Devuelve { campos: null } si no hay nada que guardar, { campos, sorteo, alGuardar } si hay,
+// o { error, foco } si algo está mal escrito (entonces no se guarda nada de nada).
+function poceadaPendiente() {
   const p = poceadaAdmin;
-  if (!p || !p.calc || !p.calc.cargada || p.calc.completa) return;
-  const valores = Array.from(document.querySelectorAll('.poceada-faltante')).map(i => i.value.trim());
-  if (valores.length !== p.calc.faltan || valores.some(v => !/^\d{2}$/.test(v))) { showToast('Escribí cada número con 2 cifras (de 00 a 99)', 'err'); return; }
-  if (new Set(p.calc.base.concat(valores)).size !== 10) { showToast('Ese número ya está en la Poceada (o lo escribiste dos veces): revisá el extracto oficial', 'err'); return; }
-  await poceadaGuardar({ base: p.calc.base, faltantes: valores, confirmado: true },
-    panelMostrarPoceada ? '✅ Poceada confirmada: ya se ve en la TV' : '✅ Poceada confirmada (el tilde "Mostrar la Poceada" está apagado)',
-    () => {
+  if (!p || p.error || !p.sorteo) return { campos: null };
+  const campos = {};
+  let valoresGuardados = null;
+  // Números que faltan (solo aparecen si hay repetidos y la ubicación siguiente no está cargada)
+  const inputs = Array.from(document.querySelectorAll('#poceada-contenido .poceada-faltante'));
+  if (p.calc && p.calc.cargada && !p.calc.completa && inputs.length === p.calc.faltan) {
+    const valores = inputs.map(i => i.value.trim());
+    const previos = poceadaFaltantesGuardados(p);
+    const cambiaron = valores.some((v, i) => v !== (previos[i] || ''));
+    // Hay que guardar si cambió lo escrito, o si está todo escrito pero todavía no se ve en la TV
+    // (por ejemplo, porque corrigieron un número de la Chaqueña después de guardarla)
+    if (cambiaron || (!p.numeros && valores.every(v => v !== ''))) {
+      const iMal = valores.findIndex(v => !/^\d{2}$/.test(v));
+      if (iMal !== -1) {
+        return { error: valores[iMal] === ''
+          ? (p.calc.faltan === 1 ? 'falta escribir el número que falta (2 cifras, según el extracto oficial).' : `faltan escribir los ${p.calc.faltan} números que faltan (2 cifras cada uno, según el extracto oficial).`)
+          : 'escribí cada número con 2 cifras (de 00 a 99).', foco: inputs[iMal].id };
+      }
+      if (new Set(p.calc.base.concat(valores)).size !== 10) {
+        return { error: 'ese número ya está en la Poceada (o lo escribiste dos veces): revisá el extracto oficial.', foco: inputs[0].id };
+      }
+      Object.assign(campos, { base: p.calc.base, faltantes: valores, confirmado: true });
+      valoresGuardados = valores;
+    }
+  }
+  // Línea de ganadores
+  const gan = document.getElementById('poceada-ganadores');
+  let ganGuardado = null;
+  if (gan) {
+    const texto = gan.value.trim();
+    if (texto !== ((p.fila && p.fila.ganadores) || '').trim()) { campos.ganadores = texto; ganGuardado = texto; }
+  }
+  if (!Object.keys(campos).length) return { campos: null };
+  return {
+    campos, sorteo: p.sorteo,
+    // Se olvida lo escrito de lo que se guardó bien (si después se escribió otra cosa, queda)
+    alGuardar: () => {
       const b = poceadaBorrador;
-      if (b.faltantes !== null && b.faltantes.map(v => v.trim()).join(',') === valores.join(',')) { b.faltantes = null; b.faltantesClave = null; }
-    });
+      if (b.sorteo !== p.sorteo) return;
+      if (valoresGuardados && b.faltantes !== null && b.faltantes.map(v => v.trim()).join(',') === valoresGuardados.join(',')) { b.faltantes = null; b.faltantesClave = null; }
+      if (ganGuardado !== null && b.ganadores !== null && b.ganadores.trim() === ganGuardado) b.ganadores = null;
+    }
+  };
 }
 
-async function guardarGanadoresPoceada() {
-  const el = document.getElementById('poceada-ganadores');
-  if (!el) return;
-  const texto = el.value.trim();
-  await poceadaGuardar({ ganadores: texto }, texto ? '✅ Línea de ganadores guardada' : '✅ Línea de ganadores borrada', () => {
-    const b = poceadaBorrador;
-    if (b.ganadores !== null && b.ganadores.trim() === texto) b.ganadores = null;
-  });
+// ¿Hay algo de la Poceada escrito y sin guardar? (para el aviso de abajo; el día y turno tiene su botón)
+function poceadaHayCambios() {
+  const p = poceadaAdmin, b = poceadaBorrador;
+  if (!p || p.error || !p.sorteo || b.sorteo !== p.sorteo) return false;
+  const ganGuardado = ((p.fila && p.fila.ganadores) || '').trim();
+  if (b.ganadores !== null && b.ganadores.trim() !== ganGuardado) return true;
+  const previos = poceadaFaltantesGuardados(p);
+  return b.faltantes !== null && b.faltantesClave === poceadaClaveFaltantes(p) && b.faltantes.some((v, i) => v.trim() !== (previos[i] || ''));
 }
 
 async function guardarFechaPoceada() {
@@ -2774,7 +2820,7 @@ function panelHoyTieneCambios() {
 function actualizarEstadoPanel() {
   const el = document.getElementById('panel-estado');
   if (!el || !panelCargado) return;
-  if (panelHayCambios()) {
+  if (panelHayCambios() || poceadaHayCambios()) {
     el.innerHTML = '<span style="color:var(--gold);font-weight:600;">● Hay cambios sin guardar: tocá "Guardar y publicar en pantalla" para que aparezcan en la TV.</span>';
     return;
   }
@@ -3033,6 +3079,21 @@ async function guardarPanel() {
     document.getElementById(`pd-fila-${iError}`).scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
+  // La Poceada (números que faltan y línea de ganadores) se guarda con este mismo botón. Si algo
+  // está mal escrito, no se guarda nada (ni el panel) hasta que se corrija.
+  const poceada = poceadaPendiente();
+  if (poceada.error) {
+    showToast(`⚠️ Poceada: ${poceada.error}`, 'err');
+    const campo = poceada.foco && document.getElementById(poceada.foco);
+    const tarjeta = document.getElementById('card-poceada');
+    if (tarjeta) tarjeta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (campo) campo.focus({ preventScroll: true });
+    return;
+  }
+  if (poceada.campos && guardandoPoceada) {
+    showToast('⏳ Se está guardando el día y turno de la Poceada — esperá un momento y volvé a tocar', 'err');
+    return;
+  }
   const dias = filas.filter(f => f.fecha && panelTieneTexto(f));
   const semanas = panelLeerSemanas().filter(s => s.titulo || s.numero);
   const agencia = usuarioActual.agencia_id;
@@ -3042,21 +3103,39 @@ async function guardarPanel() {
   const btn = document.getElementById('btn-guardar-panel');
   const textoBtn = btn.innerHTML;
   guardandoPanel = true;
+  if (poceada.campos) {
+    guardandoPoceada = true;
+    document.querySelectorAll('#poceada-contenido button').forEach(b => { b.disabled = true; });
+  }
   habilitarFormularioPanel(false);
   btn.innerHTML = '⏳ Guardando...';
+  let resPoceada = null;   // null: no había nada de la Poceada para guardar; si no, 'ok', 'error' o 'conexion'
   try {
-    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/rpc/guardar_panel_derecho`, {
-      method: 'POST',
-      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        p_agencia: agencia,
-        p_dias: dias.map(d => ({ fecha: d.fecha, titulo: d.titulo, numero: d.numero, descripcion: d.descripcion, actualizado_por: nombre })),
-        p_semanas: semanas.map(s => ({ lunes: s.lunes, titulo: s.titulo, numero: s.numero, actualizado_por: nombre }))
-      })
-    });
-    if (!res.ok) {
-      console.error('Error al guardar el panel', res.status, await res.text().catch(() => ''));
-      showToast('⚠️ No se pudo guardar — no se cambió nada en la pantalla. Probá de nuevo', 'err');
+    let resPanel;
+    try {
+      resPanel = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/rpc/guardar_panel_derecho`, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          p_agencia: agencia,
+          p_dias: dias.map(d => ({ fecha: d.fecha, titulo: d.titulo, numero: d.numero, descripcion: d.descripcion, actualizado_por: nombre })),
+          p_semanas: semanas.map(s => ({ lunes: s.lunes, titulo: s.titulo, numero: s.numero, actualizado_por: nombre }))
+        })
+      });
+    } catch (e) {
+      console.error(e);
+      resPanel = null;   // sin conexión
+    }
+    if (poceada.campos) {
+      resPoceada = await poceadaGuardarFila(agencia, poceada.sorteo, poceada.campos);
+      if (resPoceada === 'ok') poceada.alGuardar();
+    }
+    const okPanel = !!(resPanel && resPanel.ok);
+    if (resPanel && !resPanel.ok) console.error('Error al guardar el panel', resPanel.status, await resPanel.text().catch(() => ''));
+    if (!okPanel) {
+      if (resPoceada === 'ok') showToast('⚠️ Se guardó la Poceada, pero el favorito y el número de la semana NO — tocá "Guardar y publicar en pantalla" de nuevo', 'err');
+      else if (!resPanel) showToast('⚠️ Error de conexión — no se guardó', 'err');
+      else showToast('⚠️ No se pudo guardar — no se cambió nada en la pantalla. Probá de nuevo', 'err');
       return;
     }
     if (usuarioActual && usuarioActual.agencia_id === agencia) {
@@ -3071,7 +3150,9 @@ async function guardarPanel() {
         panelPreview = { tipo: 'dia', i: i !== -1 ? i : 0 };
       }
     }
-    if (dias.length === 0 && semanas.length === 0) showToast('✅ Guardado: quedó todo vacío, así que el panel no aparece', 'ok');
+    if (resPoceada === 'error' || resPoceada === 'conexion') showToast('⚠️ Se guardó el favorito y el número de la semana, pero la Poceada NO — tocá "Guardar y publicar en pantalla" de nuevo', 'err');
+    else if (resPoceada === 'ok') showToast(panelMostrarPoceada ? '✅ Panel y Poceada guardados y publicados en la pantalla' : '✅ Panel y Poceada guardados (la Poceada no se ve: el tilde "Mostrar la Poceada" está apagado)', 'ok');
+    else if (dias.length === 0 && semanas.length === 0) showToast('✅ Guardado: quedó todo vacío, así que el panel no aparece', 'ok');
     else if (!panelMostrarDia && !panelMostrarSemana) showToast('✅ Guardado. El panel está oculto: tildá "Mostrar" para que aparezca', 'ok');
     else showToast('✅ Panel guardado y publicado en la pantalla', 'ok');
   } catch(e) {
@@ -3081,6 +3162,10 @@ async function guardarPanel() {
     guardandoPanel = false;
     btn.innerHTML = textoBtn;
     if (usuarioActual && usuarioActual.agencia_id === agencia && panelCargado) habilitarFormularioPanel(true);
+    if (poceada.campos) {
+      guardandoPoceada = false;
+      await cargarPoceadaAdmin();   // vuelve a leer la Poceada (y vuelve a habilitar sus botones)
+    }
     actualizarPreviewPanel();
     actualizarEstadoPanel();
     alinearPreviewPanel();
@@ -4047,7 +4132,7 @@ async function copiarTablero() {
     if (!datos) { showToast('⚠️ No se pudieron traer los datos publicados — probá de nuevo en unos segundos','err'); return; }
     const canvas = dibujarTablero(datos);
     const faltanNumeros = hayCambiosSinPublicar(fecha, sorteo, datos);
-    const faltaPanel = panelHoyTieneCambios();
+    const faltaPanel = panelHoyTieneCambios() || poceadaHayCambios();
     let nota = '';
     if (faltanNumeros && faltaPanel) nota = '⚠️ Hay números, un N° de sorteo o cambios del panel de la derecha sin publicar: la imagen muestra lo publicado, igual que la TV.';
     else if (faltanNumeros) nota = '⚠️ Hay números o un N° de sorteo sin publicar: la imagen muestra lo publicado, igual que la TV.';
