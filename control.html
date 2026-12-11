@@ -1,0 +1,2137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f0b429">
+<link rel="manifest" href="/quiniela-saguir/manifest.json">
+<link rel="icon" type="image/png" href="/quiniela-saguir/icon-192.png">
+<link rel="apple-touch-icon" href="/quiniela-saguir/icon-192.png">
+<title>Control — Quiniela Saguir</title>
+<!-- Letras de la página y de la imagen (las mismas de la vista previa y de la imagen que se manda) -->
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@700&family=Lora&family=Montserrat:wght@500;800&family=Oswald:wght@500&family=Playfair+Display:wght@700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0c10; --surface:#111318; --surface2:#191c23;
+    --border:#22262f; --gold:#f0b429; --red:#e63946;
+    --green:#2ec4b6; --ok:#3ecf8e; --text:#e8eaf0; --muted:#6b7280; --radius:12px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+  .login-wrap{flex:1;display:flex;align-items:center;justify-content:center;}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:100%;max-width:380px;}
+  .login-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:2px;color:var(--gold);margin-bottom:6px;}
+  .login-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+  .form-group{margin-bottom:16px;}
+  .form-label{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-bottom:6px;}
+  .form-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:all 0.2s;}
+  .form-input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,180,41,0.1);}
+  .form-input:disabled{opacity:.6;}
+  .form-input.mal{border-color:var(--red);}
+  select.form-input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%236b7280' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;}
+
+  .btn{padding:12px 20px;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  .btn-primary{background:var(--gold);color:#000;}
+  .btn-primary:hover:not(:disabled){background:#ffd166;}
+  .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+  .btn-ghost:hover:not(:disabled){border-color:var(--gold);}
+  .btn-danger{background:rgba(230,57,70,0.15);color:var(--red);border:1px solid rgba(230,57,70,0.3);}
+  .btn-chico{padding:7px 12px;font-size:12.5px;border-radius:9px;}
+  .btn-ancho{width:100%;}
+  .error-msg{color:var(--red);font-size:13px;margin-top:8px;display:none;}
+
+  .app{display:none;flex-direction:column;min-height:100vh;}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;flex-wrap:wrap;row-gap:10px;}
+  .topbar-logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--gold);}
+  .topbar-logo span{color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;row-gap:10px;}
+  .user-chip{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);}
+  .content{padding:24px;max-width:1400px;margin:0 auto;width:100%;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:18px;}
+  .card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);flex-wrap:wrap;gap:8px;}
+  .card-title{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:1px;}
+  .card-title small{font-family:'DM Sans',sans-serif;font-size:12px;letter-spacing:0;color:var(--muted);font-weight:500;}
+  .card-body{padding:18px;}
+  .ayuda{color:var(--muted);font-size:12px;line-height:1.5;}
+
+  .toast{position:fixed;bottom:24px;right:24px;padding:14px 20px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 8px 32px rgba(0,0,0,0.4);transform:translateY(80px);opacity:0;transition:all 0.35s cubic-bezier(0.16,1,0.3,1);z-index:9999;border:1px solid;max-width:380px;pointer-events:none;}
+  .toast.show{transform:translateY(0);opacity:1;}
+  .toast-ok{background:var(--surface);border-color:var(--green);color:var(--green);}
+  .toast-err{background:var(--surface);border-color:var(--red);color:var(--red);}
+  .loading{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:spin 0.7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .access-denied{text-align:center;padding:60px 20px;color:var(--muted);line-height:1.6;}
+  .access-denied h2{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;color:var(--text);margin-bottom:10px;}
+
+  /* Pestañas de juegos */
+  .juegos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .juego-tab{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:9px 16px;font:600 13.5px 'DM Sans',sans-serif;cursor:pointer;}
+  .juego-tab.activa{background:var(--gold);color:#000;border-color:var(--gold);}
+
+  .grilla{display:grid;grid-template-columns:minmax(0,1fr) 520px;gap:18px;align-items:start;}
+  .col-derecha{position:sticky;top:78px;max-height:calc(100vh - 90px);overflow:auto;border-radius:var(--radius);}
+  @media (max-width: 1180px){
+    .grilla{grid-template-columns:minmax(0,1fr);}
+    .col-derecha{position:static;max-height:none;overflow:visible;}
+  }
+
+  .aviso{font-size:12.5px;line-height:1.5;border-radius:9px;padding:9px 12px;margin-bottom:12px;}
+  .aviso-oro{color:var(--gold);background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);}
+  .aviso-rojo{color:var(--red);background:rgba(230,57,70,0.08);border:1px solid rgba(230,57,70,0.35);}
+  .aviso-verde{color:var(--ok);background:rgba(62,207,142,0.08);border:1px solid rgba(62,207,142,0.35);}
+  .aviso:empty{display:none;}
+
+  /* Sorteo */
+  .nav-sorteo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .nav-sorteo input[type=date]{width:auto;padding:8px 10px;}
+  .fecha-larga{font-size:16px;font-weight:700;margin-left:4px;}
+  .bolillas{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;}
+  .bolilla{border:2px solid var(--gold);border-radius:9px;text-align:center;font-family:'Bebas Neue',sans-serif;font-size:26px;line-height:38px;color:var(--gold);background:rgba(240,180,41,.06);}
+  @media (max-width: 640px){ .bolillas{grid-template-columns:repeat(5,minmax(0,1fr));} }
+
+  .datos-grilla{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+  .datos-grilla .form-input{padding:9px 10px;}
+  @media (max-width: 700px){ .datos-grilla{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  .fila-op{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;}
+  .estado-op{font-size:12.5px;font-weight:600;}
+
+  /* Clientes y tickets */
+  .barra{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;}
+  .barra .form-input{padding:9px 11px;}
+  .cli{border:1px solid var(--border);border-radius:12px;margin-bottom:12px;background:var(--bg);}
+  .cli.sel{border-color:var(--gold);box-shadow:0 0 0 1px rgba(240,180,41,.35);}
+  .cli-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);}
+  .cli-nombre{font-weight:700;font-size:15px;}
+  .cli-nombre small{display:block;font-weight:500;font-size:12px;color:var(--muted);margin-top:2px;}
+  .cli-nombre small b{color:var(--ok);}
+  .cli-nombre small i{color:var(--gold);font-style:normal;}
+  .acciones{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  .tks{padding:4px 12px;}
+  .tk{display:grid;grid-template-columns:62px auto minmax(110px,1fr) auto auto;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);}
+  .tk:last-child{border-bottom:none;}
+  .tk-et{font-size:12px;color:var(--muted);font-weight:600;}
+  .tk-nums{display:flex;gap:5px;}
+  .ch{display:inline-block;min-width:36px;text-align:center;font-family:'Bebas Neue',sans-serif;font-size:22px;line-height:32px;border:1px solid #2c313b;border-radius:8px;color:#9aa0ab;background:var(--surface);}
+  .ch.ok{background:var(--ok);border-color:var(--ok);color:#06140d;}
+  .tk-res{font-size:13px;line-height:1.3;}
+  .tk-res b{color:var(--ok);}
+  .tk-res .imp{font-family:'Bebas Neue',sans-serif;font-size:21px;color:var(--gold);letter-spacing:.5px;}
+  .tk-res .falta{color:var(--gold);font-size:12px;}
+  .tk-res .gris{color:var(--muted);}
+  .tk-tipo{font-size:11.5px;color:var(--muted);white-space:nowrap;}
+  .etiq{display:inline-block;font-size:10.5px;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid var(--border);color:var(--muted);}
+  .etiq-fijo{color:var(--gold);border-color:rgba(240,180,41,.4);}
+  .etiq-cambio{color:var(--gold);border-color:rgba(240,180,41,.4);margin-left:4px;}
+  .btn-ico{background:transparent;border:1px solid transparent;color:var(--muted);border-radius:7px;padding:4px 7px;cursor:pointer;font-size:14px;}
+  .btn-ico:hover{border-color:var(--border);color:var(--text);}
+  .btn-txt{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:5px 9px;cursor:pointer;font-size:12px;}
+  .btn-txt:hover{border-color:var(--gold);}
+  .vacio{color:var(--muted);font-size:13px;padding:10px 2px;}
+
+  .tk-form{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;border-top:1px dashed var(--border);background:rgba(240,180,41,.03);}
+  .tk-form.edicion{border-top:none;background:rgba(240,180,41,.06);border-radius:8px;margin:6px 0;}
+  .n2s{display:flex;gap:5px;}
+  .n2{width:44px;text-align:center;padding:8px 4px;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;outline:none;}
+  .n2:focus{border-color:var(--gold);}
+  .chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;}
+  .chk input{width:16px;height:16px;accent-color:var(--gold);cursor:pointer;}
+  .otros{padding:6px 12px 10px;border-top:1px dashed var(--border);}
+  .otros-tit{font-size:12px;color:var(--muted);cursor:pointer;user-select:none;}
+  .otros .tk{opacity:.8;}
+  .sin-tickets{margin-top:6px;}
+  .sin-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;font-size:13.5px;border-bottom:1px solid rgba(255,255,255,.04);}
+
+  /* Vista previa */
+  #vista{display:block;width:100%;border-radius:6px;background:#0a0c10;}
+  .vista-pie{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;flex-wrap:wrap;}
+
+  /* Diseño */
+  .op-titulo{font-size:12px;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin:18px 0 10px;padding-top:14px;border-top:1px solid var(--border);}
+  .op-titulo:first-child{margin-top:0;padding-top:0;border-top:none;}
+  .texto-fila{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:7px;font-size:12.5px;}
+  .texto-fila .form-input{padding:7px 9px;font-size:13px;}
+  .parte{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.04);}
+  .parte-nombre{font-size:12.5px;margin-bottom:5px;}
+  .parte-ctrl{display:grid;grid-template-columns:minmax(0,1fr) 62px 40px 98px 54px;gap:6px;align-items:center;}
+  .parte-ctrl .form-input{padding:7px 8px;font-size:12.5px;}
+  .parte-ctrl select.form-input{padding-right:24px;background-position:right 7px center;}
+  .parte-cab{display:grid;grid-template-columns:minmax(0,1fr) 62px 40px 98px 54px;gap:6px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
+  input[type=color]{width:40px;height:32px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);padding:2px;cursor:pointer;}
+  .aviso-tam{font-size:11.5px;line-height:1.4;color:var(--gold);background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);border-radius:8px;padding:5px 8px;margin-top:6px;}
+  .aviso-tam.gris{color:var(--muted);background:transparent;border-color:var(--border);}
+  .aviso-tam:empty{display:none;}
+  .colores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;}
+  .color-fila{display:flex;align-items:center;gap:8px;font-size:12.5px;}
+
+  /* Ventanas */
+  .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:460px;max-height:92vh;overflow:auto;}
+  .modal-titulo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1px;margin-bottom:8px;}
+  .modal-texto{font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;white-space:pre-line;}
+  .modal-botones{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .modal-img{max-width:min(94vw,640px);}
+  .modal-img img{max-width:100%;max-height:62vh;display:block;margin:0 auto 12px;border-radius:8px;}
+  .img-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:10px;font-size:13px;}
+
+  @media (max-width: 640px) {
+    .topbar{padding:12px 16px;}
+    .topbar-logo{font-size:18px;flex:1 1 100%;}
+    .topbar-right{width:100%;justify-content:flex-start;}
+    .content{padding:12px;}
+    .card-body{padding:14px;}
+    .tk{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"et et" "nums nums" "res res" "tipo acc";gap:6px 10px;}
+    .tk-et{grid-area:et;}
+    .tk-nums{grid-area:nums;}
+    .tk-res{grid-area:res;}
+    .tk-tipo{grid-area:tipo;white-space:normal;}
+    .tk > .acciones{grid-area:acc;justify-content:flex-end;}
+    .parte-ctrl,.parte-cab{grid-template-columns:minmax(0,1fr) 56px 40px 88px 48px;}
+    .texto-fila{grid-template-columns:1fr;}
+    .colores{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="login-wrap" id="login-wrap">
+  <div class="login-box">
+    <div class="login-title">Control</div>
+    <div class="login-sub">Quiniela Agencia N° 670 · Jugadas de los clientes</div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="inp-user" type="email" placeholder="tu@email.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="form-input" id="inp-pass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div class="error-msg" id="login-error">Usuario o contraseña incorrectos</div>
+    <br>
+    <button class="btn btn-primary btn-ancho" onclick="login()" id="btn-login">Ingresar</button>
+    <div style="text-align:center;margin-top:16px;">
+      <a href="admin.html" style="font-size:12.5px;color:var(--muted);text-decoration:underline;">← Volver al panel principal</a>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-logo">Quiniela<span>Saguir</span> — Control</div>
+    <div class="topbar-right">
+      <a href="admin.html" class="btn btn-ghost" style="padding:7px 14px;font-size:13px;">← Panel principal</a>
+      <span class="user-chip" id="chip-user">—</span>
+      <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="sin-permiso" style="display:none;" class="access-denied">
+      <h2>Sin acceso a esta sección</h2>
+      <div>Tu usuario no tiene el permiso de Control. Pedile al Superadmin que te lo active en el panel principal.</div>
+    </div>
+    <div id="falta-sql" style="display:none;" class="access-denied">
+      <h2>Falta preparar la base de datos</h2>
+      <div>Corré una sola vez el archivo <b>migracion_control.sql</b> en Supabase → SQL Editor, y después volvé a entrar a esta página.</div>
+    </div>
+    <div id="error-carga" style="display:none;" class="access-denied">
+      <h2>No se pudieron traer los datos</h2>
+      <div id="error-carga-texto"></div>
+      <button class="btn btn-ghost" style="margin-top:16px;" onclick="initApp()">🔄 Volver a intentar</button>
+    </div>
+    <div id="cargando" style="display:none;" class="access-denied">Cargando…</div>
+
+    <div id="contenido" style="display:none;">
+      <div class="juegos">
+        <button class="juego-tab activa">🎱 Poceada</button>
+      </div>
+
+      <div class="grilla">
+        <div class="col-izquierda">
+          <!-- SORTEO -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🎱 Sorteo de la Poceada</div>
+              <button class="btn btn-ghost btn-chico" onclick="actualizarTodo()">🔄 Actualizar</button>
+            </div>
+            <div class="card-body">
+              <div class="nav-sorteo">
+                <button class="btn btn-ghost btn-chico" onclick="moverSorteo(-1)" title="Sorteo anterior">◀</button>
+                <input type="date" class="form-input" id="inp-fecha" onchange="elegirFecha(this.value)">
+                <button class="btn btn-ghost btn-chico" onclick="moverSorteo(1)" title="Sorteo siguiente">▶</button>
+                <span class="fecha-larga" id="fecha-larga"></span>
+              </div>
+              <div id="sorteo-estado"></div>
+              <div class="bolillas" id="bolillas"></div>
+            </div>
+          </div>
+
+          <!-- DATOS DEL SORTEO -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📝 Datos del sorteo <small>— se escriben una vez y valen para todos los tickets de este sorteo</small></div>
+            </div>
+            <div class="card-body">
+              <div class="datos-grilla">
+                <div><label class="form-label">N° de sorteo</label><input class="form-input" id="dt-numero" inputmode="numeric" maxlength="8" oninput="cambiarDato('numero', this)"></div>
+                <div><label class="form-label">2 aciertos ($)</label><input class="form-input" id="dt-p2" inputmode="decimal" maxlength="20" oninput="cambiarDato('p2', this)"></div>
+                <div><label class="form-label">3 aciertos ($)</label><input class="form-input" id="dt-p3" inputmode="decimal" maxlength="20" oninput="cambiarDato('p3', this)"></div>
+                <div><label class="form-label">4 aciertos ($)</label><input class="form-input" id="dt-p4" inputmode="decimal" maxlength="20" oninput="cambiarDato('p4', this)"></div>
+                <div><label class="form-label">5 aciertos ($)</label><input class="form-input" id="dt-p5" inputmode="decimal" maxlength="20" oninput="cambiarDato('p5', this)"></div>
+              </div>
+              <div class="ayuda" id="dt-ayuda" style="margin-top:8px;"></div>
+              <div class="fila-op" style="margin-top:10px;" id="dt-botones">
+                <button class="btn btn-primary btn-chico" id="btn-guardar-datos" onclick="guardarDatos()">💾 Guardar datos del sorteo</button>
+                <button class="btn btn-ghost btn-chico" id="btn-deshacer-datos" onclick="deshacerDatos()">↺ Volver a lo guardado</button>
+                <span class="estado-op" id="dt-estado"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CLIENTES Y TICKETS -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">👥 Clientes y tickets <small id="cli-resumen"></small></div>
+            </div>
+            <div class="card-body">
+              <div class="barra">
+                <input class="form-input" id="inp-buscar" placeholder="🔍 Buscar cliente" style="max-width:240px;" oninput="buscar(this.value)">
+                <span id="nuevo-cliente" style="display:flex;gap:8px;flex:1;min-width:240px;">
+                  <input class="form-input" id="inp-nuevo-cliente" placeholder="Nombre del cliente nuevo" maxlength="80" onkeydown="if(event.key==='Enter')agregarCliente()">
+                  <button class="btn btn-primary btn-chico" onclick="agregarCliente()" style="white-space:nowrap;">➕ Agregar cliente</button>
+                </span>
+              </div>
+              <div id="lista-clientes"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-derecha">
+          <!-- VISTA PREVIA -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">👁 Imagen para el cliente</div>
+            </div>
+            <div class="card-body">
+              <div id="aviso-letras" class="aviso aviso-rojo" style="display:none;">No se pudieron cargar las letras de la imagen (puede ser internet). Recargá la página antes de mandar una imagen.</div>
+              <div class="aviso aviso-oro" id="vista-faltan"></div>
+              <canvas id="vista" width="1080" height="1300"></canvas>
+              <div class="vista-pie">
+                <div class="ayuda" id="vista-etiqueta"></div>
+                <button class="btn btn-primary btn-chico" id="btn-vista-imagen" onclick="imagenDeLaVista()">🖼 Generar imagen</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- DISEÑO (solo Superadmin) -->
+          <div class="card" id="card-diseno" style="display:none;">
+            <div class="card-header">
+              <div class="card-title">🎨 Diseño de la imagen <small>— solo el Superadmin</small></div>
+            </div>
+            <div class="card-body">
+              <div class="op-titulo">Textos</div>
+              <div id="dis-textos"></div>
+              <div class="ayuda">Si dejás un renglón del encabezado vacío, no sale.</div>
+
+              <div class="op-titulo">Letra, tamaño, color y alineación de cada parte</div>
+              <div class="parte-cab"><span>Letra</span><span>Tamaño</span><span>Color</span><span>Alineación</span><span>Espacio</span></div>
+              <div id="dis-partes"></div>
+              <div class="ayuda">La imagen mide 1080 píxeles de ancho. En el celular se ve más o menos a un tercio: con tamaño 34 o más, el texto se lee bien. "Espacio" es la separación entre letras. Si algo no entra, se achica solo y abajo de esa parte te avisa con qué tamaño sale.</div>
+
+              <div class="op-titulo">Colores</div>
+              <div class="colores" id="dis-colores"></div>
+
+              <div class="op-titulo">Opciones</div>
+              <div style="display:flex;flex-direction:column;gap:10px;">
+                <label class="chk">Números sorteados:
+                  <select class="form-input" id="op-por-renglon" style="width:auto;padding:6px 28px 6px 10px;" onchange="cambiarOpcion('sorteados_por_renglon', Number(this.value))">
+                    <option value="10">los 10 en un renglón</option>
+                    <option value="5">en dos renglones de 5</option>
+                  </select>
+                </label>
+                <label class="chk"><input type="checkbox" id="op-mayus" onchange="cambiarOpcion('cliente_mayusculas', this.checked)"> Nombre del cliente en mayúsculas</label>
+                <label class="chk"><input type="checkbox" id="op-total" onchange="cambiarOpcion('mostrar_total', this.checked)"> Mostrar el total de premios</label>
+                <label class="chk"><input type="checkbox" id="op-linea" onchange="cambiarOpcion('mostrar_linea', this.checked)"> Línea debajo del encabezado</label>
+              </div>
+
+              <div class="fila-op" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
+                <button class="btn btn-primary btn-chico" id="btn-guardar-diseno" onclick="guardarDiseno()">💾 Guardar diseño</button>
+                <button class="btn btn-ghost btn-chico" onclick="deshacerDiseno()">↺ Volver a lo guardado</button>
+                <button class="btn btn-ghost btn-chico" onclick="disenoOriginal()">↺ Diseño original</button>
+                <span class="estado-op" id="dis-estado"></span>
+              </div>
+              <div class="ayuda" style="margin-top:8px;">Lo que cambies se ve al instante en la vista previa y en las imágenes que generes. Guardalo para que quede así para todos y la próxima vez.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ventana para confirmar o escribir -->
+<div class="modal-fondo" id="modal">
+  <div class="modal">
+    <div class="modal-titulo" id="modal-titulo"></div>
+    <div class="modal-texto" id="modal-texto"></div>
+    <input class="form-input" id="modal-input" maxlength="80" style="display:none;">
+    <div id="modal-extra"></div>
+    <div class="modal-botones">
+      <button class="btn btn-ghost btn-chico" id="modal-cancelar">Cancelar</button>
+      <button class="btn btn-primary btn-chico" id="modal-aceptar">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ventana de la imagen -->
+<div class="modal-fondo" id="modal-imagen">
+  <div class="modal modal-img">
+    <div class="img-nav" id="img-nav" style="display:none;">
+      <button class="btn btn-ghost btn-chico" onclick="moverImagen(-1)">◀</button>
+      <span id="img-pos"></span>
+      <button class="btn btn-ghost btn-chico" onclick="moverImagen(1)">▶</button>
+    </div>
+    <img id="img-ver" alt="Imagen para el cliente">
+    <div class="aviso aviso-oro" id="img-nota"></div>
+    <div class="modal-botones" style="justify-content:center;">
+      <button class="btn btn-primary btn-chico" id="img-copiar">📋 Copiar</button>
+      <a class="btn btn-ghost btn-chico" id="img-descargar" download="imagen.png">⬇ Descargar</a>
+      <button class="btn btn-ghost btn-chico" id="img-compartir" style="display:none;">📲 Compartir</button>
+      <button class="btn btn-ghost btn-chico" id="img-compartir-todas" style="display:none;">📲 Compartir todas</button>
+      <button class="btn btn-ghost btn-chico" id="img-descargar-todas" style="display:none;">⬇ Descargar todas</button>
+      <button class="btn btn-ghost btn-chico" onclick="cerrarImagen()">Cerrar</button>
+    </div>
+    <div class="ayuda" style="text-align:center;margin-top:8px;">Copiar: para pegarla en WhatsApp Web con Ctrl+V. En WhatsApp, mandala en calidad <b>HD</b> para que llegue nítida.</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
+
+let usuarioActual = null;
+let puedeEditar = false;    // clientes, tickets y datos del sorteo
+let puedeDisenar = false;   // diseño de la imagen (solo Superadmin)
+
+// Todo lo que se trae de la base y lo que se está mirando
+const C = {
+  clientes: [],             // control_clientes
+  fijos: [],                // tickets fijos (todos)
+  fecha: null,              // sorteo elegido (martes, jueves o sábado)
+  d: null,                  // datos del sorteo elegido (ver leerDatosSorteo)
+  errorSorteo: null,
+  tokenSorteo: 0,
+  borrador: null,           // lo escrito en "Datos del sorteo"
+  config: null,             // diseño guardado
+  diseno: null,             // diseño en pantalla (puede no estar guardado)
+  sel: null,                // cliente de la vista previa
+  busqueda: '',
+  abiertos: new Set(),      // clientes con el formulario de ticket nuevo abierto
+  mostrar: new Set(),       // clientes que se muestran arriba aunque no tengan tickets en este sorteo
+  form: {},                 // lo escrito en cada formulario de ticket nuevo
+  edit: null,               // ticket que se está corrigiendo: { id, nums, dias }
+  verOtros: new Set(),      // clientes con "otros tickets fijos" desplegado
+  verSinTickets: false,
+  ocupado: false
+};
+
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+const clonar = o => JSON.parse(JSON.stringify(o));
+function canon(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v)) return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+function showToast(msg, tipo = 'ok') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${tipo} show`;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => t.classList.remove('show'), tipo === 'err' ? 5500 : 3200);
+}
+const AG = () => usuarioActual.agencia_id;
+const agq = () => encodeURIComponent(AG());
+
+// =====================
+// FECHAS DE LA POCEADA (mismas reglas que el admin)
+// =====================
+const POCEADA_DIAS = [2, 4, 6];             // martes, jueves y sábado
+const POCEADA_MINUTO_SORTEO = 21 * 60;      // 21:00
+const NOMBRE_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const DIA_CORTO = { 2: 'Mar', 4: 'Jue', 6: 'Sáb' };
+const DIA_PLURAL = { 2: 'los martes', 4: 'los jueves', 6: 'los sábados' };
+function fParse(f) { const p = f.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function fISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function sumarDias(f, n) { const d = fParse(f); d.setDate(d.getDate() + n); return fISO(d); }
+function diaSemana(f) { return fParse(f).getDay(); }
+function esDiaPoceada(f) { return /^\d{4}-\d{2}-\d{2}$/.test(f || '') && POCEADA_DIAS.includes(diaSemana(f)); }
+function sorteoDesde(f, paso) {   // el sorteo anterior (-1) o siguiente (+1), sin contar f
+  let x = f;
+  for (let i = 0; i < 7; i++) { x = sumarDias(x, paso); if (esDiaPoceada(x)) return x; }
+  return x;
+}
+function ultimoSorteoHasta(f) { return esDiaPoceada(f) ? f : sorteoDesde(f, -1); }
+function fechaLarga(f) { const p = f.split('-'); return `${NOMBRE_DIA[diaSemana(f)]} ${p[2]}/${p[1]}/${p[0]}`; }
+function fechaCorta(f) { const p = f.split('-'); return `${NOMBRE_DIA[diaSemana(f)].toLowerCase()} ${p[2]}/${p[1]}`; }
+// El sorteo que corresponde mirar al entrar: el último martes/jueves/sábado con Nocturna cuyo horario (21 h) ya llegó
+function poceadaSorteoVigente(hoy, minutoAhora, hayNocturna) {
+  for (let i = 0; i <= 28; i++) {
+    const f = sumarDias(hoy, -i);
+    if (!POCEADA_DIAS.includes(diaSemana(f))) continue;
+    if (i === 0 && minutoAhora < POCEADA_MINUTO_SORTEO) continue;
+    if (!hayNocturna(f)) continue;
+    return f;
+  }
+  return null;
+}
+function diasTexto(dias) {
+  const d = (dias || []).slice().sort().map(x => DIA_CORTO[x]).filter(Boolean);
+  return d.length === 3 ? 'Mar, Jue y Sáb' : d.join(' y ');
+}
+
+// Los 10 números de la Poceada: igual que el admin (las 2 últimas cifras de las ubicaciones 1 a 10
+// de la Chaqueña; los repetidos se reemplazan con las ubicaciones siguientes cargadas, o con los
+// que se escribieron y guardaron en el admin según el extracto oficial)
+function poceadaCalcular(nums) {
+  const ok = n => typeof n === 'string' && /^\d{4}$/.test(n);
+  for (let i = 0; i < 10; i++) if (!ok(nums[i])) return { cargada: false, completa: false, base: [], faltan: 10, detalle: [] };
+  const base = [], detalle = [];
+  for (let i = 0; i < nums.length && base.length < 10; i++) {
+    if (!ok(nums[i])) break;
+    const dos = nums[i].slice(-2);
+    const repetido = base.includes(dos);
+    detalle.push({ pos: i + 1, numero: nums[i], dos, repetido });
+    if (!repetido) base.push(dos);
+  }
+  return { cargada: true, completa: base.length === 10, base, faltan: 10 - base.length, detalle };
+}
+function poceadaResultado(calc, fila) {
+  if (!calc || !calc.cargada) return null;
+  if (calc.completa) return calc.base.slice().sort();
+  if (!fila || !fila.confirmado) return null;
+  const base = Array.isArray(fila.base) ? fila.base : [];
+  const faltantes = Array.isArray(fila.faltantes) ? fila.faltantes : [];
+  if (base.length !== calc.base.length || base.some((n, i) => n !== calc.base[i])) return null;
+  if (faltantes.length !== calc.faltan) return null;
+  const todos = base.concat(faltantes);
+  if (todos.some(n => !/^\d{2}$/.test(n)) || new Set(todos).size !== 10) return null;
+  return todos.slice().sort();
+}
+
+// =====================
+// PLATA
+// =====================
+// "1.500", "1500", "1.500,50", "$ 1.500" → 1500 / 1500.5. Vacío → null. Mal escrito → NaN.
+function parseMonto(txt) {
+  let s = String(txt == null ? '' : txt).trim().replace(/\$/g, '').replace(/\s/g, '');
+  if (!s) return null;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return NaN;
+  const n = Number(s);
+  return n > 999999999999 ? NaN : n;
+}
+function fmtNum(n) { return Number(n).toLocaleString('es-AR', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+function fmtPesos(n) { return '$ ' + fmtNum(n); }
+const numODeNull = v => (v === null || v === undefined || v === '') ? null : Number(v);
+
+// =====================
+// LOGIN / SESIÓN
+// =====================
+async function login() {
+  const email = $('inp-user').value.trim();
+  const pass = $('inp-pass').value;
+  const btn = $('btn-login');
+  btn.innerHTML = '<div class="loading"></div> Ingresando...';
+  btn.disabled = true;
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.access_token) { mostrarErrorLogin('Usuario o contraseña incorrectos'); return; }
+
+    // select=* : si todavía no se corrió el SQL, los permisos nuevos no existen y no se rompe el ingreso
+    const rolRes = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${data.user.id}&select=*`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${data.access_token}` } }
+    );
+    const rolData = await rolRes.json();
+    if (!Array.isArray(rolData) || rolData.length === 0 || !rolData[0].activo) { mostrarErrorLogin('Usuario sin acceso al sistema.'); return; }
+
+    const r = rolData[0];
+    usuarioActual = {
+      user_id: data.user.id,
+      nombre: r.nombre,
+      rol: r.rol,
+      agencia_id: r.agencia_id || '670-00',
+      puede_ver_control: r.puede_ver_control === true,
+      puede_editar_control: r.puede_editar_control === true,
+      email,
+      token: data.access_token,
+      refreshToken: data.refresh_token
+    };
+    iniciarRenovacionSesion();
+    $('login-wrap').style.display = 'none';
+    $('app').style.display = 'flex';
+    $('chip-user').textContent = usuarioActual.nombre + (usuarioActual.rol === 'superadmin' ? ' ⬟' : '');
+
+    // El Superadmin entra siempre. Los de nivel 2, con el permiso ("editar" incluye ver).
+    const esSuper = usuarioActual.rol === 'superadmin';
+    const esNivel2 = usuarioActual.rol === 'admin';
+    puedeEditar = esSuper || (esNivel2 && usuarioActual.puede_editar_control);
+    puedeDisenar = esSuper;
+    const puedeVer = puedeEditar || (esNivel2 && usuarioActual.puede_ver_control);
+    mostrarSolo(puedeVer ? 'cargando' : 'sin-permiso');
+    if (puedeVer) await initApp();
+  } catch (e) {
+    console.error(e);
+    mostrarErrorLogin('Ocurrió un error de conexión.');
+  }
+  btn.innerHTML = 'Ingresar';
+  btn.disabled = false;
+}
+function mostrarErrorLogin(msg) {
+  const err = $('login-error');
+  err.textContent = msg;
+  err.style.display = 'block';
+  $('btn-login').innerHTML = 'Ingresar';
+  $('btn-login').disabled = false;
+}
+let renovacionSesionTimer = null;
+function iniciarRenovacionSesion() {
+  if (renovacionSesionTimer) clearInterval(renovacionSesionTimer);
+  renovacionSesionTimer = setInterval(renovarSesion, 20 * 60 * 1000);
+}
+function detenerRenovacionSesion() {
+  if (renovacionSesionTimer) { clearInterval(renovacionSesionTimer); renovacionSesionTimer = null; }
+}
+async function renovarSesion() {
+  if (!usuarioActual || !usuarioActual.refreshToken) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: usuarioActual.refreshToken })
+    });
+    const data = await res.json();
+    if (res.ok && data.access_token) {
+      usuarioActual.token = data.access_token;
+      usuarioActual.refreshToken = data.refresh_token || usuarioActual.refreshToken;
+    }
+  } catch (e) { console.error('Error de red al renovar la sesión', e); }
+}
+async function fetchConRenovacion(url, opciones) {
+  let res = await fetch(url, opciones);
+  if (res.status === 401 && usuarioActual?.refreshToken) {
+    await renovarSesion();
+    res = await fetch(url, { ...opciones, headers: { ...(opciones.headers || {}), 'Authorization': `Bearer ${usuarioActual.token}` } });
+  }
+  return res;
+}
+function hayAlgoSinGuardar() { return datosSinGuardar() || hayCambiosDiseno(); }
+async function logout() {
+  if (hayAlgoSinGuardar() && !(await dialogo({ titulo: 'Cambios sin guardar', texto: 'Hay datos del sorteo o cambios del diseño que no guardaste. Si salís, se pierden.', aceptar: 'Salir igual' }))) return;
+  detenerRenovacionSesion();
+  if (usuarioActual && usuarioActual.token) {
+    await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
+    }).catch(() => {});
+  }
+  usuarioActual = null; puedeEditar = false; puedeDisenar = false;
+  C.d = null; C.borrador = null; C.config = null; C.diseno = null; C.fecha = null;
+  $('login-wrap').style.display = 'flex';
+  $('app').style.display = 'none';
+  $('inp-pass').value = ''; $('inp-user').value = '';
+  $('login-error').style.display = 'none';
+}
+window.addEventListener('beforeunload', ev => {
+  if (usuarioActual && hayAlgoSinGuardar()) { ev.preventDefault(); ev.returnValue = ''; }
+});
+async function registrarActividad(accion, detalle) {
+  try {
+    const dispositivo = `${navigator.platform} — ${navigator.userAgent.split('(')[1]?.split(')')[0] || 'Desconocido'}`.substring(0, 100);
+    await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/actividad_log`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify([{ usuario: usuarioActual.nombre, accion, detalle, dispositivo }])
+    });
+  } catch (e) { console.error('No se pudo registrar actividad', e); }
+}
+
+// Llamada a la base. Si falla, tira un error con el mensaje de Supabase.
+async function api(ruta, { method = 'GET', body, prefer } = {}) {
+  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (prefer) headers['Prefer'] = prefer;
+  const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const txt = await res.text();
+  let data = null;
+  if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+  if (!res.ok) {
+    const err = new Error((data && (data.message || data.hint)) || `Error ${res.status}`);
+    err.status = res.status;
+    err.code = data && data.code;
+    throw err;
+  }
+  return data;
+}
+// Cambios: se pide que devuelva lo que cambió, para saber si de verdad se guardó
+async function apiCambiar(ruta, method, body, combinar = false) {
+  const prefer = (combinar ? 'resolution=merge-duplicates,' : '') + 'return=representation';
+  const filas = await api(ruta, { method, body, prefer });
+  if (!Array.isArray(filas) || filas.length === 0) {
+    const err = new Error('No se guardó');
+    err.code = 'sin-filas';
+    throw err;
+  }
+  return filas;
+}
+function sello() { return { actualizado_en: new Date().toISOString(), actualizado_por: usuarioActual.nombre }; }
+function textoError(e) {
+  if (!e) return 'error desconocido';
+  if (e.code === '42501' || e.code === 'sin-filas' || e.status === 403) return 'no tenés permiso para cambiar esto (o ya no existe: tocá 🔄 Actualizar)';
+  if (e.code === '23514') return 'algún dato no es válido';
+  if (e instanceof TypeError) return 'sin conexión';
+  return e.message || 'error desconocido';
+}
+function errorGuardar(e) { console.error(e); showToast('❌ No se pudo guardar: ' + textoError(e), 'err'); }
+function esFaltaSQL(e) { return !!e && (e.status === 404 || ['42P01', 'PGRST205', 'PGRST202', '42883', '42703'].includes(e.code)); }
+function mostrarSolo(id) {
+  ['sin-permiso', 'falta-sql', 'error-carga', 'cargando', 'contenido'].forEach(x => { $(x).style.display = x === id ? 'block' : 'none'; });
+}
+
+// =====================
+// CARGA
+// =====================
+async function initApp() {
+  mostrarSolo('cargando');
+  try {
+    await cargarBase();
+  } catch (e) {
+    console.error(e);
+    if (esFaltaSQL(e)) { mostrarSolo('falta-sql'); return; }
+    $('error-carga-texto').textContent = textoError(e);
+    mostrarSolo('error-carga');
+    return;
+  }
+  $('nuevo-cliente').style.display = puedeEditar ? 'flex' : 'none';
+  $('card-diseno').style.display = puedeDisenar ? 'block' : 'none';
+  ['dt-numero', 'dt-p2', 'dt-p3', 'dt-p4', 'dt-p5'].forEach(id => { $(id).disabled = !puedeEditar; });
+  $('dt-botones').style.display = puedeEditar ? 'flex' : 'none';
+  mostrarSolo('contenido');
+  if (puedeDisenar) pintarDiseno();
+  fuentesListas().then(ok => { $('aviso-letras').style.display = ok ? 'none' : 'block'; programarVista(); });
+  await irASorteo(C.fecha, true);
+}
+
+// Al entrar: diseño, clientes, tickets fijos y (para elegir el sorteo) los feriados sin Nocturna
+async function cargarBase() {
+  const ahora = new Date();
+  const hoy = fISO(ahora);
+  const [cfg, clientes, fijos, feriados] = await Promise.all([
+    api(`control_config?agencia_id=eq.${agq()}&select=*`),
+    api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`),
+    api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=*&order=id.asc`),
+    C.fecha ? Promise.resolve(null)
+      : api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=fecha_especial,activo`).catch(() => [])
+  ]);
+  const guardado = limpiarDiseno(cfg && cfg[0] ? cfg[0].diseno : null);
+  const habiaCambios = hayCambiosDiseno();
+  C.config = guardado;
+  if (!habiaCambios) C.diseno = clonar(guardado);   // si estaba probando algo sin guardar, no se lo piso
+  C.clientes = clientes || [];
+  C.fijos = fijos || [];
+  if (!C.fecha) {
+    const sinNocturna = new Set((feriados || []).filter(r => r.activo === false).map(r => r.fecha_especial));
+    C.fecha = poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => !sinNocturna.has(f)) || ultimoSorteoHasta(hoy);
+  }
+}
+
+// Los números de la Poceada de un sorteo, como los arma el admin
+async function leerPoceada(fecha) {
+  try {
+    const filas = await api(`tablero_poceada?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=*`);
+    const fila = (filas && filas[0]) || null;
+    const fechaReal = (fila && fila.fecha_real) || fecha;
+    const turno = (fila && fila.sorteo_real) || 'nocturna';
+    const rows = await api(`resultados?fecha=eq.${fechaReal}&sorteo=eq.${turno}&agencia_id=eq.${agq()}&provincia=eq.chaquena&order=posicion.asc&select=posicion,numero`);
+    const nums = Array(20).fill(null);
+    (rows || []).forEach(r => { if (r.posicion >= 1 && r.posicion <= 20) nums[r.posicion - 1] = r.numero; });
+    const calc = poceadaCalcular(nums);
+    return { fila, fechaReal, turno, calc, numeros: poceadaResultado(calc, fila) };
+  } catch (e) {
+    console.error(e);
+    return { error: e };
+  }
+}
+
+// Todo lo de un sorteo: tickets de ese sorteo, datos guardados, importes cambiados y los números
+async function leerDatosSorteo(fecha) {
+  const [sueltos, filas, importes, poc] = await Promise.all([
+    api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=eq.${fecha}&select=*&order=id.asc`),
+    api(`control_poceada_sorteos?agencia_id=eq.${agq()}&fecha=lte.${fecha}&select=*&order=fecha.desc&limit=12`),
+    api(`control_poceada_importes?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=*`),
+    leerPoceada(fecha)
+  ]);
+  const fila = (filas || []).find(r => r.fecha === fecha) || null;
+  // Para sugerir lo que paga 2 aciertos (el valor de la apuesta): lo del último sorteo anterior que lo tenga
+  const ant = (filas || []).find(r => r.fecha < fecha && r.premio2 !== null && r.premio2 !== undefined) || null;
+  const imp = {};
+  (importes || []).forEach(r => { imp[r.ticket_id] = Number(r.importe); });
+  return { fecha, sueltos: sueltos || [], fila, sugerido: ant, importes: imp, poc };
+}
+
+async function irASorteo(fecha, sinPreguntar = false) {
+  if (!esDiaPoceada(fecha)) return;
+  // Si ya está abierto y cargado ese mismo sorteo, no se recarga (así no se cierra lo que se está cargando)
+  if (fecha === C.fecha && C.d && C.d.fecha === fecha) { $('inp-fecha').value = C.fecha; return; }
+  if (!sinPreguntar && fecha !== C.fecha && datosSinGuardar()) {
+    const seguir = await dialogo({ titulo: 'Datos del sorteo sin guardar', texto: `Escribiste datos del sorteo del ${fechaCorta(C.fecha)} y no los guardaste. Si cambiás de sorteo, se pierden.`, aceptar: 'Cambiar igual' });
+    if (!seguir) { $('inp-fecha').value = C.fecha; return; }
+  }
+  C.fecha = fecha;
+  C.d = null; C.errorSorteo = null; C.borrador = null; C.edit = null;
+  C.abiertos.clear(); C.mostrar.clear(); C.form = {};
+  pintarTodo();
+  const tok = ++C.tokenSorteo;
+  try {
+    const d = await leerDatosSorteo(fecha);
+    if (tok !== C.tokenSorteo) return;   // mientras tanto se eligió otro sorteo
+    C.d = d;
+    C.borrador = borradorDesde(d);
+  } catch (e) {
+    if (tok !== C.tokenSorteo) return;
+    console.error(e);
+    C.errorSorteo = e;
+  }
+  elegirClientePorDefecto();
+  pintarTodo();
+}
+
+async function actualizarTodo() {
+  try {
+    await cargarBase();
+    if (puedeDisenar) pintarDiseno();
+    const tok = ++C.tokenSorteo;
+    const d = await leerDatosSorteo(C.fecha);
+    if (tok !== C.tokenSorteo) return;
+    const conservar = datosSinGuardar() ? C.borrador : null;
+    C.d = d; C.errorSorteo = null;
+    C.borrador = conservar || borradorDesde(d);
+    elegirClientePorDefecto();
+    pintarTodo();
+    showToast('✅ Datos actualizados');
+  } catch (e) {
+    showToast('❌ No se pudo actualizar: ' + textoError(e), 'err');
+  }
+}
+
+function moverSorteo(paso) { irASorteo(sorteoDesde(C.fecha, paso)); }
+function elegirFecha(v) {
+  if (!v) { $('inp-fecha').value = C.fecha; return; }
+  if (esDiaPoceada(v)) { irASorteo(v); return; }
+  const f = sorteoDesde(v, -1);
+  showToast(`Ese día no hay Poceada (es ${NOMBRE_DIA[diaSemana(v)].toLowerCase()}): te muestro el sorteo del ${fechaCorta(f)}`);
+  irASorteo(f);
+}
+
+// =====================
+// TICKETS DE UN SORTEO
+// =====================
+function fijoJuegaEn(t, fecha) {
+  return t.fijo && Array.isArray(t.dias) && t.dias.map(Number).includes(diaSemana(fecha)) && t.desde <= fecha && (!t.hasta || t.hasta >= fecha);
+}
+// Los tickets de un cliente en un sorteo: primero los fijos, después los de ese sorteo solo
+function ticketsDe(cid, fecha, sueltos) {
+  return C.fijos.filter(t => t.cliente_id === cid && fijoJuegaEn(t, fecha)).sort((a, b) => a.id - b.id)
+    .concat((sueltos || []).filter(t => t.cliente_id === cid).sort((a, b) => a.id - b.id));
+}
+function numerosListos(d) { return !!(d && d.poc && !d.poc.error && Array.isArray(d.poc.numeros)); }
+function aciertosDe(t, d) {
+  if (!numerosListos(d)) return null;
+  const s = new Set(d.poc.numeros);
+  return t.numeros.filter(n => s.has(n)).length;
+}
+// Lo que cobra un ticket: el importe cambiado en ese ticket o lo guardado del sorteo. null = falta.
+function importeDe(t, n, d) {
+  if (n === null || n < 2) return 0;
+  if (d.importes && d.importes[t.id] !== undefined) return d.importes[t.id];
+  const v = d.fila ? numODeNull(d.fila['premio' + n]) : null;
+  return v === null ? null : v;
+}
+function resumenCliente(cid, d) {
+  const tks = ticketsDe(cid, d.fecha, d.sueltos);
+  let total = 0, faltan = 0, premiados = 0;
+  tks.forEach(t => {
+    const n = aciertosDe(t, d);
+    if (n !== null && n >= 2) { premiados++; const v = importeDe(t, n, d); if (v === null) faltan++; else total += v; }
+  });
+  return { tks, total, faltan, premiados };
+}
+
+// =====================
+// PINTAR
+// =====================
+function pintarTodo() {
+  pintarSorteo();
+  pintarDatos();
+  pintarClientes();
+  programarVista();
+}
+
+function pintarSorteo() {
+  $('inp-fecha').value = C.fecha || '';
+  $('fecha-larga').textContent = C.fecha ? fechaLarga(C.fecha) : '';
+  const est = $('sorteo-estado'), bol = $('bolillas');
+  bol.innerHTML = '';
+  if (C.errorSorteo) {
+    est.innerHTML = `<div class="aviso aviso-rojo">⚠️ No se pudieron traer los datos de este sorteo: ${esc(textoError(C.errorSorteo))}. <button class="btn-txt" onclick="irASorteo(C.fecha, true)">🔄 Volver a intentar</button></div>`;
+    return;
+  }
+  if (!C.d) { est.innerHTML = '<div class="ayuda">Cargando…</div>'; return; }
+  const p = C.d.poc;
+  const movido = p && !p.error && p.fila && (p.fila.fecha_real || p.fila.sorteo_real);
+  const dondeSale = p && !p.error ? `${movido ? 'se hizo el ' + fechaCorta(p.fechaReal) + ', ' : ''}Chaqueña ${p.turno === 'nocturna' ? 'Nocturna' : p.turno}` : '';
+  if (!p || p.error) {
+    est.innerHTML = '<div class="aviso aviso-rojo">⚠️ No se pudieron leer los números de la Poceada. Tocá 🔄 Actualizar.</div>';
+  } else if (p.numeros) {
+    est.innerHTML = `<div class="aviso aviso-verde">✅ Números de la Poceada (${esc(dondeSale)}), iguales a los de la TV.</div>`;
+    bol.innerHTML = p.numeros.map(n => `<div class="bolilla">${n}</div>`).join('');
+  } else if (!p.calc.cargada) {
+    est.innerHTML = `<div class="aviso aviso-oro">⏳ Todavía no están cargadas las ubicaciones 1 a 10 de la Chaqueña (${esc(dondeSale)}). Cuando se carguen en el admin, aparecen acá solas (tocá 🔄 Actualizar).</div>`;
+  } else {
+    est.innerHTML = `<div class="aviso aviso-oro">⚠️ Hay números repetidos en la Chaqueña y falta completarlos en el admin (Panel de la derecha → Poceada → "Guardar y publicar en pantalla"). Hasta entonces no se pueden controlar los tickets.</div>`;
+  }
+}
+
+function borradorDesde(d) {
+  const f = d.fila;
+  const b = { numero: f && f.numero_sorteo ? String(f.numero_sorteo) : '', p2: '', p3: '', p4: '', p5: '', sugerido: false, tocado: false };
+  [2, 3, 4, 5].forEach(n => { const v = f ? numODeNull(f['premio' + n]) : null; b['p' + n] = v === null ? '' : fmtNum(v); });
+  if (!b.p2 && d.sugerido && numODeNull(d.sugerido.premio2) !== null) { b.p2 = fmtNum(d.sugerido.premio2); b.sugerido = true; }
+  return b;
+}
+// Lo que escribió la persona y no guardó (lo sugerido solo, sin tocar, no cuenta)
+function datosSinGuardar() { return !!(C.borrador && C.borrador.tocado) && hayCambiosDatos(); }
+function hayCambiosDatos() {
+  if (!C.d || !C.borrador) return false;
+  const f = C.d.fila, b = C.borrador;
+  if ((b.numero || '') !== (f && f.numero_sorteo ? String(f.numero_sorteo) : '')) return true;
+  for (const n of [2, 3, 4, 5]) {
+    const v = parseMonto(b['p' + n]);
+    const g = f ? numODeNull(f['premio' + n]) : null;
+    if (Number.isNaN(v) || v !== g) return true;
+  }
+  return false;
+}
+function pintarDatos() {
+  const b = C.borrador;
+  const listo = !!(C.d && b);
+  ['numero', 'p2', 'p3', 'p4', 'p5'].forEach(k => {
+    const el = $(k === 'numero' ? 'dt-numero' : 'dt-' + k);
+    if (document.activeElement !== el) el.value = listo ? b[k] : '';
+    el.disabled = !puedeEditar || !listo;
+    el.classList.toggle('mal', listo && k !== 'numero' && Number.isNaN(parseMonto(b[k])));
+  });
+  $('btn-guardar-datos').disabled = !listo;
+  $('btn-deshacer-datos').disabled = !listo;
+  pintarEstadoDatos();
+}
+function pintarEstadoDatos() {
+  const est = $('dt-estado'), ay = $('dt-ayuda');
+  if (!C.d || !C.borrador) { est.textContent = ''; ay.textContent = ''; return; }
+  const cambios = hayCambiosDatos();
+  const f = C.d.fila;
+  if (!f) { est.textContent = '✏️ Todavía no guardaste los datos de este sorteo'; est.style.color = 'var(--gold)'; }
+  else if (cambios) { est.textContent = '✏️ Sin guardar'; est.style.color = 'var(--gold)'; }
+  else { est.textContent = `✅ Guardado${f.actualizado_por ? ' por ' + f.actualizado_por : ''}`; est.style.color = 'var(--ok)'; }
+  const partes = [];
+  if (C.borrador.sugerido && C.d.sugerido) partes.push(`2 aciertos viene sugerido con lo del sorteo del ${fechaCorta(C.d.sugerido.fecha)} (el valor de la apuesta): si cambió, corregilo.`);
+  partes.push('Lo de 3, 4 y 5 aciertos depende del pozo de cada sorteo: escribilo cuando lo sepas. Para mandar una imagen hace falta el número de sorteo guardado y el premio de los aciertos que haya.');
+  ay.textContent = partes.join(' ');
+  $('btn-guardar-datos').disabled = !cambios;
+  $('btn-deshacer-datos').disabled = !cambios || !f;
+}
+function cambiarDato(k, el) {
+  if (!C.borrador) return;
+  C.borrador.tocado = true;
+  if (k === 'numero') { const v = el.value.replace(/\D/g, '').slice(0, 8); if (v !== el.value) el.value = v; C.borrador.numero = v; }
+  else { C.borrador[k] = el.value; if (k === 'p2') C.borrador.sugerido = false; el.classList.toggle('mal', Number.isNaN(parseMonto(el.value))); }
+  pintarEstadoDatos();
+  pintarClientes();
+  programarVista();
+}
+function deshacerDatos() {
+  if (!C.d) return;
+  C.borrador = borradorDesde(C.d);
+  pintarDatos(); pintarClientes(); programarVista();
+}
+async function guardarDatos() {
+  if (!puedeEditar || !C.d || !C.borrador || C.ocupado) return;
+  const b = C.borrador, fecha = C.fecha;
+  const fila = { agencia_id: AG(), fecha, numero_sorteo: b.numero ? b.numero : null };
+  for (const n of [2, 3, 4, 5]) {
+    const v = parseMonto(b['p' + n]);
+    if (Number.isNaN(v)) { showToast(`⚠️ El premio de ${n} aciertos no está bien escrito (por ejemplo: 1.500 o 38.500,50)`, 'err'); $('dt-p' + n).focus(); return; }
+    fila['premio' + n] = v;
+  }
+  C.ocupado = true;
+  try {
+    const r = await apiCambiar('control_poceada_sorteos?on_conflict=agencia_id,fecha', 'POST', [{ ...fila, ...sello() }], true);
+    if (C.d && C.d.fecha === fecha) {
+      C.d.fila = r[0];
+      C.borrador = borradorDesde(C.d);
+    }
+    showToast(`✅ Datos del sorteo del ${fechaCorta(fecha)} guardados`);
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarDatos(); pintarClientes(); programarVista();
+}
+
+// ---- Clientes ----
+const colNombre = new Intl.Collator('es', { sensitivity: 'base' });
+function sinAcentos(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function clave(t) { return sinAcentos(t).toLowerCase().replace(/\s+/g, ' ').trim(); }
+function clientesOrdenados() { return C.clientes.slice().sort((a, b) => colNombre.compare(a.nombre, b.nombre) || a.id - b.id); }
+function cliente(cid) { return C.clientes.find(c => c.id === cid) || null; }
+function buscar(v) { C.busqueda = v; pintarClientes(); }
+
+function elegirClientePorDefecto() {
+  if (!C.d) return;
+  const conTickets = clientesOrdenados().filter(c => ticketsDe(c.id, C.fecha, C.d.sueltos).length);
+  if (C.sel && conTickets.some(c => c.id === C.sel)) return;
+  C.sel = conTickets.length ? conTickets[0].id : null;
+}
+function elegirCliente(cid) { C.sel = cid; pintarClientes(); programarVista(); }
+
+function pintarClientes() {
+  const cont = $('lista-clientes');
+  if (!C.d) { cont.innerHTML = '<div class="vacio">' + (C.errorSorteo ? 'No se pudieron traer los tickets de este sorteo.' : 'Cargando…') + '</div>'; $('cli-resumen').textContent = ''; return; }
+  const q = clave(C.busqueda);
+  const todos = clientesOrdenados().filter(c => !q || clave(c.nombre).includes(q));
+  const con = [], sin = [];
+  todos.forEach(c => { (ticketsDe(c.id, C.fecha, C.d.sueltos).length || C.abiertos.has(c.id) || C.mostrar.has(c.id) ? con : sin).push(c); });
+  let totalTickets = 0;
+  C.clientes.forEach(c => { totalTickets += ticketsDe(c.id, C.fecha, C.d.sueltos).length; });
+  $('cli-resumen').textContent = `— ${totalTickets === 1 ? '1 ticket' : totalTickets + ' tickets'} en el sorteo del ${fechaCorta(C.fecha)}`;
+  let h = '';
+  if (!C.clientes.length) h += `<div class="vacio">Todavía no hay clientes.${puedeEditar ? ' Escribí el nombre arriba y tocá ➕ Agregar cliente.' : ''}</div>`;
+  else if (!con.length && !sin.length) h += '<div class="vacio">Ningún cliente coincide con la búsqueda.</div>';
+  else if (!con.length) h += `<div class="vacio">Ningún cliente tiene tickets en este sorteo.${puedeEditar ? ' Para cargarle uno, abrí la lista de abajo y tocá ➕ Ticket.' : ''}</div>`;
+  con.forEach(c => { h += tarjetaCliente(c); });
+  if (sin.length) {
+    h += `<div class="sin-tickets"><div class="otros-tit" onclick="C.verSinTickets=!C.verSinTickets;pintarClientes()">${C.verSinTickets ? '▾' : '▸'} Clientes sin tickets en este sorteo (${sin.length})</div>`;
+    if (C.verSinTickets || q) {
+      sin.forEach(c => {
+        const otros = C.fijos.filter(t => t.cliente_id === c.id).length;
+        h += `<div class="sin-fila"><span>${esc(c.nombre)}${otros ? ` <span class="etiq">${otros === 1 ? '1 fijo' : otros + ' fijos'} que no juega${otros === 1 ? '' : 'n'} este sorteo</span>` : ''}</span>
+          <span class="acciones">${puedeEditar ? `<button class="btn-txt" onclick="abrirFormulario(${c.id})">➕ Ticket</button>` : ''}<button class="btn-txt" onclick="verCliente(${c.id})">Ver</button></span></div>`;
+      });
+    }
+    h += '</div>';
+  }
+  cont.innerHTML = h;
+}
+
+function tarjetaCliente(c) {
+  const d = C.d;
+  const r = resumenCliente(c.id, d);
+  let sub = `${r.tks.length === 1 ? '1 ticket' : r.tks.length + ' tickets'}`;
+  if (numerosListos(d)) {
+    if (r.premiados) sub += ` · <b>${r.premiados === 1 ? '1 con premio' : r.premiados + ' con premio'}</b>` + (r.total ? ` · <b>${fmtPesos(r.total)}</b>` : '') + (r.faltan ? ` · <i>falta el importe</i>` : '');
+    else if (r.tks.length) sub += ' · sin premio';
+  }
+  let h = `<div class="cli${C.sel === c.id ? ' sel' : ''}" id="cli-${c.id}">
+    <div class="cli-cab" onclick="elegirCliente(${c.id})">
+      <div class="cli-nombre">${esc(c.nombre)}<small>${sub}</small></div>
+      <div class="acciones" onclick="event.stopPropagation()">
+        ${r.tks.length ? `<button class="btn btn-primary btn-chico" onclick="imagenCliente(${c.id})">🖼 Imagen</button>
+        <button class="btn btn-ghost btn-chico" onclick="variosSorteos(${c.id})" title="Una imagen por cada sorteo">🖼 Varios sorteos</button>` : ''}
+        ${puedeEditar ? `<button class="btn-ico" title="Cambiar el nombre" onclick="renombrarCliente(${c.id})">✏️</button>
+        <button class="btn-ico" title="Borrar el cliente" onclick="borrarCliente(${c.id})">🗑</button>` : ''}
+      </div>
+    </div>
+    <div class="tks">`;
+  if (!r.tks.length) h += '<div class="vacio">Sin tickets en este sorteo.</div>';
+  r.tks.forEach((t, i) => { h += filaTicket(t, i + 1, d); });
+  h += '</div>';
+  if (puedeEditar) {
+    if (C.abiertos.has(c.id)) h += formularioNuevo(c.id);
+    else h += `<div style="padding:8px 12px;border-top:1px dashed var(--border);"><button class="btn-txt" onclick="abrirFormulario(${c.id})">➕ Ticket</button></div>`;
+  }
+  // Tickets fijos de este cliente que no juegan este sorteo
+  const otros = C.fijos.filter(t => t.cliente_id === c.id && !fijoJuegaEn(t, C.fecha)).sort((a, b) => a.id - b.id);
+  if (otros.length) {
+    const abierto = C.verOtros.has(c.id);
+    h += `<div class="otros"><div class="otros-tit" onclick="alternarOtros(${c.id})">${abierto ? '▾' : '▸'} Tickets fijos que no juegan este sorteo (${otros.length})</div>`;
+    if (abierto) otros.forEach(t => { h += filaTicket(t, null, d); });
+    h += '</div>';
+  }
+  return h + '</div>';
+}
+function alternarOtros(cid) { C.verOtros.has(cid) ? C.verOtros.delete(cid) : C.verOtros.add(cid); pintarClientes(); }
+function verCliente(cid) { C.verOtros.add(cid); C.mostrar.add(cid); pintarClientes(); const el = $('cli-' + cid); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+
+function estadoFijo(t, fecha) {
+  if (t.hasta && t.hasta < fecha) return `dado de baja: jugó hasta el ${fechaCorta(t.hasta)}`;
+  if (t.desde > fecha) return `empieza el ${fechaCorta(t.desde)}`;
+  if (!t.dias.map(Number).includes(diaSemana(fecha))) return `no juega ${DIA_PLURAL[diaSemana(fecha)]}`;
+  return '';
+}
+
+function filaTicket(t, num, d) {
+  if (C.edit && C.edit.id === t.id) return formularioEdicion(t);
+  const n = num === null ? null : aciertosDe(t, d);
+  const set = numerosListos(d) && num !== null ? new Set(d.poc.numeros) : new Set();
+  const chips = t.numeros.map(x => `<span class="ch${set.has(x) ? ' ok' : ''}">${x}</span>`).join('');
+  let res = '';
+  if (num !== null) {
+    if (n === null) res = '<span class="gris">—</span>';
+    else if (n >= 2) {
+      const v = importeDe(t, n, d);
+      const cambiado = d.importes && d.importes[t.id] !== undefined;
+      res = `<b>${n} aciertos</b><br>${v === null ? '<span class="falta">falta el importe (Datos del sorteo)</span>' : `<span class="imp">${fmtPesos(v)}</span>`}${cambiado ? '<span class="etiq etiq-cambio">cambiado</span>' : ''}`;
+      if (puedeEditar) res += ` <button class="btn-ico" title="Cambiar el importe solo de este ticket" onclick="cambiarImporte(${t.id})">✏️ $</button>`;
+    } else res = `<span class="gris">${n === 1 ? '1 acierto · sin premio' : 'Sin aciertos'}</span>`;
+  } else res = `<span class="gris">${esc(estadoFijo(t, C.fecha))}</span>`;
+  const tipo = t.fijo
+    ? `<span class="etiq etiq-fijo">Fijo · ${esc(diasTexto(t.dias))}</span>${t.hasta ? `<br><span style="font-size:10.5px;">hasta el ${fechaCorta(t.hasta)}</span>` : ''}`
+    : '<span class="etiq">Solo este sorteo</span>';
+  let acc = '';
+  if (puedeEditar) {
+    acc += `<button class="btn-ico" title="Corregir" onclick="corregirTicket(${t.id})">✏️</button>`;
+    if (t.fijo && !t.hasta && num !== null) acc += `<button class="btn-ico" title="Dar de baja (deja de jugar después de este sorteo)" onclick="darDeBaja(${t.id})">⏹</button>`;
+    if (t.fijo && t.hasta) acc += `<button class="btn-txt" title="Que siga jugando" onclick="reactivar(${t.id})">↺ Reactivar</button>`;
+    acc += `<button class="btn-ico" title="Borrar" onclick="borrarTicket(${t.id})">🗑</button>`;
+  }
+  return `<div class="tk"><div class="tk-et">${num !== null ? 'Ticket ' + num : ''}</div><div class="tk-nums">${chips}</div>
+    <div class="tk-res">${res}</div><div class="tk-tipo">${tipo}</div><div class="acciones">${acc}</div></div>`;
+}
+
+// ---- Formularios de tickets ----
+function formVacio() { return { nums: ['', '', '', '', ''], fijo: false, dias: [diaSemana(C.fecha)] }; }
+function abrirFormulario(cid) {
+  if (!puedeEditar) return;
+  C.abiertos.add(cid);
+  if (!C.form[cid]) C.form[cid] = formVacio();
+  C.sel = cid;
+  pintarClientes(); programarVista();
+  setTimeout(() => { const el = $(`nv-${cid}-0`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } }, 30);
+}
+function cerrarFormulario(cid) { C.abiertos.delete(cid); delete C.form[cid]; pintarClientes(); }
+function casillas(prefijo, nums, onInput) {
+  return `<div class="n2s">${nums.map((v, i) => `<input class="n2" id="${prefijo}-${i}" value="${esc(v)}" maxlength="2" inputmode="numeric" autocomplete="off"
+    oninput="${onInput}(${i}, this)" onpaste="pegarNumeros(event, '${prefijo}', ${i}, '${onInput}')" onkeydown="teclaNumero(event, '${prefijo}', ${i})">`).join('')}</div>`;
+}
+function checksDias(dias, onChange) {
+  return [2, 4, 6].map(x => `<label class="chk"><input type="checkbox" ${dias.includes(x) ? 'checked' : ''} onchange="${onChange}(${x}, this.checked)"> ${DIA_CORTO[x]}</label>`).join('');
+}
+function formularioNuevo(cid) {
+  const f = C.form[cid] || (C.form[cid] = formVacio());
+  return `<div class="tk-form" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarTicket(${cid});}">
+    ${casillas(`nv-${cid}`, f.nums, `numNuevo.bind(null,${cid})`)}
+    <label class="chk"><input type="radio" name="tipo-${cid}" ${!f.fijo ? 'checked' : ''} onchange="tipoNuevo(${cid}, false)"> Solo este sorteo</label>
+    <label class="chk"><input type="radio" name="tipo-${cid}" ${f.fijo ? 'checked' : ''} onchange="tipoNuevo(${cid}, true)"> Fijo</label>
+    ${f.fijo ? `<span class="fila-op" style="gap:10px;">Juega: ${checksDias(f.dias, `diaNuevo.bind(null,${cid})`)}</span>` : ''}
+    <span class="acciones"><button class="btn btn-primary btn-chico" onclick="agregarTicket(${cid})">Agregar</button>
+    <button class="btn btn-ghost btn-chico" onclick="cerrarFormulario(${cid})">Cerrar</button></span>
+    ${f.fijo ? `<div class="ayuda" style="flex-basis:100%;">El ticket fijo aparece en este sorteo y en los próximos de los días tildados, hasta que lo des de baja.</div>` : ''}
+  </div>`;
+}
+function numNuevo(cid, i, el) { const v = soloDosCifras(el); C.form[cid].nums[i] = v; if (v.length === 2) saltar(`nv-${cid}`, i + 1); }
+function tipoNuevo(cid, fijo) { C.form[cid].fijo = fijo; pintarClientes(); setTimeout(() => { const el = $(`nv-${cid}-0`); if (el) el.focus(); }, 20); }
+function diaNuevo(cid, x, si) { const f = C.form[cid]; f.dias = si ? Array.from(new Set(f.dias.concat(x))) : f.dias.filter(y => y !== x); }
+
+function formularioEdicion(t) {
+  const e = C.edit;
+  return `<div class="tk-form edicion" onkeydown="if(event.key==='Enter'){event.preventDefault();guardarCorreccion();}">
+    ${casillas('ed', e.nums, 'numEdicion')}
+    ${t.fijo ? `<span class="fila-op" style="gap:10px;">Juega: ${checksDias(e.dias, 'diaEdicion')}</span>` : ''}
+    <span class="acciones"><button class="btn btn-primary btn-chico" onclick="guardarCorreccion()">💾 Guardar</button>
+    <button class="btn btn-ghost btn-chico" onclick="C.edit=null;pintarClientes()">Cancelar</button></span>
+    <div class="ayuda" style="flex-basis:100%;">${t.fijo ? 'Corregir cambia este ticket en todos los sorteos (también en los anteriores). Si el cliente cambió de números, mejor dalo de baja (⏹) y agregá uno nuevo.' : 'Corregí los números de este ticket.'}</div>
+  </div>`;
+}
+function numEdicion(i, el) { const v = soloDosCifras(el); C.edit.nums[i] = v; if (v.length === 2) saltar('ed', i + 1); }
+function diaEdicion(x, si) { const e = C.edit; e.dias = si ? Array.from(new Set(e.dias.concat(x))) : e.dias.filter(y => y !== x); }
+
+function soloDosCifras(el) { const v = el.value.replace(/\D/g, '').slice(0, 2); if (v !== el.value) el.value = v; return v; }
+function saltar(prefijo, i) { const el = $(`${prefijo}-${i}`); if (el) { el.focus(); el.select(); } }
+function teclaNumero(ev, prefijo, i) {
+  if (ev.key === 'Backspace' && !ev.target.value && i > 0) { ev.preventDefault(); saltar(prefijo, i - 1); }
+}
+// Pegar "11 27 48 60 94" (o "1127486094") reparte los números en las casillas
+function pegarNumeros(ev, prefijo, i, onInput) {
+  const txt = (ev.clipboardData || window.clipboardData).getData('text') || '';
+  const pares = txt.match(/\d{1,2}/g);
+  if (!pares || pares.length < 2) return;
+  ev.preventDefault();
+  const fn = new Function('return ' + onInput)();
+  let k = i;
+  for (const p of pares) {
+    if (k > 4) break;
+    const el = $(`${prefijo}-${k}`);
+    el.value = p.padStart(2, '0');
+    fn(k, el);
+    k++;
+  }
+  saltar(prefijo, Math.min(k, 4));
+}
+
+// Revisa los 5 números de un ticket. Devuelve { numeros } ordenados o { error }.
+function revisarNumeros(nums) {
+  const v = nums.map(x => String(x || '').trim());
+  if (v.some(x => !x)) return { error: 'faltan números: el ticket lleva 5.' };
+  if (v.some(x => !/^\d{2}$/.test(x))) return { error: 'cada número va con 2 cifras (de 00 a 99). Por ejemplo, el 5 se escribe 05.' };
+  const rep = v.find((x, i) => v.indexOf(x) !== i);
+  if (rep) return { error: `el ${rep} está repetido en el ticket.` };
+  return { numeros: v.slice().sort() };
+}
+function revisarDias(dias) {
+  const d = Array.from(new Set((dias || []).map(Number))).filter(x => POCEADA_DIAS.includes(x)).sort();
+  return d.length ? { dias: d } : { error: 'tildá al menos un día (martes, jueves o sábado).' };
+}
+
+async function agregarTicket(cid) {
+  if (!puedeEditar || C.ocupado || !C.d) return;
+  const f = C.form[cid];
+  if (!f) return;
+  const r = revisarNumeros(f.nums);
+  if (r.error) { showToast('⚠️ No se agregó: ' + r.error, 'err'); return; }
+  let dias = null;
+  if (f.fijo) {
+    const rd = revisarDias(f.dias);
+    if (rd.error) { showToast('⚠️ No se agregó: ' + rd.error, 'err'); return; }
+    dias = rd.dias;
+  }
+  const igual = ticketsDe(cid, C.fecha, C.d.sueltos).find(t => t.numeros.join() === r.numeros.join());
+  if (igual && !(await dialogo({ titulo: 'Ticket repetido', texto: `Este cliente ya tiene un ticket con ${r.numeros.join(' - ')} en este sorteo. ¿Lo agrego igual?`, aceptar: 'Agregar igual' }))) return;
+  const fila = f.fijo
+    ? { agencia_id: AG(), cliente_id: cid, numeros: r.numeros, fijo: true, dias, desde: C.fecha, fecha: null }
+    : { agencia_id: AG(), cliente_id: cid, numeros: r.numeros, fijo: false, fecha: C.fecha };
+  const fecha = C.fecha;
+  C.ocupado = true;
+  try {
+    const res = await apiCambiar('control_poceada_tickets', 'POST', [{ ...fila, ...sello() }]);
+    const t = res[0];
+    if (t.fijo) C.fijos.push(t);
+    else if (C.d && C.d.fecha === fecha) C.d.sueltos.push(t);
+    C.form[cid] = { ...formVacio(), fijo: f.fijo, dias: f.dias.slice() };   // queda abierto para el próximo
+    C.sel = cid;
+    if (t.fijo && !fijoJuegaEn(t, fecha)) showToast(`✅ Ticket fijo agregado: juega ${diasTexto(t.dias)}, no este sorteo (que es ${NOMBRE_DIA[diaSemana(fecha)].toLowerCase()}). Está en "Tickets fijos que no juegan este sorteo".`);
+    else showToast(t.fijo ? `✅ Ticket fijo agregado (${diasTexto(t.dias)})` : '✅ Ticket agregado a este sorteo');
+    if (t.fijo && !fijoJuegaEn(t, fecha)) C.verOtros.add(cid);
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarClientes(); programarVista();
+  setTimeout(() => { const el = $(`nv-${cid}-0`); if (el) el.focus(); }, 30);
+}
+
+function buscarTicket(id) {
+  return C.fijos.find(t => t.id === id) || (C.d ? C.d.sueltos.find(t => t.id === id) : null) || null;
+}
+function corregirTicket(id) {
+  const t = buscarTicket(id);
+  if (!t || !puedeEditar) return;
+  C.edit = { id, nums: t.numeros.slice(), dias: t.fijo ? t.dias.map(Number) : [] };
+  pintarClientes();
+  setTimeout(() => saltar('ed', 0), 30);
+}
+async function guardarCorreccion() {
+  if (!C.edit || C.ocupado) return;
+  const t = buscarTicket(C.edit.id);
+  if (!t) { C.edit = null; pintarClientes(); return; }
+  const r = revisarNumeros(C.edit.nums);
+  if (r.error) { showToast('⚠️ No se guardó: ' + r.error, 'err'); return; }
+  const cambios = { numeros: r.numeros };
+  if (t.fijo) {
+    const rd = revisarDias(C.edit.dias);
+    if (rd.error) { showToast('⚠️ No se guardó: ' + rd.error, 'err'); return; }
+    cambios.dias = rd.dias;
+  }
+  C.ocupado = true;
+  try {
+    const res = await apiCambiar(`control_poceada_tickets?id=eq.${t.id}&agencia_id=eq.${agq()}`, 'PATCH', { ...cambios, ...sello() });
+    Object.assign(t, res[0]);
+    C.edit = null;
+    showToast('✅ Ticket corregido');
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarClientes(); programarVista();
+}
+async function darDeBaja(id) {
+  const t = buscarTicket(id);
+  if (!t || !t.fijo || !puedeEditar || C.ocupado) return;
+  const ok = await dialogo({ titulo: 'Dar de baja el ticket fijo', texto: `${t.numeros.join(' - ')}\n\nDeja de jugar después de este sorteo (${fechaCorta(C.fecha)}). En este sorteo y en los anteriores sigue apareciendo.\nSi te equivocás, después lo podés reactivar.`, aceptar: 'Dar de baja' });
+  if (!ok) return;
+  C.ocupado = true;
+  try {
+    const res = await apiCambiar(`control_poceada_tickets?id=eq.${t.id}&agencia_id=eq.${agq()}`, 'PATCH', { hasta: C.fecha, ...sello() });
+    Object.assign(t, res[0]);
+    showToast(`✅ Dado de baja: jugó hasta el ${fechaCorta(C.fecha)}`);
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarClientes(); programarVista();
+}
+async function reactivar(id) {
+  const t = buscarTicket(id);
+  if (!t || !t.fijo || !puedeEditar || C.ocupado) return;
+  C.ocupado = true;
+  try {
+    const res = await apiCambiar(`control_poceada_tickets?id=eq.${t.id}&agencia_id=eq.${agq()}`, 'PATCH', { hasta: null, ...sello() });
+    Object.assign(t, res[0]);
+    showToast('✅ El ticket fijo sigue jugando');
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarClientes(); programarVista();
+}
+async function borrarTicket(id) {
+  const t = buscarTicket(id);
+  if (!t || !puedeEditar || C.ocupado) return;
+  const c = cliente(t.cliente_id);
+  const texto = t.fijo
+    ? `${t.numeros.join(' - ')} (fijo, ${diasTexto(t.dias)})\n\nSe borra de TODOS los sorteos, también de los anteriores. Si el cliente dejó de jugarlo, mejor usá ⏹ Dar de baja.`
+    : `${t.numeros.join(' - ')}\n\nSe borra este ticket del sorteo del ${fechaCorta(t.fecha)}.`;
+  if (!(await dialogo({ titulo: 'Borrar ticket', texto, aceptar: 'Borrar', peligro: true }))) return;
+  C.ocupado = true;
+  try {
+    await apiCambiar(`control_poceada_tickets?id=eq.${t.id}&agencia_id=eq.${agq()}`, 'DELETE', undefined);
+    C.fijos = C.fijos.filter(x => x.id !== t.id);
+    if (C.d) { C.d.sueltos = C.d.sueltos.filter(x => x.id !== t.id); delete C.d.importes[t.id]; }
+    if (C.edit && C.edit.id === t.id) C.edit = null;
+    showToast('🗑 Ticket borrado');
+    registrarActividad('Control Poceada', `Borró un ticket ${t.fijo ? 'fijo' : 'del ' + fechaCorta(t.fecha)} de ${c ? c.nombre : '?'}: ${t.numeros.join(' ')}`);
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarClientes(); programarVista();
+}
+async function cambiarImporte(id) {
+  const t = buscarTicket(id);
+  if (!t || !puedeEditar || !C.d || C.ocupado) return;
+  const actual = C.d.importes[t.id];
+  const v = await dialogo({ titulo: 'Importe solo de este ticket', texto: `${t.numeros.join(' - ')} · sorteo del ${fechaCorta(C.fecha)}\n\nEscribí el importe para este ticket. Si lo dejás vacío, vale el de "Datos del sorteo".`, conInput: true, valor: actual !== undefined ? fmtNum(actual) : '', aceptar: 'Guardar' });
+  if (v === null) return;
+  const n = parseMonto(v);
+  if (Number.isNaN(n)) { showToast('⚠️ El importe no está bien escrito (por ejemplo: 1.500 o 38.500,50)', 'err'); return; }
+  const fecha = C.fecha;
+  C.ocupado = true;
+  try {
+    if (n === null) {
+      if (actual !== undefined) await api(`control_poceada_importes?agencia_id=eq.${agq()}&fecha=eq.${fecha}&ticket_id=eq.${t.id}`, { method: 'DELETE' });
+      if (C.d && C.d.fecha === fecha) delete C.d.importes[t.id];
+      showToast('✅ Vuelve a valer el importe de "Datos del sorteo"');
+    } else {
+      const res = await apiCambiar('control_poceada_importes?on_conflict=agencia_id,fecha,ticket_id', 'POST', [{ agencia_id: AG(), fecha, ticket_id: t.id, importe: n, ...sello() }], true);
+      if (C.d && C.d.fecha === fecha) C.d.importes[t.id] = Number(res[0].importe);
+      showToast(`✅ Importe de este ticket: ${fmtPesos(n)}`);
+    }
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarClientes(); programarVista();
+}
+
+function limpiarNombre(v) { return String(v || '').trim().replace(/\s+/g, ' '); }
+async function agregarCliente() {
+  if (!puedeEditar || C.ocupado) return;
+  const nombre = limpiarNombre($('inp-nuevo-cliente').value);
+  if (!nombre) { showToast('⚠️ Escribí el nombre del cliente', 'err'); $('inp-nuevo-cliente').focus(); return; }
+  const igual = C.clientes.find(c => clave(c.nombre) === clave(nombre));
+  if (igual && !(await dialogo({ titulo: 'Cliente repetido', texto: `Ya hay un cliente que se llama "${igual.nombre}". ¿Agrego otro con el mismo nombre?`, aceptar: 'Agregar igual' }))) return;
+  C.ocupado = true;
+  try {
+    const res = await apiCambiar('control_clientes', 'POST', [{ agencia_id: AG(), nombre, ...sello() }]);
+    C.clientes.push(res[0]);
+    $('inp-nuevo-cliente').value = '';
+    C.ocupado = false;
+    showToast(`✅ Cliente agregado: ${nombre}`);
+    abrirFormulario(res[0].id);
+    return;
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+}
+async function renombrarCliente(cid) {
+  const c = cliente(cid);
+  if (!c || !puedeEditar || C.ocupado) return;
+  const v = await dialogo({ titulo: 'Cambiar el nombre', texto: 'Nombre del cliente:', conInput: true, valor: c.nombre, aceptar: 'Guardar' });
+  if (v === null) return;
+  const nombre = limpiarNombre(v);
+  if (!nombre || nombre === c.nombre) return;
+  C.ocupado = true;
+  try {
+    const res = await apiCambiar(`control_clientes?id=eq.${cid}&agencia_id=eq.${agq()}`, 'PATCH', { nombre, ...sello() });
+    Object.assign(c, res[0]);
+    showToast('✅ Nombre cambiado');
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarClientes(); programarVista();
+}
+async function borrarCliente(cid) {
+  const c = cliente(cid);
+  if (!c || !puedeEditar || C.ocupado) return;
+  const fijos = C.fijos.filter(t => t.cliente_id === cid).length;
+  const ok = await dialogo({ titulo: 'Borrar cliente', texto: `${c.nombre}\n\nSe borra el cliente con todos sus tickets: ${fijos === 1 ? '1 ticket fijo' : fijos + ' tickets fijos'} y todos sus tickets de un solo sorteo, también de sorteos anteriores. No se puede deshacer.`, aceptar: 'Borrar todo', peligro: true });
+  if (!ok) return;
+  C.ocupado = true;
+  try {
+    await apiCambiar(`control_clientes?id=eq.${cid}&agencia_id=eq.${agq()}`, 'DELETE', undefined);
+    C.clientes = C.clientes.filter(x => x.id !== cid);
+    C.fijos = C.fijos.filter(t => t.cliente_id !== cid);
+    if (C.d) C.d.sueltos = C.d.sueltos.filter(t => t.cliente_id !== cid);
+    C.abiertos.delete(cid); delete C.form[cid];
+    if (C.sel === cid) { C.sel = null; elegirClientePorDefecto(); }
+    showToast(`🗑 Cliente borrado: ${c.nombre}`);
+    registrarActividad('Control Poceada', `Borró el cliente ${c.nombre} (${fijos} tickets fijos)`);
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarClientes(); programarVista();
+}
+
+// =====================
+// DISEÑO DE LA IMAGEN
+// =====================
+const LETRAS_IMG = {
+  'bebas': { nombre: 'Bebas Neue', fam: 'Bebas Neue', w: 400 },
+  'dmsans': { nombre: 'DM Sans', fam: 'DM Sans', w: 400 },
+  'dmsans-medio': { nombre: 'DM Sans seminegrita', fam: 'DM Sans', w: 600 },
+  'dmsans-negrita': { nombre: 'DM Sans negrita', fam: 'DM Sans', w: 700 },
+  'dmsans-cursiva': { nombre: 'DM Sans cursiva', fam: 'DM Sans', w: 400, st: 'italic' },
+  'oswald': { nombre: 'Oswald', fam: 'Oswald', w: 500 },
+  'anton': { nombre: 'Anton', fam: 'Anton', w: 400 },
+  'montserrat': { nombre: 'Montserrat', fam: 'Montserrat', w: 500 },
+  'montserrat-negrita': { nombre: 'Montserrat negrita', fam: 'Montserrat', w: 800 },
+  'roboto': { nombre: 'Roboto', fam: 'Roboto', w: 400 },
+  'roboto-negrita': { nombre: 'Roboto negrita', fam: 'Roboto', w: 700 },
+  'playfair-negrita': { nombre: 'Playfair Display negrita', fam: 'Playfair Display', w: 700 },
+  'lora': { nombre: 'Lora', fam: 'Lora', w: 400 }
+};
+const ALINEAR = [['izquierda', 'Izquierda'], ['centro', 'Centro'], ['derecha', 'Derecha']];
+// [clave, nombre, como viene, ¿se puede alinear?]
+const PARTES_IMG = [
+  ['marca', 'Encabezado: 1.er renglón (marca)', { letra: 'bebas', tam: 104, color: '#f0b429', alinear: 'centro', ls: 6 }, true],
+  ['lema', 'Encabezado: 2.º renglón (lema)', { letra: 'dmsans-cursiva', tam: 40, color: '#c9ccd3', alinear: 'centro', ls: 0 }, true],
+  ['linea1', 'Encabezado: 3.er renglón (dirección)', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'centro', ls: 0 }, true],
+  ['linea2', 'Encabezado: 4.º renglón (localidad)', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'centro', ls: 0 }, true],
+  ['juego', 'Nombre del juego ("POCEADA")', { letra: 'bebas', tam: 86, color: '#eef0f4', alinear: 'izquierda', ls: 4 }, true],
+  ['sorteo', 'Número de sorteo', { letra: 'dmsans-medio', tam: 38, color: '#c9ccd3', alinear: 'derecha', ls: 0 }, true],
+  ['fecha', 'Fecha del sorteo', { letra: 'dmsans-negrita', tam: 38, color: '#ffffff', alinear: 'derecha', ls: 0 }, true],
+  ['titulos', 'Títulos ("Números sorteados" y "Números apostados")', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 3 }, true],
+  ['sorteados', 'Números sorteados', { letra: 'bebas', tam: 64, color: '#f0b429', alinear: 'centro', ls: 0 }, false],
+  ['cliente_et', '"Cliente:"', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, false],
+  ['cliente', 'Nombre del cliente (alinea también "Cliente:")', { letra: 'dmsans-negrita', tam: 46, color: '#ffffff', alinear: 'izquierda', ls: 0 }, true],
+  ['ticket', '"Ticket"', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 0 }, true],
+  ['ticket_num', 'Número de ticket (1, 2, 3…)', { letra: 'bebas', tam: 48, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true],
+  ['apostados', 'Números apostados (sin acertar)', { letra: 'bebas', tam: 52, color: '#6d7380', alinear: 'centro', ls: 0 }, false],
+  ['aciertos', '"2 aciertos"', { letra: 'dmsans-negrita', tam: 38, color: '#3ecf8e', alinear: 'derecha', ls: 0 }, true],
+  ['importe', 'Importe del premio', { letra: 'bebas', tam: 58, color: '#f0b429', alinear: 'derecha', ls: 1 }, true],
+  ['sin_premio', '"1 acierto / Sin premio" y "Sin aciertos"', { letra: 'dmsans-medio', tam: 36, color: '#8a909b', alinear: 'derecha', ls: 0 }, true],
+  ['total_et', 'Total: el texto', { letra: 'dmsans-medio', tam: 36, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true],
+  ['total', 'Total: el importe', { letra: 'bebas', tam: 64, color: '#3ecf8e', alinear: 'derecha', ls: 1 }, true],
+  ['total_cero', 'Total: "Sin premio"', { letra: 'bebas', tam: 48, color: '#8a909b', alinear: 'derecha', ls: 1 }, true]
+];
+const TEXTOS_IMG = [
+  ['marca', 'Encabezado: 1.er renglón', 'QUINIELA SAGUIR'],
+  ['lema', 'Encabezado: 2.º renglón', 'Para seguir ganando'],
+  ['linea1', 'Encabezado: 3.er renglón', 'Agencia 670 · Comandante Fernández 435'],
+  ['linea2', 'Encabezado: 4.º renglón', 'Presidencia Roque Sáenz Peña, Chaco'],
+  ['juego', 'Nombre del juego', 'POCEADA'],
+  ['sorteo', 'Número de sorteo ([N] = el número)', 'Sorteo N° [N]'],
+  ['t_sorteados', 'Título de los sorteados', 'NÚMEROS SORTEADOS'],
+  ['cliente_et', 'Antes del nombre', 'Cliente:'],
+  ['t_apostados', 'Título de los apostados', 'NÚMEROS APOSTADOS'],
+  ['ticket', 'Antes del n.º de ticket', 'Ticket'],
+  ['aciertos', 'Después de la cantidad', 'aciertos'],
+  ['un_acierto', 'Con 1 acierto (arriba)', '1 acierto'],
+  ['sin_premio', 'Con 1 acierto (abajo)', 'Sin premio'],
+  ['sin_aciertos', 'Con 0 aciertos', 'Sin aciertos'],
+  ['total', 'Total: el texto', 'Total de premios de este sorteo'],
+  ['total_cero', 'Total sin premio', 'Sin premio']
+];
+const COLORES_IMG = [
+  ['fondo', 'Fondo de la imagen', '#0a0c10'],
+  ['linea', 'Línea debajo del encabezado', '#22262f'],
+  ['sorteado_fondo', 'Sorteados: fondo de la caja', '#181611'],
+  ['sorteado_borde', 'Sorteados: borde de la caja', '#f0b429'],
+  ['cliente_fondo', 'Cliente: fondo', '#111318'],
+  ['cliente_borde', 'Cliente: borde', '#22262f'],
+  ['apostado_fondo', 'Apostado: fondo de la caja', '#111318'],
+  ['apostado_borde', 'Apostado: borde de la caja', '#2c313b'],
+  ['acierto_fondo', 'Acertado: fondo de la caja', '#3ecf8e'],
+  ['acierto_texto', 'Acertado: color del número', '#06140d'],
+  ['separador', 'Línea entre tickets', '#1c1f26'],
+  ['total_fondo', 'Total con premio: fondo', '#0e1c1a'],
+  ['total_borde', 'Total con premio: borde', '#3ecf8e'],
+  ['total_cero_fondo', 'Total sin premio: fondo', '#111318'],
+  ['total_cero_borde', 'Total sin premio: borde', '#2c313b']
+];
+const OPCIONES_IMG = { sorteados_por_renglon: 10, cliente_mayusculas: true, mostrar_total: true, mostrar_linea: true };
+const TAM_MIN = 10, TAM_MAX = 200, LS_MAX = 30, TAM_CELULAR = 34;
+
+function disenoPorDefecto() {
+  const d = { textos: {}, partes: {}, colores: {}, opciones: clonar(OPCIONES_IMG) };
+  TEXTOS_IMG.forEach(([k, , v]) => { d.textos[k] = v; });
+  PARTES_IMG.forEach(([k, , v]) => { d.partes[k] = clonar(v); });
+  COLORES_IMG.forEach(([k, , v]) => { d.colores[k] = v; });
+  return d;
+}
+const esColor = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+// Lo guardado puede venir de otra versión: se queda solo con lo que tiene sentido
+function limpiarDiseno(x) {
+  const d = disenoPorDefecto();
+  if (!x || typeof x !== 'object') return d;
+  if (x.textos && typeof x.textos === 'object') TEXTOS_IMG.forEach(([k]) => { if (typeof x.textos[k] === 'string') d.textos[k] = x.textos[k].slice(0, 120); });
+  if (x.partes && typeof x.partes === 'object') PARTES_IMG.forEach(([k]) => {
+    const o = x.partes[k];
+    if (!o || typeof o !== 'object') return;
+    if (LETRAS_IMG[o.letra]) d.partes[k].letra = o.letra;
+    const t = Number(o.tam); if (t >= TAM_MIN && t <= TAM_MAX) d.partes[k].tam = Math.round(t);
+    if (esColor(o.color)) d.partes[k].color = o.color.toLowerCase();
+    if (ALINEAR.some(a => a[0] === o.alinear)) d.partes[k].alinear = o.alinear;
+    const ls = Number(o.ls); if (Number.isFinite(ls) && ls >= 0 && ls <= LS_MAX) d.partes[k].ls = Math.round(ls);
+  });
+  if (x.colores && typeof x.colores === 'object') COLORES_IMG.forEach(([k]) => { if (esColor(x.colores[k])) d.colores[k] = x.colores[k].toLowerCase(); });
+  if (x.opciones && typeof x.opciones === 'object') {
+    if ([5, 10].includes(Number(x.opciones.sorteados_por_renglon))) d.opciones.sorteados_por_renglon = Number(x.opciones.sorteados_por_renglon);
+    ['cliente_mayusculas', 'mostrar_total', 'mostrar_linea'].forEach(k => { if (typeof x.opciones[k] === 'boolean') d.opciones[k] = x.opciones[k]; });
+  }
+  return d;
+}
+function hayCambiosDiseno() { return !!(C.config && C.diseno) && canon(C.config) !== canon(C.diseno); }
+
+function pintarDiseno() {
+  if (!puedeDisenar || !C.diseno) return;
+  const d = C.diseno;
+  $('dis-textos').innerHTML = TEXTOS_IMG.map(([k, nombre]) => `<div class="texto-fila"><span>${esc(nombre)}</span>
+    <input class="form-input" maxlength="120" value="${esc(d.textos[k])}" oninput="cambiarTexto('${k}', this.value)"></div>`).join('');
+  const opcLetras = sel => Object.entries(LETRAS_IMG).map(([k, L]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(L.nombre)}</option>`).join('');
+  $('dis-partes').innerHTML = PARTES_IMG.map(([k, nombre, , alinea]) => {
+    const p = d.partes[k];
+    return `<div class="parte"><div class="parte-nombre">${esc(nombre)}</div><div class="parte-ctrl">
+      <select class="form-input" onchange="cambiarParte('${k}', 'letra', this.value)">${opcLetras(p.letra)}</select>
+      <input class="form-input" type="number" min="${TAM_MIN}" max="${TAM_MAX}" step="1" value="${p.tam}" oninput="cambiarParte('${k}', 'tam', this)" title="Tamaño">
+      <input type="color" value="${p.color}" oninput="cambiarParte('${k}', 'color', this.value)" title="Color">
+      ${alinea ? `<select class="form-input" onchange="cambiarParte('${k}', 'alinear', this.value)">${ALINEAR.map(([v, t]) => `<option value="${v}" ${v === p.alinear ? 'selected' : ''}>${t}</option>`).join('')}</select>` : '<span class="ayuda" style="text-align:center;">—</span>'}
+      <input class="form-input" type="number" min="0" max="${LS_MAX}" step="1" value="${p.ls}" oninput="cambiarParte('${k}', 'ls', this)" title="Espacio entre letras">
+    </div><div class="aviso-tam" id="av-${k}"></div></div>`;
+  }).join('');
+  $('dis-colores').innerHTML = COLORES_IMG.map(([k, nombre]) => `<label class="color-fila"><input type="color" value="${d.colores[k]}" oninput="cambiarColor('${k}', this.value)"> ${esc(nombre)}</label>`).join('');
+  $('op-por-renglon').value = String(d.opciones.sorteados_por_renglon);
+  $('op-mayus').checked = d.opciones.cliente_mayusculas;
+  $('op-total').checked = d.opciones.mostrar_total;
+  $('op-linea').checked = d.opciones.mostrar_linea;
+  pintarEstadoDiseno();
+}
+function pintarEstadoDiseno() {
+  const est = $('dis-estado');
+  if (!est) return;
+  const c = hayCambiosDiseno();
+  est.textContent = c ? '✏️ Sin guardar' : '✅ Guardado';
+  est.style.color = c ? 'var(--gold)' : 'var(--ok)';
+  $('btn-guardar-diseno').disabled = !c;
+}
+function cambiarTexto(k, v) { C.diseno.textos[k] = String(v).slice(0, 120); pintarEstadoDiseno(); programarVista(); }
+function cambiarParte(k, campo, v) {
+  const p = C.diseno.partes[k];
+  if (campo === 'tam' || campo === 'ls') {
+    const el = v, n = Number(el.value);
+    const [min, max] = campo === 'tam' ? [TAM_MIN, TAM_MAX] : [0, LS_MAX];
+    const ok = el.value !== '' && Number.isFinite(n) && n >= min && n <= max;
+    el.classList.toggle('mal', !ok);
+    if (!ok) return;
+    p[campo] = Math.round(n);
+  } else p[campo] = v;
+  pintarEstadoDiseno(); programarVista();
+}
+function cambiarColor(k, v) { if (esColor(v)) { C.diseno.colores[k] = v.toLowerCase(); pintarEstadoDiseno(); programarVista(); } }
+function cambiarOpcion(k, v) { C.diseno.opciones[k] = v; pintarEstadoDiseno(); programarVista(); }
+function deshacerDiseno() { C.diseno = clonar(C.config); pintarDiseno(); programarVista(); }
+async function disenoOriginal() {
+  if (!(await dialogo({ titulo: 'Diseño original', texto: 'Vuelve todo (textos, letras, tamaños, colores y opciones) a como venía la primera vez. No se guarda hasta que toques 💾 Guardar diseño.', aceptar: 'Volver al original' }))) return;
+  C.diseno = disenoPorDefecto(); pintarDiseno(); programarVista();
+}
+async function guardarDiseno() {
+  if (!puedeDisenar || C.ocupado) return;
+  C.ocupado = true;
+  try {
+    const res = await apiCambiar('control_config?on_conflict=agencia_id', 'POST', [{ agencia_id: AG(), diseno: C.diseno, ...sello() }], true);
+    C.config = limpiarDiseno(res[0].diseno);
+    C.diseno = clonar(C.config);
+    showToast('✅ Diseño guardado');
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false;
+  pintarDiseno(); programarVista();
+}
+
+// =====================
+// LETRAS
+// =====================
+const promesasLetra = {};
+function fuenteDe(p, tam) { const L = LETRAS_IMG[p.letra] || LETRAS_IMG.dmsans; return `${L.st || 'normal'} ${L.w} ${tam}px "${L.fam}", sans-serif`; }
+function cargarLetra(k) {
+  if (!promesasLetra[k]) {
+    const L = LETRAS_IMG[k];
+    promesasLetra[k] = (async () => {
+      if (!document.fonts || !document.fonts.load) return false;
+      try {
+        const r = await Promise.race([
+          document.fonts.load(`${L.st || 'normal'} ${L.w} 40px "${L.fam}"`, 'AÁÉÍÓÚÑaáéíóúñ0123456789$°·'),
+          new Promise(res => setTimeout(() => res(null), 10000))
+        ]);
+        return !!(r && r.length);
+      } catch (e) { return false; }
+    })();
+  }
+  return promesasLetra[k];
+}
+// Las letras que usa el diseño en pantalla (y las del diseño original, que son las de entrada)
+async function fuentesListas(d = C.diseno) {
+  const claves = new Set(PARTES_IMG.map(([, , v]) => v.letra));
+  if (d) Object.values(d.partes).forEach(p => claves.add(p.letra));
+  const r = await Promise.all(Array.from(claves).filter(k => LETRAS_IMG[k]).map(cargarLetra));
+  return r.every(Boolean);
+}
+
+// =====================
+// DIBUJO DE LA IMAGEN (canvas de 1080 de ancho)
+// =====================
+const IMG_ANCHO = 1080, IMG_MARGEN = 60;
+const cacheMetricas = new Map();
+function metricas(ctx, font, tam, muestra = 'ÁÉÑQgjp|') {
+  const k = font + '|' + muestra;
+  if (!cacheMetricas.has(k)) {
+    ctx.font = font;
+    const m = ctx.measureText(muestra);
+    const asc = Number.isFinite(m.actualBoundingBoxAscent) ? m.actualBoundingBoxAscent : tam * 0.8;
+    const desc = Number.isFinite(m.actualBoundingBoxDescent) ? m.actualBoundingBoxDescent : tam * 0.2;
+    cacheMetricas.set(k, { asc, desc });
+  }
+  return cacheMetricas.get(k);
+}
+function anchoTexto(ctx, txt, font, ls) {
+  ctx.font = font;
+  if (!ls) return ctx.measureText(txt).width;
+  const letras = Array.from(txt);
+  let w = 0;
+  letras.forEach(ch => { w += ctx.measureText(ch).width; });
+  return w + ls * Math.max(0, letras.length - 1);
+}
+function escribir(ctx, txt, font, color, ls, x, yBase) {
+  ctx.font = font; ctx.fillStyle = color; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  if (!ls) { ctx.fillText(txt, x, yBase); return; }
+  let cx = x;
+  Array.from(txt).forEach(ch => { ctx.fillText(ch, cx, yBase); cx += ctx.measureText(ch).width + ls; });
+}
+// Parte un texto en renglones que entren en el ancho (por palabras)
+function partirTexto(ctx, txt, font, ls, ancho) {
+  const palabras = String(txt).split(/\s+/).filter(Boolean);
+  const lineas = [];
+  let actual = '';
+  palabras.forEach(pal => {
+    const prueba = actual ? actual + ' ' + pal : pal;
+    if (!actual || anchoTexto(ctx, prueba, font, ls) <= ancho) actual = prueba;
+    else { lineas.push(actual); actual = pal; }
+  });
+  if (actual) lineas.push(actual);
+  return lineas.length ? lineas : [''];
+}
+function xAlineado(alinear, x0, ancho, w) { return alinear === 'centro' ? x0 + (ancho - w) / 2 : alinear === 'derecha' ? x0 + ancho - w : x0; }
+function rectRedondeado(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function caja(ctx, x, y, w, h, r, fondo, borde, grosor) {
+  rectRedondeado(ctx, x + grosor / 2, y + grosor / 2, w - grosor, h - grosor, r);
+  ctx.fillStyle = fondo; ctx.fill();
+  if (grosor) { ctx.lineWidth = grosor; ctx.strokeStyle = borde; ctx.stroke(); }
+}
+
+// Arma (y si pintar es true, dibuja) la imagen. Devuelve el alto y, por parte, el tamaño con
+// que salió cuando no entraba y hubo que achicarlo.
+function componerImagen(ctx, D, dis, pintar) {
+  const W = IMG_ANCHO, M = IMG_MARGEN, CW = W - 2 * M;
+  const P = k => dis.partes[k], T = k => dis.textos[k] || '', Co = k => dis.colores[k];
+  const achicados = {};
+  const anotar = (k, tam) => { achicados[k] = Math.min(achicados[k] || Infinity, Math.round(tam * 10) / 10); };
+  // Un texto en un renglón, dentro de un ancho: se achica si no entra
+  const medir = (k, txt, ancho) => {
+    const p = P(k);
+    let tam = p.tam, font = fuenteDe(p, tam), w = anchoTexto(ctx, txt, font, p.ls);
+    if (txt && w > ancho) {
+      tam = Math.max(6, p.tam * ancho / w * 0.995);
+      font = fuenteDe(p, tam); w = anchoTexto(ctx, txt, font, p.ls * tam / p.tam);
+      anotar(k, tam);
+    }
+    const m = metricas(ctx, font, tam);
+    return { k, txt, p, tam, font, w, asc: m.asc, desc: m.desc, alto: m.asc + m.desc + tam * 0.12, ls: p.tam ? p.ls * tam / p.tam : 0 };
+  };
+  const poner = (r, x0, ancho, top, alinear) => {
+    if (pintar && r.txt) escribir(ctx, r.txt, r.font, r.p.color, r.ls, xAlineado(alinear || r.p.alinear, x0, ancho, r.w), top + r.asc);
+  };
+  let y = 56;
+
+  // Encabezado
+  const cab = [['marca', 0], ['lema', 6], ['linea1', 16], ['linea2', 4]];
+  let hubo = false;
+  cab.forEach(([k, gap]) => {
+    const txt = T(k).trim();
+    if (!txt) return;
+    if (hubo) y += gap;
+    const r = medir(k, txt, CW);
+    poner(r, M, CW, y);
+    y += r.alto; hubo = true;
+  });
+  if (hubo) {
+    y += 30;
+    if (dis.opciones.mostrar_linea) { if (pintar) { ctx.fillStyle = Co('linea'); ctx.fillRect(M, y, CW, 2); } y += 2; }
+    y += 30;
+  }
+
+  // Juego, número de sorteo y fecha
+  {
+    const pj = P('juego'), ps = P('sorteo'), pf = P('fecha');
+    const txtJ = T('juego').trim();
+    const txtS = T('sorteo').replace(/\[N\]/gi, D.numero || '—').trim();
+    const txtF = D.fecha ? fechaLarga(D.fecha) : '';
+    const lados = (pj.alinear === 'izquierda' && ps.alinear === 'derecha' && pf.alinear === 'derecha') ||
+                  (pj.alinear === 'derecha' && ps.alinear === 'izquierda' && pf.alinear === 'izquierda');
+    if (lados) {
+      const rj = medir('juego', txtJ, CW * 0.55);
+      const resto = CW - (txtJ ? rj.w + 24 : 0);
+      const rs = medir('sorteo', txtS, resto), rf = medir('fecha', txtF, resto);
+      const hSF = (txtS ? rs.alto : 0) + (txtS && txtF ? 4 : 0) + (txtF ? rf.alto : 0);
+      const banda = Math.max(txtJ ? rj.alto : 0, hSF);
+      if (txtJ) poner(rj, M, CW, y + banda - rj.alto);
+      let ys = y + banda - hSF;
+      if (txtS) { poner(rs, M, CW, ys); ys += rs.alto + 4; }
+      if (txtF) poner(rf, M, CW, ys);
+      y += banda;
+    } else {
+      let primero = true;
+      [['juego', txtJ, 0], ['sorteo', txtS, 10], ['fecha', txtF, 4]].forEach(([k, txt, gap]) => {
+        if (!txt) return;
+        if (!primero) y += gap;
+        const r = medir(k, txt, CW);
+        poner(r, M, CW, y);
+        y += r.alto; primero = false;
+      });
+    }
+  }
+
+  // Números sorteados
+  y += 30;
+  if (T('t_sorteados').trim()) { const r = medir('titulos', T('t_sorteados').trim(), CW); poner(r, M, CW, y); y += r.alto + 14; }
+  {
+    const n = dis.opciones.sorteados_por_renglon === 5 ? 5 : 10, gap = 12;
+    const bw = (CW - gap * (n - 1)) / n;
+    const p = P('sorteados');
+    let tam = p.tam, font = fuenteDe(p, tam);
+    const wd = anchoTexto(ctx, '00', font, p.ls);
+    if (wd > bw - 14) { tam = Math.max(6, tam * (bw - 14) / wd); font = fuenteDe(p, tam); anotar('sorteados', tam); }
+    const bh = Math.round(Math.max(tam * 1.34, 30));
+    const md = metricas(ctx, font, tam, '0123456789');
+    const filas = Math.ceil(10 / n);
+    for (let i = 0; i < 10; i++) {
+      const fx = i % n, fy = Math.floor(i / n);
+      const x = M + fx * (bw + gap), yy = y + fy * (bh + gap);
+      if (pintar) {
+        caja(ctx, x, yy, bw, bh, 14, Co('sorteado_fondo'), Co('sorteado_borde'), 3);
+        const txt = (D.sorteados && D.sorteados[i]) || '—';
+        const w = anchoTexto(ctx, txt, font, p.ls * tam / p.tam);
+        escribir(ctx, txt, font, p.color, p.ls * tam / p.tam, x + (bw - w) / 2, yy + bh / 2 + (md.asc - md.desc) / 2);
+      }
+    }
+    y += filas * bh + (filas - 1) * gap;
+  }
+
+  // Cliente
+  y += 34;
+  {
+    const padX = 26, padY = 20, inner = CW - 2 * padX - 4;
+    const et = T('cliente_et').trim();
+    const nombre = dis.opciones.cliente_mayusculas ? String(D.cliente || '').toLocaleUpperCase('es-AR') : String(D.cliente || '');
+    const pc = P('cliente');
+    const re = medir('cliente_et', et, inner * 0.5);
+    const gapEN = et && nombre ? 12 : 0;
+    const wNombre = anchoTexto(ctx, nombre, fuenteDe(pc, pc.tam), pc.ls);
+    if (!nombre || (et ? re.w : 0) + gapEN + wNombre <= inner) {
+      // Todo en un renglón: "Cliente: NOMBRE"
+      const rn = medir('cliente', nombre, inner - (et ? re.w : 0) - gapEN);
+      const asc = Math.max(et ? re.asc : 0, rn.asc), desc = Math.max(et ? re.desc : 0, rn.desc);
+      const h = asc + desc + 2 * padY + 8;
+      if (pintar) {
+        caja(ctx, M, y, CW, h, 16, Co('cliente_fondo'), Co('cliente_borde'), 2);
+        const total = (et ? re.w : 0) + gapEN + rn.w;
+        let x = xAlineado(pc.alinear, M + padX + 2, inner, total);
+        const base = y + padY + 4 + asc;
+        if (et) { escribir(ctx, et, re.font, re.p.color, re.ls, x, base); x += re.w + gapEN; }
+        if (nombre) escribir(ctx, nombre, rn.font, rn.p.color, rn.ls, x, base);
+      }
+      y += h;
+    } else {
+      // No entra: "Cliente:" arriba y el nombre abajo, en hasta 2 renglones (si ni así entra, se achica)
+      let tam = pc.tam, font, ls, lineas;
+      for (;;) {
+        font = fuenteDe(pc, tam); ls = pc.ls * tam / pc.tam;
+        lineas = partirTexto(ctx, nombre, font, ls, inner);
+        const maxW = Math.max(...lineas.map(l => anchoTexto(ctx, l, font, ls)));
+        if ((lineas.length <= 2 && maxW <= inner) || tam <= 8) break;
+        tam = Math.max(8, tam * 0.95);
+      }
+      if (tam < pc.tam) anotar('cliente', tam);
+      const m = metricas(ctx, font, tam), altoL = m.asc + m.desc + tam * 0.12;
+      const h = (et ? re.alto + 4 : 0) + lineas.length * altoL + 2 * padY + 8;
+      if (pintar) {
+        caja(ctx, M, y, CW, h, 16, Co('cliente_fondo'), Co('cliente_borde'), 2);
+        let yy = y + padY + 4;
+        if (et) { escribir(ctx, et, re.font, re.p.color, re.ls, xAlineado(pc.alinear, M + padX + 2, inner, re.w), yy + re.asc); yy += re.alto + 4; }
+        lineas.forEach(l => { const w = anchoTexto(ctx, l, font, ls); escribir(ctx, l, font, pc.color, ls, xAlineado(pc.alinear, M + padX + 2, inner, w), yy + m.asc); yy += altoL; });
+      }
+      y += h;
+    }
+  }
+
+  // Números apostados
+  y += 30;
+  if (T('t_apostados').trim()) { const r = medir('titulos', T('t_apostados').trim(), CW); poner(r, M, CW, y); y += r.alto + 14; }
+  {
+    const tks = D.tickets || [];
+    const pa = P('apostados');
+    const etTxt = T('ticket').trim();
+    const mEt = etTxt ? medir('ticket', etTxt, CW) : null;
+    const mNum = medir('ticket_num', String(Math.max(1, tks.length)), CW);
+    const colEt = Math.max(mEt ? mEt.w : 0, mNum.w) + 18;
+    // Lo que va a la derecha de cada ticket
+    const textosRes = tks.map(t => t.n >= 2
+      ? [['aciertos', `${t.n} ${T('aciertos')}`.trim()], ['importe', t.importe === null ? '$ —' : fmtPesos(t.importe)]]
+      : t.n === 1 ? [['sin_premio', T('un_acierto').trim()], ['sin_premio', T('sin_premio').trim()]]
+      : [['sin_premio', T('sin_aciertos').trim()]]);
+    let colRes = 0;
+    textosRes.forEach(lineas => lineas.forEach(([k, txt]) => { if (txt) colRes = Math.max(colRes, medir(k, txt, 99999).w); }));
+    colRes = Math.max(colRes, 120);
+    let tamA = pa.tam, bw = Math.round(tamA * 1.73), bh = Math.round(tamA * 1.38);
+    const gapB = 12;
+    let anchoCajas = 5 * bw + 4 * gapB;
+    if (colEt + 12 + anchoCajas + 12 + colRes > CW) {
+      const s = Math.max(0.55, (CW - colEt - 24 - colRes) / anchoCajas);
+      if (s < 1) { tamA = tamA * s; bw = Math.round(bw * s); bh = Math.round(bh * s); anchoCajas = 5 * bw + 4 * gapB; anotar('apostados', tamA); }
+    }
+    const anchoRes = Math.max(60, CW - colEt - 12 - anchoCajas - 12);
+    const fontA = fuenteDe(pa, tamA), mdA = metricas(ctx, fontA, tamA, '0123456789'), lsA = pa.ls * tamA / pa.tam;
+    tks.forEach((t, i) => {
+      const lineasEt = [];
+      if (mEt) lineasEt.push(mEt);
+      lineasEt.push(medir('ticket_num', String(i + 1), colEt));
+      const hEt = lineasEt.reduce((s, r) => s + r.alto, 0);
+      const lineasRes = textosRes[i].filter(([, txt]) => txt).map(([k, txt]) => medir(k, txt, anchoRes));
+      const hRes = lineasRes.reduce((s, r) => s + r.alto, 0) + Math.max(0, lineasRes.length - 1) * 2;
+      const hFila = Math.max(bh, hEt, hRes) + 24;
+      const cy = y + hFila / 2;
+      if (pintar) {
+        let ye = cy - hEt / 2;
+        lineasEt.forEach(r => { poner(r, M, colEt - 18, ye); ye += r.alto; });
+        const x0 = M + colEt + 12;
+        t.numeros.forEach((num, j) => {
+          const x = x0 + j * (bw + gapB), yy = cy - bh / 2;
+          const ok = t.aciertos.has(num);
+          caja(ctx, x, yy, bw, bh, Math.round(12 * bw / 90), ok ? Co('acierto_fondo') : Co('apostado_fondo'), ok ? Co('acierto_fondo') : Co('apostado_borde'), 2);
+          const w = anchoTexto(ctx, num, fontA, lsA);
+          escribir(ctx, num, fontA, ok ? Co('acierto_texto') : pa.color, lsA, x + (bw - w) / 2, yy + bh / 2 + (mdA.asc - mdA.desc) / 2);
+        });
+        const xr = M + CW - anchoRes;
+        let yr = cy - hRes / 2;
+        lineasRes.forEach(r => { poner(r, xr, anchoRes, yr); yr += r.alto + 2; });
+        ctx.fillStyle = Co('separador'); ctx.fillRect(M, y + hFila, CW, 1);
+      }
+      y += hFila + 1;
+    });
+  }
+
+  // Total
+  if (dis.opciones.mostrar_total) {
+    y += 24;
+    const con = D.total > 0;
+    const padX = 26, padY = 18, inner = CW - 2 * padX - 4;
+    const etTxt = T('total').trim();
+    const valTxt = con ? fmtPesos(D.total) : T('total_cero').trim();
+    const kv = con ? 'total' : 'total_cero';
+    const pe = P('total_et'), pv = P(kv);
+    const lados = (pe.alinear === 'izquierda' && pv.alinear === 'derecha') || (pe.alinear === 'derecha' && pv.alinear === 'izquierda');
+    let h;
+    if (lados && etTxt && valTxt) {
+      const rv = medir(kv, valTxt, inner * 0.6);
+      const re = medir('total_et', etTxt, inner - rv.w - 24);
+      const asc = Math.max(re.asc, rv.asc), desc = Math.max(re.desc, rv.desc);
+      h = asc + desc + 2 * padY + 8;
+      if (pintar) {
+        caja(ctx, M, y, CW, h, 16, con ? Co('total_fondo') : Co('total_cero_fondo'), con ? Co('total_borde') : Co('total_cero_borde'), 2);
+        const base = y + padY + 4 + asc;
+        escribir(ctx, etTxt, re.font, pe.color, re.ls, xAlineado(pe.alinear, M + padX + 2, inner, re.w), base);
+        escribir(ctx, valTxt, rv.font, pv.color, rv.ls, xAlineado(pv.alinear, M + padX + 2, inner, rv.w), base);
+      }
+    } else {
+      const lineas = [];
+      if (etTxt) lineas.push(medir('total_et', etTxt, inner));
+      if (valTxt) lineas.push(medir(kv, valTxt, inner));
+      const hL = lineas.reduce((s, r) => s + r.alto, 0) + Math.max(0, lineas.length - 1) * 6;
+      h = hL + 2 * padY + 8;
+      if (pintar) {
+        caja(ctx, M, y, CW, h, 16, con ? Co('total_fondo') : Co('total_cero_fondo'), con ? Co('total_borde') : Co('total_cero_borde'), 2);
+        let yl = y + padY + 4;
+        lineas.forEach(r => { poner(r, M + padX + 2, inner, yl); yl += r.alto + 6; });
+      }
+    }
+    y += h;
+  }
+  y += 50;
+  return { alto: Math.ceil(y), achicados };
+}
+
+const lienzoMedir = document.createElement('canvas');
+function dibujarImagen(canvas, D, dis) {
+  const ctxM = lienzoMedir.getContext('2d');
+  const r = componerImagen(ctxM, D, dis, false);
+  canvas.width = IMG_ANCHO;
+  canvas.height = r.alto;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = dis.colores.fondo;
+  ctx.fillRect(0, 0, IMG_ANCHO, r.alto);
+  componerImagen(ctx, D, dis, true);
+  return r;
+}
+
+// Los datos de la imagen de un cliente en un sorteo. Con estricto, avisa lo que falta para mandarla.
+function datosImagen(cid, d, estricto) {
+  const c = cliente(cid);
+  const faltan = [];
+  if (!c) return { faltan: ['ese cliente ya no existe'] };
+  const tks = ticketsDe(cid, d.fecha, d.sueltos);
+  if (!tks.length) faltan.push(`${c.nombre} no tiene tickets en el sorteo del ${fechaCorta(d.fecha)}`);
+  const listos = numerosListos(d);
+  if (!listos) faltan.push(`todavía no están los números de la Poceada del ${fechaCorta(d.fecha)}`);
+  if (estricto && d.fecha === C.fecha && datosSinGuardar()) faltan.push('hay cambios sin guardar en "Datos del sorteo": guardalos primero');
+  if (!d.fila || !d.fila.numero_sorteo) faltan.push(`falta el número de sorteo del ${fechaCorta(d.fecha)} (en "Datos del sorteo")`);
+  const set = listos ? new Set(d.poc.numeros) : new Set();
+  let total = 0;
+  const faltaPremio = new Set();
+  const tickets = tks.map(t => {
+    const n = listos ? t.numeros.filter(x => set.has(x)).length : 0;
+    let importe = 0;
+    if (n >= 2) { importe = importeDe(t, n, d); if (importe === null) faltaPremio.add(n); else total += importe; }
+    return { numeros: t.numeros.slice(), aciertos: new Set(t.numeros.filter(x => set.has(x))), n, importe };
+  });
+  Array.from(faltaPremio).sort().forEach(n => faltan.push(`falta el premio de ${n} aciertos del ${fechaCorta(d.fecha)} (en "Datos del sorteo")`));
+  return {
+    faltan,
+    D: { numero: d.fila && d.fila.numero_sorteo ? String(d.fila.numero_sorteo) : '', fecha: d.fecha,
+         sorteados: listos ? d.poc.numeros : null, cliente: c.nombre, tickets, total },
+    cliente: c
+  };
+}
+
+// Para diseñar sin clientes cargados
+function datosEjemplo() {
+  const sorteados = numerosListos(C.d) ? C.d.poc.numeros : ['03', '11', '20', '30', '42', '48', '52', '65', '77', '89'];
+  const libres = []; for (let i = 0; i < 100 && libres.length < 7; i++) { const x = String((i * 13) % 100).padStart(2, '0'); if (!sorteados.includes(x)) libres.push(x); }
+  const a = [sorteados[1], sorteados[5], libres[0], libres[1], libres[2]];
+  const b = [sorteados[6], libres[3], libres[4], libres[5], libres[6]];
+  const t = nums => { const s = new Set(sorteados); const n = nums.filter(x => s.has(x)).length; return { numeros: nums.slice().sort(), aciertos: new Set(nums.filter(x => s.has(x))), n, importe: n >= 2 ? 1500 : 0 }; };
+  const tickets = [t(a), t(b)];
+  return { numero: (C.d && C.d.fila && C.d.fila.numero_sorteo) || '2394', fecha: C.fecha || '2026-12-10', sorteados, cliente: 'Cliente de ejemplo', tickets, total: tickets.reduce((s, x) => s + (x.importe || 0), 0) };
+}
+
+// ---- Vista previa ----
+let vistaPendiente = null;
+function programarVista() { clearTimeout(vistaPendiente); vistaPendiente = setTimeout(dibujarVista, 120); }
+async function dibujarVista() {
+  if (!C.diseno) return;
+  await fuentesListas();
+  let D, faltan = [], etiqueta;
+  if (C.d && C.sel && cliente(C.sel) && ticketsDe(C.sel, C.fecha, C.d.sueltos).length) {
+    const r = datosImagen(C.sel, C.d, true);
+    D = r.D; faltan = r.faltan;
+    etiqueta = `${r.cliente.nombre} · sorteo del ${fechaCorta(C.fecha)}`;
+    $('btn-vista-imagen').style.display = '';
+  } else {
+    D = datosEjemplo();
+    etiqueta = 'Ejemplo (elegí un cliente con tickets para ver su imagen)';
+    $('btn-vista-imagen').style.display = 'none';
+  }
+  const r = dibujarImagen($('vista'), D, C.diseno);
+  $('vista-etiqueta').textContent = etiqueta;
+  $('vista-faltan').textContent = faltan.length ? 'Para mandarla: ' + faltan.join('; ') + '.' : '';
+  pintarAvisosPartes(r.achicados);
+}
+function pintarAvisosPartes(achicados) {
+  if (!puedeDisenar || !C.diseno) return;
+  PARTES_IMG.forEach(([k]) => {
+    const el = $('av-' + k);
+    if (!el) return;
+    const p = C.diseno.partes[k];
+    if (achicados[k] !== undefined && achicados[k] < p.tam) {
+      el.className = 'aviso-tam';
+      el.textContent = `En esta imagen no entra con ${p.tam}: sale en ${String(achicados[k]).replace('.', ',')}.`;
+    } else if (p.tam < TAM_CELULAR) {
+      el.className = 'aviso-tam gris';
+      el.textContent = `Con ${p.tam}, en el celular se ve chico (unos ${String(Math.round(p.tam * 390 / IMG_ANCHO * 10) / 10).replace('.', ',')} px). Para que se lea bien, 34 o más.`;
+    } else { el.className = 'aviso-tam'; el.textContent = ''; }
+  });
+}
+
+// =====================
+// GENERAR Y COMPARTIR
+// =====================
+const IMG = { lista: [], idx: 0, urls: [] };
+function nombreArchivo(D) {
+  const p = D.fecha.split('-');
+  const nom = sinAcentos(D.cliente).replace(/[^A-Za-z0-9 ]+/g, '').trim().replace(/\s+/g, ' ') || 'cliente';
+  return `Poceada ${p[2]}-${p[1]}-${p[0]} - ${nom}.png`;
+}
+function lienzoABlob(canvas) { return new Promise(r => canvas.toBlob(b => r(b), 'image/png')); }
+async function generarImagenes(lista, notas = []) {
+  await fuentesListas();
+  const salida = [];
+  for (const D of lista) {
+    const cv = document.createElement('canvas');
+    dibujarImagen(cv, D, C.diseno);
+    const blob = await lienzoABlob(cv);
+    if (blob) salida.push({ blob, nombre: nombreArchivo(D) });
+  }
+  if (!salida.length) { showToast('❌ No se pudo armar la imagen', 'err'); return; }
+  mostrarImagenes(salida, notas);
+}
+async function imagenCliente(cid) {
+  if (!C.d) return;
+  const r = datosImagen(cid, C.d, true);
+  if (r.faltan.length) { showToast('⚠️ No se puede generar todavía: ' + r.faltan[0] + '.', 'err'); return; }
+  C.sel = cid; pintarClientes(); programarVista();
+  await generarImagenes([r.D]);
+}
+function imagenDeLaVista() { if (C.sel) imagenCliente(C.sel); }
+
+async function variosSorteos(cid) {
+  const c = cliente(cid);
+  if (!c || !C.fecha) return;
+  const fechas = [C.fecha];
+  while (fechas.length < 6) fechas.push(sorteoDesde(fechas[fechas.length - 1], -1));
+  let sueltos;
+  try {
+    sueltos = await api(`control_poceada_tickets?agencia_id=eq.${agq()}&cliente_id=eq.${cid}&fijo=eq.false&fecha=gte.${fechas[5]}&fecha=lte.${C.fecha}&select=*&order=id.asc`);
+  } catch (e) { showToast('❌ No se pudieron traer los tickets: ' + textoError(e), 'err'); return; }
+  const con = fechas.filter(f => ticketsDe(cid, f, sueltos.filter(t => t.fecha === f)).length).reverse();
+  if (!con.length) { showToast('Ese cliente no tiene tickets en los últimos sorteos', 'err'); return; }
+  const extra = `<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">${con.map(f => {
+    const n = ticketsDe(cid, f, sueltos.filter(t => t.fecha === f)).length;
+    return `<label class="chk"><input type="checkbox" class="chk-varios" value="${f}" checked> ${fechaLarga(f)} — ${n === 1 ? '1 ticket' : n + ' tickets'}</label>`;
+  }).join('')}</div>`;
+  const ok = await dialogo({ titulo: `Imágenes de ${c.nombre}`, texto: 'Una imagen por cada sorteo tildado (de los últimos 6 sorteos, solo los que tienen tickets de este cliente).', extra, aceptar: '🖼 Generar' });
+  if (!ok) return;
+  const elegidas = Array.from(document.querySelectorAll('.chk-varios')).filter(x => x.checked).map(x => x.value);
+  if (!elegidas.length) return;
+  showToast('Armando las imágenes…');
+  const lista = [], notas = [];
+  for (const f of elegidas.sort()) {
+    let d;
+    try { d = f === C.fecha && C.d ? C.d : await leerDatosSorteo(f); }
+    catch (e) { notas.push(`${fechaCorta(f)}: no se pudieron traer los datos (${textoError(e)})`); continue; }
+    const r = datosImagen(cid, d, true);
+    if (r.faltan.length) notas.push(`${fechaCorta(f)}: ${r.faltan.join('; ')}`);
+    else lista.push(r.D);
+  }
+  if (!lista.length) { showToast('⚠️ No se pudo generar ninguna: ' + notas.join(' · '), 'err'); return; }
+  await generarImagenes(lista, notas);
+}
+
+function mostrarImagenes(lista, notas) {
+  IMG.urls.forEach(u => URL.revokeObjectURL(u));
+  IMG.lista = lista; IMG.idx = 0;
+  IMG.urls = lista.map(x => URL.createObjectURL(x.blob));
+  $('img-nota').textContent = notas.length ? 'No se armaron: ' + notas.join(' · ') : '';
+  const varias = lista.length > 1;
+  $('img-nav').style.display = varias ? 'flex' : 'none';
+  $('img-descargar-todas').style.display = varias ? '' : 'none';
+  const archivos = lista.map(x => new File([x.blob], x.nombre, { type: 'image/png' }));
+  const puedeCompartir = arr => { try { return !!(navigator.canShare && navigator.canShare({ files: arr })); } catch (e) { return false; } };
+  $('img-compartir-todas').style.display = varias && puedeCompartir(archivos) ? '' : 'none';
+  $('img-compartir-todas').onclick = () => navigator.share({ files: archivos }).catch(() => {});
+  $('img-descargar-todas').onclick = async () => {
+    for (let i = 0; i < lista.length; i++) { descargar(IMG.urls[i], lista[i].nombre); await new Promise(r => setTimeout(r, 400)); }
+  };
+  pintarImagenActual();
+  $('modal-imagen').style.display = 'flex';
+}
+function descargar(url, nombre) { const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); }
+function pintarImagenActual() {
+  const x = IMG.lista[IMG.idx], url = IMG.urls[IMG.idx];
+  if (!x) return;
+  $('img-ver').src = url;
+  $('img-pos').textContent = `${IMG.idx + 1} de ${IMG.lista.length} — ${x.nombre.replace(/\.png$/, '')}`;
+  const a = $('img-descargar'); a.href = url; a.download = x.nombre;
+  $('img-copiar').onclick = async () => {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': x.blob })]);
+      showToast('✅ Imagen copiada — pegala en WhatsApp Web con Ctrl+V');
+    } catch (e) { console.error(e); showToast('No se pudo copiar. Probá con "Descargar" o "Compartir".', 'err'); }
+  };
+  const archivo = new File([x.blob], x.nombre, { type: 'image/png' });
+  let puede = false;
+  try { puede = !!(navigator.canShare && navigator.canShare({ files: [archivo] })); } catch (e) { puede = false; }
+  $('img-compartir').style.display = puede ? '' : 'none';
+  $('img-compartir').onclick = () => navigator.share({ files: [archivo] }).catch(() => {});
+}
+function moverImagen(paso) { if (!IMG.lista.length) return; IMG.idx = (IMG.idx + paso + IMG.lista.length) % IMG.lista.length; pintarImagenActual(); }
+function cerrarImagen() { $('modal-imagen').style.display = 'none'; }
+$('modal-imagen').addEventListener('click', ev => { if (ev.target === $('modal-imagen')) cerrarImagen(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('modal-imagen').style.display === 'flex' && $('modal').style.display !== 'flex') cerrarImagen(); });
+
+// =====================
+// VENTANA PARA CONFIRMAR O ESCRIBIR
+// =====================
+function dialogo({ titulo, texto, conInput = false, valor = '', aceptar = 'Aceptar', peligro = false, extra = '' }) {
+  return new Promise(resolver => {
+    const fondo = $('modal'), inp = $('modal-input'), ok = $('modal-aceptar'), no = $('modal-cancelar');
+    $('modal-titulo').textContent = titulo || '';
+    $('modal-texto').textContent = texto || '';
+    $('modal-extra').innerHTML = extra || '';
+    inp.style.display = conInput ? 'block' : 'none';
+    inp.value = valor;
+    ok.textContent = aceptar;
+    ok.className = 'btn btn-chico ' + (peligro ? 'btn-danger' : 'btn-primary');
+    fondo.style.display = 'flex';
+    const cerrar = r => {
+      fondo.style.display = 'none';
+      ok.onclick = no.onclick = fondo.onclick = inp.onkeydown = null;
+      document.removeEventListener('keydown', teclas);
+      resolver(r);
+    };
+    const teclas = ev => { if (ev.key === 'Escape') cerrar(conInput ? null : false); };
+    ok.onclick = () => cerrar(conInput ? inp.value : true);
+    no.onclick = () => cerrar(conInput ? null : false);
+    fondo.onclick = ev => { if (ev.target === fondo) cerrar(conInput ? null : false); };
+    inp.onkeydown = ev => { if (ev.key === 'Enter') cerrar(inp.value); };
+    document.addEventListener('keydown', teclas);
+    setTimeout(() => (conInput ? inp : ok).focus(), 30);
+    if (conInput) setTimeout(() => inp.select(), 40);
+  });
+}
+</script>
+</body>
+</html>
