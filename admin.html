@@ -4165,6 +4165,23 @@ function abrirManual() {
   window.open(`manual.html?nivel=${nivel}`, '_blank');
 }
 
+// manual.html (que se abre desde acá, en otra pestaña) lee el manual con la sesión de ESTA
+// página: la base ya no deja leer el manual sin sesión, y cada usuario ve solo el de su nivel
+// (el Superadmin, todos). Devuelve { filas } o { error }.
+async function leerManualParaOtraVentana(nivel) {
+  if (!usuarioActual?.token) return { error: 'sin-sesion' };
+  try {
+    const res = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/manual_contenido?nivel=eq.${encodeURIComponent(nivel)}&select=contenido`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } }
+    );
+    if (!res.ok) return { error: 'http-' + res.status };
+    return { filas: await res.json() };
+  } catch (e) {
+    return { error: 'red' };
+  }
+}
+
 async function logout() {
   detenerRenovacionSesion();
   registrarActividad('Cierre de sesión', `${usuarioActual?.nombre} cerró sesión`);
