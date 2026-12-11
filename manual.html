@@ -152,12 +152,26 @@ async function cargarManual() {
   chip.textContent = `Nivel ${nivel} — ${NOMBRES_NIVEL[nivel]}`;
   chip.style.display = 'inline-block';
 
+  // El manual se lee con la sesión de admin.html, la pestaña que abrió esta: la base ya no deja
+  // leerlo sin sesión (y cada usuario ve solo el de su nivel; el Superadmin, todos).
+  let admin = null;
   try {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/manual_contenido?nivel=eq.${nivel}&select=contenido`,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } }
-    );
-    const rows = await res.json();
+    const o = window.opener;
+    if (o && !o.closed && typeof o.leerManualParaOtraVentana === 'function') admin = o;
+  } catch (e) { admin = null; }
+  if (!admin) {
+    estado.innerHTML = '⚠️ El manual se abre desde el botón "📖 Manual" de admin.html, con la sesión iniciada.<br>Si cerraste admin.html, volvé a abrirlo, iniciá sesión y tocá "📖 Manual" de nuevo.';
+    return;
+  }
+
+  try {
+    const r = await admin.leerManualParaOtraVentana(nivel);
+    if (r && r.error === 'sin-sesion') {
+      estado.innerHTML = '⚠️ No hay una sesión iniciada en admin.html.<br>Iniciá sesión ahí y tocá "📖 Manual" de nuevo.';
+      return;
+    }
+    if (!r || r.error) throw new Error(r ? r.error : 'sin respuesta');
+    const rows = r.filas;
     if (!rows || rows.length === 0 || !rows[0].contenido) {
       estado.innerHTML = 'Todavía no hay contenido cargado para este manual.';
       return;
