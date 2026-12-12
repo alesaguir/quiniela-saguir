@@ -70,6 +70,51 @@
   .access-denied h2{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;color:var(--text);margin-bottom:10px;}
 
   /* Pestañas de juegos */
+  .juego-tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+
+  /* Quiniela */
+  .q-sorteos{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px;}
+  .q-sorteo{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:7px 12px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;text-align:left;line-height:1.25;}
+  .q-sorteo small{display:block;font-weight:500;font-size:11px;color:var(--muted);}
+  .q-sorteo.activa{border-color:var(--gold);box-shadow:0 0 0 1px rgba(240,180,41,.45);}
+  .q-sorteo.activa small{color:var(--gold);}
+  .q-prov{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+  .q-prov span{font-size:12px;border:1px solid var(--border);border-radius:999px;padding:3px 10px;color:var(--muted);}
+  .q-prov span.ok{color:var(--ok);border-color:rgba(62,207,142,.45);}
+  .q-prov span.falta{color:var(--gold);border-color:rgba(240,180,41,.45);}
+  .q-quinielas{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 14px;}
+  .q-chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;background:var(--surface2);user-select:none;}
+  .q-chip input{width:16px;height:16px;accent-color:var(--gold);}
+  .q-chip.si{border-color:var(--gold);color:var(--gold);}
+  .q-ren{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--bg);}
+  .q-ren-fila{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;}
+  .q-ren-fila label{font-size:11px;color:var(--muted);display:block;margin-bottom:3px;}
+  .q-ren-fila .form-input{padding:8px 10px;}
+  .q-num{width:92px;font-family:'Bebas Neue',sans-serif;font-size:22px !important;letter-spacing:1px;padding:4px 10px !important;}
+  .q-ubic{width:auto;min-width:130px;}
+  .q-imp{width:140px;}
+  .q-ren-nota{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4;}
+  .q-ren-n{font-family:'Bebas Neue',sans-serif;font-size:24px;color:var(--gold);min-width:26px;align-self:center;line-height:1;text-align:center;}
+  .q-ren-n small{display:block;font:700 9px 'DM Sans',sans-serif;letter-spacing:.5px;text-transform:uppercase;}
+  .q-quitar{margin-left:auto;padding:6px 10px !important;}
+  .q-ren-nota.mal{color:var(--red);}
+  .q-ren-tipo{font-size:11px;font-weight:700;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
+  .q-linea{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;}
+  .q-linea.premio{border-color:rgba(62,207,142,.55);}
+  .q-linea-tit{font-weight:700;font-size:14px;}
+  .q-linea-tit small{font-weight:500;color:var(--muted);font-size:12px;}
+  .q-res{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;padding:5px 0;border-top:1px solid rgba(255,255,255,.05);margin-top:5px;}
+  .q-res b{color:var(--ok);}
+  .q-res .gris{color:var(--muted);}
+  .q-res .falta{color:var(--gold);}
+  .q-res .mal{color:var(--red);}
+  .q-res .imp{font-family:'Bebas Neue',sans-serif;font-size:21px;color:var(--gold);letter-spacing:.5px;}
+  .q-total{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:2px solid var(--ok);border-radius:12px;padding:10px 14px;background:rgba(62,207,142,.06);margin-top:6px;}
+  .q-total.cero{border-color:var(--border);background:var(--bg);}
+  .q-total.parcial{border-color:rgba(240,180,41,.55);background:rgba(240,180,41,.05);}
+  .q-total .imp{font-family:'Bebas Neue',sans-serif;font-size:30px;color:var(--ok);letter-spacing:1px;}
+  .q-total.cero .imp{color:var(--muted);}
+  .q-total.parcial .imp{color:var(--gold);}
   .juegos{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
   .juego-tab{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:9px 16px;font:600 13.5px 'DM Sans',sans-serif;cursor:pointer;}
   .juego-tab.activa{background:var(--gold);color:#000;border-color:var(--gold);}
@@ -234,7 +279,7 @@
   <div class="content">
     <div id="sin-permiso" style="display:none;" class="access-denied">
       <h2>Sin acceso a esta sección</h2>
-      <div>Tu usuario no tiene el permiso de Control. Pedile al Superadmin que te lo active en el panel principal.</div>
+      <div>Tu usuario no tiene el permiso de Control ni el de Quiniela. Pedile al Superadmin que te lo active en el panel principal.</div>
     </div>
     <div id="falta-sql" style="display:none;" class="access-denied">
       <h2>Falta preparar la base de datos</h2>
@@ -249,11 +294,13 @@
 
     <div id="contenido" style="display:none;">
       <div class="juegos">
-        <button class="juego-tab activa">🎱 Poceada</button>
+        <button class="juego-tab activa" id="tab-poceada" onclick="elegirJuego('poceada')">🎱 Poceada</button>
+        <button class="juego-tab" id="tab-quiniela" onclick="elegirJuego('quiniela')" style="display:none;">🎰 Quiniela</button>
       </div>
 
       <div class="grilla">
         <div class="col-izquierda">
+         <div id="izq-poceada">
           <!-- SORTEO -->
           <div class="card">
             <div class="card-header">
@@ -307,6 +354,52 @@
               <div id="lista-clientes"></div>
             </div>
           </div>
+         </div>
+
+         <!-- ===== QUINIELA: ¿el ticket tiene premio? (no se guarda nada) ===== -->
+         <div id="izq-quiniela" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🎰 Sorteo de la Quiniela</div>
+              <button class="btn btn-ghost btn-chico" id="q-btn-actualizar" onclick="qActualizar()">🔄 Actualizar</button>
+            </div>
+            <div class="card-body">
+              <div class="aviso aviso-rojo" id="q-error"></div>
+              <div class="nav-sorteo">
+                <button class="btn btn-ghost btn-chico" onclick="qMoverDia(-1)" title="Día anterior">◀</button>
+                <input type="date" class="form-input" id="q-fecha" onchange="qElegirFecha(this.value)">
+                <button class="btn btn-ghost btn-chico" onclick="qMoverDia(1)" title="Día siguiente">▶</button>
+                <span class="fecha-larga" id="q-fecha-larga"></span>
+              </div>
+              <div class="q-sorteos" id="q-sorteos"></div>
+              <div class="q-prov" id="q-prov"></div>
+              <div class="ayuda" id="q-espera-txt" style="margin-bottom:10px;"></div>
+              <div class="aviso aviso-oro" id="q-aviso"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🎟 Ticket <small>— cargá lo que dice el ticket</small></div>
+              <button class="btn btn-ghost btn-chico" onclick="qNuevoTicket()">🗑 Ticket nuevo</button>
+            </div>
+            <div class="card-body">
+              <div class="form-label" style="margin-bottom:0;">Quinielas (las que dice arriba de los números)</div>
+              <div class="q-quinielas" id="q-quinielas"></div>
+              <div id="q-renglones"></div>
+              <div class="fila-op" style="margin-top:6px;">
+                <button class="btn btn-ghost btn-chico" id="q-btn-renglon" onclick="qAgregar('cifras')">➕ Renglón</button>
+                <button class="btn btn-ghost btn-chico" id="q-btn-redoblona" onclick="qAgregar('redoblona')">➕ Redoblona</button>
+                <span class="ayuda" id="q-apostado"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">🏆 ¿Tiene premio?</div></div>
+            <div class="card-body" id="q-resultado"></div>
+          </div>
+         </div>
         </div>
 
         <div class="col-derecha">
@@ -334,7 +427,7 @@
             <div class="card-body">
               <div class="op-titulo">Textos</div>
               <div id="dis-textos"></div>
-              <div class="ayuda">Si dejás un renglón del encabezado vacío, no sale.</div>
+              <div class="ayuda" id="dis-textos-ayuda">Si dejás un renglón del encabezado vacío, no sale.</div>
 
               <div class="op-titulo">Letra, tamaño, color y alineación de cada parte</div>
               <div class="parte-cab"><span>Letra</span><span>Tamaño</span><span>Color</span><span>Alineación</span><span>Espacio</span></div>
@@ -346,13 +439,13 @@
 
               <div class="op-titulo">Opciones</div>
               <div style="display:flex;flex-direction:column;gap:10px;">
-                <label class="chk">Números sorteados:
+                <label class="chk solo-poceada">Números sorteados:
                   <select class="form-input" id="op-por-renglon" style="width:auto;padding:6px 28px 6px 10px;" onchange="cambiarOpcion('sorteados_por_renglon', Number(this.value))">
                     <option value="10">los 10 en un renglón</option>
                     <option value="5">en dos renglones de 5</option>
                   </select>
                 </label>
-                <label class="chk"><input type="checkbox" id="op-mayus" onchange="cambiarOpcion('cliente_mayusculas', this.checked)"> Nombre del cliente en mayúsculas</label>
+                <label class="chk solo-poceada"><input type="checkbox" id="op-mayus" onchange="cambiarOpcion('cliente_mayusculas', this.checked)"> Nombre del cliente en mayúsculas</label>
                 <label class="chk"><input type="checkbox" id="op-total" onchange="cambiarOpcion('mostrar_total', this.checked)"> Mostrar el total de premios</label>
                 <label class="chk"><input type="checkbox" id="op-linea" onchange="cambiarOpcion('mostrar_linea', this.checked)"> Línea debajo del encabezado</label>
               </div>
@@ -363,7 +456,7 @@
                 <button class="btn btn-ghost btn-chico" onclick="disenoOriginal()">↺ Diseño original</button>
                 <span class="estado-op" id="dis-estado"></span>
               </div>
-              <div class="ayuda" style="margin-top:8px;">Lo que cambies se ve al instante en la vista previa y en las imágenes que generes. Guardalo para que quede así para todos y la próxima vez.</div>
+              <div class="ayuda" style="margin-top:8px;">Lo que cambies se ve al instante en la vista previa y en las imágenes que generes. Guardalo para que quede así para todos y la próxima vez. Acá se ve lo de la pestaña elegida (🎱 Poceada o 🎰 Quiniela); el encabezado, los colores de fondo y del total son los mismos para las dos.</div>
             </div>
           </div>
         </div>
@@ -417,9 +510,12 @@ const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
 let usuarioActual = null;
 let puedeEditar = false;    // datos del sorteo e importes (los clientes y los tickets se cargan en Fijas)
 let puedeDisenar = false;   // diseño de la imagen (solo Superadmin)
+let puedeVerPoceada = false; // pestaña 🎱 Poceada (permiso de Control)
+let puedeQuiniela = false;   // pestaña 🎰 Quiniela (permiso de Quiniela)
 
 // Todo lo que se trae de la base y lo que se está mirando
 const C = {
+  juego: 'poceada',         // pestaña elegida: 'poceada' o 'quiniela'
   clientes: [],             // control_clientes
   fijos: [],                // tickets fijos (todos)
   fecha: null,              // sorteo elegido (martes, jueves o sábado)
@@ -575,6 +671,7 @@ async function login() {
       puede_editar_control: r.puede_editar_control === true,
       puede_ver_fijas: r.puede_ver_fijas === true,
       puede_editar_fijas: r.puede_editar_fijas === true,
+      puede_usar_quiniela: r.puede_usar_quiniela === true,
       email,
       token: data.access_token,
       refreshToken: data.refresh_token
@@ -589,10 +686,12 @@ async function login() {
     const esNivel2 = usuarioActual.rol === 'admin';
     puedeEditar = esSuper || (esNivel2 && usuarioActual.puede_editar_control);
     puedeDisenar = esSuper;
-    const puedeVer = puedeEditar || (esNivel2 && usuarioActual.puede_ver_control);
+    puedeVerPoceada = puedeEditar || (esNivel2 && usuarioActual.puede_ver_control);
+    puedeQuiniela = esSuper || (esNivel2 && usuarioActual.puede_usar_quiniela);
     $('btn-ir-fijas').style.display = esSuper || (esNivel2 && (usuarioActual.puede_ver_fijas || usuarioActual.puede_editar_fijas)) ? '' : 'none';
-    mostrarSolo(puedeVer ? 'cargando' : 'sin-permiso');
-    if (puedeVer) await initApp();
+    const entra = puedeVerPoceada || puedeQuiniela;
+    mostrarSolo(entra ? 'cargando' : 'sin-permiso');
+    if (entra) await initApp();
   } catch (e) {
     console.error(e);
     mostrarErrorLogin('Ocurrió un error de conexión.');
@@ -647,8 +746,9 @@ async function logout() {
       method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
     }).catch(() => {});
   }
-  usuarioActual = null; puedeEditar = false; puedeDisenar = false;
-  C.d = null; C.borrador = null; C.config = null; C.diseno = null; C.fecha = null;
+  usuarioActual = null; puedeEditar = false; puedeDisenar = false; puedeVerPoceada = false; puedeQuiniela = false;
+  C.d = null; C.borrador = null; C.config = null; C.diseno = null; C.fecha = null; C.juego = 'poceada';
+  qReiniciar();
   $('login-wrap').style.display = 'flex';
   $('app').style.display = 'none';
   $('inp-pass').value = ''; $('inp-user').value = '';
@@ -729,21 +829,43 @@ async function initApp() {
   $('card-diseno').style.display = puedeDisenar ? 'block' : 'none';
   ['dt-numero', 'dt-p2', 'dt-p3', 'dt-p4', 'dt-p5'].forEach(id => { $(id).disabled = !puedeEditar; });
   $('dt-botones').style.display = puedeEditar ? 'flex' : 'none';
+  $('tab-poceada').style.display = puedeVerPoceada ? '' : 'none';
+  $('tab-quiniela').style.display = puedeQuiniela ? '' : 'none';
   mostrarSolo('contenido');
-  if (puedeDisenar) pintarDiseno();
+  // La pestaña de entrada: la última que se usó en esta compu (si tiene el permiso)
+  let guardada = null;
+  try { guardada = localStorage.getItem('control_juego'); } catch (e) { guardada = null; }
+  elegirJuego((guardada === 'quiniela' && puedeQuiniela) || !puedeVerPoceada ? 'quiniela' : 'poceada', true);
   fuentesListas().then(ok => { $('aviso-letras').style.display = ok ? 'none' : 'block'; programarVista(); });
-  await irASorteo(C.fecha, true);
+  if (puedeVerPoceada) await irASorteo(C.fecha, true);
+}
+
+// =====================
+// PESTAÑAS (🎱 Poceada · 🎰 Quiniela)
+// =====================
+function elegirJuego(j, sinGuardar) {
+  if ((j === 'quiniela' && !puedeQuiniela) || (j === 'poceada' && !puedeVerPoceada)) return;
+  C.juego = j;
+  if (!sinGuardar) { try { localStorage.setItem('control_juego', j); } catch (e) { /* sin almacenamiento: no pasa nada */ } }
+  $('tab-poceada').classList.toggle('activa', j === 'poceada');
+  $('tab-quiniela').classList.toggle('activa', j === 'quiniela');
+  $('izq-poceada').style.display = j === 'poceada' ? '' : 'none';
+  $('izq-quiniela').style.display = j === 'quiniela' ? '' : 'none';
+  if (puedeDisenar) pintarDiseno();
+  if (j === 'quiniela') qAbrir();
+  programarVista();
 }
 
 // Al entrar: diseño, clientes, tickets fijos y (para elegir el sorteo) los feriados sin Nocturna
 async function cargarBase() {
   const ahora = new Date();
   const hoy = fISO(ahora);
+  // (con solo el permiso de Quiniela, de la Poceada no se trae nada: solo el diseño de la imagen)
   const [cfg, clientes, fijos, feriados] = await Promise.all([
     api(`control_config?agencia_id=eq.${agq()}&select=*`),
-    api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`),
-    api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=*&order=id.asc`),
-    C.fecha ? Promise.resolve(null)
+    puedeVerPoceada ? api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`) : Promise.resolve([]),
+    puedeVerPoceada ? api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=*&order=id.asc`) : Promise.resolve([]),
+    C.fecha || !puedeVerPoceada ? Promise.resolve(null)
       : api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=fecha_especial,activo`).catch(() => [])
   ]);
   const guardado = limpiarDiseno(cfg && cfg[0] ? cfg[0].diseno : null);
@@ -752,7 +874,7 @@ async function cargarBase() {
   if (!habiaCambios) C.diseno = clonar(guardado);   // si estaba probando algo sin guardar, no se lo piso
   C.clientes = clientes || [];
   C.fijos = fijos || [];
-  if (!C.fecha) {
+  if (!C.fecha && puedeVerPoceada) {
     const sinNocturna = new Set((feriados || []).filter(r => r.activo === false).map(r => r.fecha_especial));
     C.fecha = poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => !sinNocturna.has(f)) || ultimoSorteoHasta(hoy);
   }
@@ -1152,64 +1274,86 @@ const LETRAS_IMG = {
   'lora': { nombre: 'Lora', fam: 'Lora', w: 400 }
 };
 const ALINEAR = [['izquierda', 'Izquierda'], ['centro', 'Centro'], ['derecha', 'Derecha']];
-// [clave, nombre, como viene, ¿se puede alinear?]
+// [clave, nombre, como viene, ¿se puede alinear?, de qué pestaña: 'p' Poceada, 'q' Quiniela, 'a' las dos]
 const PARTES_IMG = [
-  ['marca', 'Encabezado: 1.er renglón (marca)', { letra: 'bebas', tam: 104, color: '#f0b429', alinear: 'centro', ls: 6 }, true],
-  ['lema', 'Encabezado: 2.º renglón (lema)', { letra: 'dmsans-cursiva', tam: 40, color: '#c9ccd3', alinear: 'centro', ls: 0 }, true],
-  ['linea1', 'Encabezado: 3.er renglón (dirección)', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'centro', ls: 0 }, true],
-  ['linea2', 'Encabezado: 4.º renglón (localidad)', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'centro', ls: 0 }, true],
-  ['juego', 'Nombre del juego ("POCEADA")', { letra: 'bebas', tam: 86, color: '#eef0f4', alinear: 'izquierda', ls: 4 }, true],
-  ['sorteo', 'Número de sorteo', { letra: 'dmsans-medio', tam: 38, color: '#c9ccd3', alinear: 'derecha', ls: 0 }, true],
-  ['fecha', 'Fecha del sorteo', { letra: 'dmsans-negrita', tam: 38, color: '#ffffff', alinear: 'derecha', ls: 0 }, true],
-  ['titulos', 'Títulos ("Números sorteados" y "Números apostados")', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 3 }, true],
-  ['sorteados', 'Números sorteados', { letra: 'bebas', tam: 64, color: '#f0b429', alinear: 'centro', ls: 0 }, false],
-  ['cliente_et', '"Cliente:"', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, false],
-  ['cliente', 'Nombre del cliente (alinea también "Cliente:")', { letra: 'dmsans-negrita', tam: 46, color: '#ffffff', alinear: 'izquierda', ls: 0 }, true],
-  ['ticket', '"Ticket"', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 0 }, true],
-  ['ticket_num', 'Número de ticket (1, 2, 3…)', { letra: 'bebas', tam: 48, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true],
-  ['apostados', 'Números apostados (sin acertar)', { letra: 'bebas', tam: 52, color: '#6d7380', alinear: 'centro', ls: 0 }, false],
-  ['aciertos', '"2 aciertos"', { letra: 'dmsans-negrita', tam: 38, color: '#3ecf8e', alinear: 'derecha', ls: 0 }, true],
-  ['importe', 'Importe del premio', { letra: 'bebas', tam: 58, color: '#f0b429', alinear: 'derecha', ls: 1 }, true],
-  ['sin_premio', '"1 acierto / Sin premio" y "Sin aciertos"', { letra: 'dmsans-medio', tam: 36, color: '#8a909b', alinear: 'derecha', ls: 0 }, true],
-  ['total_et', 'Total: el texto', { letra: 'dmsans-medio', tam: 36, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true],
-  ['total', 'Total: el importe', { letra: 'bebas', tam: 64, color: '#3ecf8e', alinear: 'derecha', ls: 1 }, true],
-  ['total_cero', 'Total: "Sin premio"', { letra: 'bebas', tam: 48, color: '#8a909b', alinear: 'derecha', ls: 1 }, true]
+  ['marca', 'Encabezado: 1.er renglón (marca)', { letra: 'bebas', tam: 104, color: '#f0b429', alinear: 'centro', ls: 6 }, true, 'a'],
+  ['lema', 'Encabezado: 2.º renglón (lema)', { letra: 'dmsans-cursiva', tam: 40, color: '#c9ccd3', alinear: 'centro', ls: 0 }, true, 'a'],
+  ['linea1', 'Encabezado: 3.er renglón (dirección)', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'centro', ls: 0 }, true, 'a'],
+  ['linea2', 'Encabezado: 4.º renglón (localidad)', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'centro', ls: 0 }, true, 'a'],
+  ['juego', 'Nombre del juego ("POCEADA" / "QUINIELA …")', { letra: 'bebas', tam: 86, color: '#eef0f4', alinear: 'izquierda', ls: 4 }, true, 'a'],
+  ['sorteo', 'Número de sorteo', { letra: 'dmsans-medio', tam: 38, color: '#c9ccd3', alinear: 'derecha', ls: 0 }, true, 'a'],
+  ['fecha', 'Fecha del sorteo', { letra: 'dmsans-negrita', tam: 38, color: '#ffffff', alinear: 'derecha', ls: 0 }, true, 'a'],
+  ['titulos', 'Títulos ("Números sorteados" y "Números apostados")', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 3 }, true, 'p'],
+  ['sorteados', 'Números sorteados', { letra: 'bebas', tam: 64, color: '#f0b429', alinear: 'centro', ls: 0 }, false, 'p'],
+  ['cliente_et', '"Cliente:"', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, false, 'p'],
+  ['cliente', 'Nombre del cliente (alinea también "Cliente:")', { letra: 'dmsans-negrita', tam: 46, color: '#ffffff', alinear: 'izquierda', ls: 0 }, true, 'p'],
+  ['ticket', '"Ticket"', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 0 }, true, 'p'],
+  ['ticket_num', 'Número de ticket (1, 2, 3…)', { letra: 'bebas', tam: 48, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true, 'p'],
+  ['apostados', 'Números apostados (sin acertar)', { letra: 'bebas', tam: 52, color: '#6d7380', alinear: 'centro', ls: 0 }, false, 'p'],
+  ['aciertos', '"2 aciertos"', { letra: 'dmsans-negrita', tam: 38, color: '#3ecf8e', alinear: 'derecha', ls: 0 }, true, 'p'],
+  ['q_numero', 'Número que salió (el del premio)', { letra: 'bebas', tam: 72, color: '#f0b429', alinear: 'izquierda', ls: 2 }, false, 'q'],
+  ['q_detalle', 'Detalle del premio (quiniela, puesto y jugada)', { letra: 'dmsans', tam: 34, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, false, 'q'],
+  ['importe', 'Importe del premio', { letra: 'bebas', tam: 58, color: '#f0b429', alinear: 'derecha', ls: 1 }, true, 'a'],
+  ['sin_premio', '"1 acierto / Sin premio" y "Sin aciertos"', { letra: 'dmsans-medio', tam: 36, color: '#8a909b', alinear: 'derecha', ls: 0 }, true, 'p'],
+  ['total_et', 'Total: el texto', { letra: 'dmsans-medio', tam: 36, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true, 'a'],
+  ['total', 'Total: el importe', { letra: 'bebas', tam: 64, color: '#3ecf8e', alinear: 'derecha', ls: 1 }, true, 'a'],
+  ['total_cero', 'Total: "Sin premio"', { letra: 'bebas', tam: 48, color: '#8a909b', alinear: 'derecha', ls: 1 }, true, 'a'],
+  ['q_aviso', 'Aviso al pie ("Control informativo…")', { letra: 'dmsans-cursiva', tam: 34, color: '#8a909b', alinear: 'centro', ls: 0 }, true, 'q']
 ];
 const TEXTOS_IMG = [
-  ['marca', 'Encabezado: 1.er renglón', 'QUINIELA SAGUIR'],
-  ['lema', 'Encabezado: 2.º renglón', 'Para seguir ganando'],
-  ['linea1', 'Encabezado: 3.er renglón', 'Agencia 670 · Comandante Fernández 435'],
-  ['linea2', 'Encabezado: 4.º renglón', 'Presidencia Roque Sáenz Peña, Chaco'],
-  ['juego', 'Nombre del juego', 'POCEADA'],
-  ['sorteo', 'Número de sorteo ([N] = el número)', 'Sorteo N° [N]'],
-  ['t_sorteados', 'Título de los sorteados', 'NÚMEROS SORTEADOS'],
-  ['cliente_et', 'Antes del nombre', 'Cliente:'],
-  ['t_apostados', 'Título de los apostados', 'NÚMEROS APOSTADOS'],
-  ['ticket', 'Antes del n.º de ticket', 'Ticket'],
-  ['aciertos', 'Después de la cantidad', 'aciertos'],
-  ['un_acierto', 'Con 1 acierto (arriba)', '1 acierto'],
-  ['sin_premio', 'Con 1 acierto (abajo)', 'Sin premio'],
-  ['sin_aciertos', 'Con 0 aciertos', 'Sin aciertos'],
-  ['total', 'Total: el texto', 'Total de premios de este sorteo'],
-  ['total_cero', 'Total sin premio', 'Sin premio']
+  ['marca', 'Encabezado: 1.er renglón', 'QUINIELA SAGUIR', 'a'],
+  ['lema', 'Encabezado: 2.º renglón', 'Para seguir ganando', 'a'],
+  ['linea1', 'Encabezado: 3.er renglón', 'Agencia 670 · Comandante Fernández 435', 'a'],
+  ['linea2', 'Encabezado: 4.º renglón', 'Presidencia Roque Sáenz Peña, Chaco', 'a'],
+  ['juego', 'Nombre del juego', 'POCEADA', 'p'],
+  ['q_juego', 'Nombre del juego ([SORTEO] = el sorteo)', 'QUINIELA [SORTEO]', 'q'],
+  ['sorteo', 'Número de sorteo ([N] = el número)', 'Sorteo N° [N]', 'a'],
+  ['t_sorteados', 'Título de los sorteados', 'NÚMEROS SORTEADOS', 'p'],
+  ['cliente_et', 'Antes del nombre', 'Cliente:', 'p'],
+  ['t_apostados', 'Título de los apostados', 'NÚMEROS APOSTADOS', 'p'],
+  ['ticket', 'Antes del n.º de ticket', 'Ticket', 'p'],
+  ['aciertos', 'Después de la cantidad', 'aciertos', 'p'],
+  ['un_acierto', 'Con 1 acierto (arriba)', '1 acierto', 'p'],
+  ['sin_premio', 'Con 1 acierto (abajo)', 'Sin premio', 'p'],
+  ['sin_aciertos', 'Con 0 aciertos', 'Sin aciertos', 'p'],
+  ['total', 'Total: el texto', 'Total de premios de este sorteo', 'p'],
+  ['total_cero', 'Total sin premio', 'Sin premio', 'p'],
+  ['q_detalle', 'Detalle de cada premio ([QUINIELA], [PUESTO] y [JUGADA])', '[QUINIELA] · salió [PUESTO] · jugado: [JUGADA]', 'q'],
+  ['q_total', 'Total: el texto', 'Total de premios del ticket', 'q'],
+  ['q_sin_premio', 'Sin premio', 'Sin premio', 'q'],
+  ['q_aviso', 'Aviso (en la imagen y en la página)', 'Control informativo: lo que vale es lo que da la máquina de Lotería Chaqueña.', 'q'],
+  ['q_provincia', 'Nombre de la quiniela: Buenos Aires', 'Bs. As.', 'q'],
+  ['q_ciudad', 'Nombre de la quiniela: Ciudad', 'Ciudad', 'q'],
+  ['q_chaquena', 'Nombre de la quiniela: Chaqueña', 'Chaqueña', 'q'],
+  ['q_corrientes', 'Nombre de la quiniela: Corrientes', 'Corrientes', 'q'],
+  ['q_cordoba', 'Nombre de la quiniela: Córdoba', 'Córdoba', 'q'],
+  ['q_s_previa', 'Nombre del sorteo: Previa', 'Previa', 'q'],
+  ['q_s_primera', 'Nombre del sorteo: Primera', 'Primera', 'q'],
+  ['q_s_matutina', 'Nombre del sorteo: Matutina', 'Matutina', 'q'],
+  ['q_s_vespertina', 'Nombre del sorteo: Vespertina', 'Vespertina', 'q'],
+  ['q_s_nocturna', 'Nombre del sorteo: Nocturna', 'Nocturna', 'q']
 ];
 const COLORES_IMG = [
-  ['fondo', 'Fondo de la imagen', '#0a0c10'],
-  ['linea', 'Línea debajo del encabezado', '#22262f'],
-  ['sorteado_fondo', 'Sorteados: fondo de la caja', '#181611'],
-  ['sorteado_borde', 'Sorteados: borde de la caja', '#f0b429'],
-  ['cliente_fondo', 'Cliente: fondo', '#111318'],
-  ['cliente_borde', 'Cliente: borde', '#22262f'],
-  ['apostado_fondo', 'Apostado: fondo de la caja', '#111318'],
-  ['apostado_borde', 'Apostado: borde de la caja', '#2c313b'],
-  ['acierto_fondo', 'Acertado: fondo de la caja', '#3ecf8e'],
-  ['acierto_texto', 'Acertado: color del número', '#06140d'],
-  ['separador', 'Línea entre tickets', '#1c1f26'],
-  ['total_fondo', 'Total con premio: fondo', '#0e1c1a'],
-  ['total_borde', 'Total con premio: borde', '#3ecf8e'],
-  ['total_cero_fondo', 'Total sin premio: fondo', '#111318'],
-  ['total_cero_borde', 'Total sin premio: borde', '#2c313b']
+  ['fondo', 'Fondo de la imagen', '#0a0c10', 'a'],
+  ['linea', 'Línea debajo del encabezado', '#22262f', 'a'],
+  ['sorteado_fondo', 'Sorteados: fondo de la caja', '#181611', 'p'],
+  ['sorteado_borde', 'Sorteados: borde de la caja', '#f0b429', 'p'],
+  ['cliente_fondo', 'Cliente: fondo', '#111318', 'p'],
+  ['cliente_borde', 'Cliente: borde', '#22262f', 'p'],
+  ['apostado_fondo', 'Apostado: fondo de la caja', '#111318', 'p'],
+  ['apostado_borde', 'Apostado: borde de la caja', '#2c313b', 'p'],
+  ['acierto_fondo', 'Acertado: fondo de la caja', '#3ecf8e', 'p'],
+  ['acierto_texto', 'Acertado: color del número', '#06140d', 'p'],
+  ['separador', 'Línea entre tickets', '#1c1f26', 'p'],
+  ['q_premio_fondo', 'Cada premio: fondo de la caja', '#111318', 'q'],
+  ['q_premio_borde', 'Cada premio: borde de la caja', '#2c313b', 'q'],
+  ['total_fondo', 'Total con premio: fondo', '#0e1c1a', 'a'],
+  ['total_borde', 'Total con premio: borde', '#3ecf8e', 'a'],
+  ['total_cero_fondo', 'Total sin premio: fondo', '#111318', 'a'],
+  ['total_cero_borde', 'Total sin premio: borde', '#2c313b', 'a']
 ];
+// ¿Esa parte, texto o color se muestra en el diseño de la pestaña elegida?
+const deEsteJuego = alc => alc === 'a' || alc === (C.juego === 'quiniela' ? 'q' : 'p');
 const OPCIONES_IMG = { sorteados_por_renglon: 10, cliente_mayusculas: true, mostrar_total: true, mostrar_linea: true };
 const TAM_MIN = 10, TAM_MAX = 200, LS_MAX = 30, TAM_CELULAR = 34;
 
@@ -1247,10 +1391,10 @@ function hayCambiosDiseno() { return !!(C.config && C.diseno) && canon(C.config)
 function pintarDiseno() {
   if (!puedeDisenar || !C.diseno) return;
   const d = C.diseno;
-  $('dis-textos').innerHTML = TEXTOS_IMG.map(([k, nombre]) => `<div class="texto-fila"><span>${esc(nombre)}</span>
+  $('dis-textos').innerHTML = TEXTOS_IMG.filter(x => deEsteJuego(x[3])).map(([k, nombre]) => `<div class="texto-fila"><span>${esc(nombre)}</span>
     <input class="form-input" maxlength="120" value="${esc(d.textos[k])}" oninput="cambiarTexto('${k}', this.value)"></div>`).join('');
   const opcLetras = sel => Object.entries(LETRAS_IMG).map(([k, L]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(L.nombre)}</option>`).join('');
-  $('dis-partes').innerHTML = PARTES_IMG.map(([k, nombre, , alinea]) => {
+  $('dis-partes').innerHTML = PARTES_IMG.filter(x => deEsteJuego(x[4])).map(([k, nombre, , alinea]) => {
     const p = d.partes[k];
     return `<div class="parte"><div class="parte-nombre">${esc(nombre)}</div><div class="parte-ctrl">
       <select class="form-input" onchange="cambiarParte('${k}', 'letra', this.value)">${opcLetras(p.letra)}</select>
@@ -1260,11 +1404,15 @@ function pintarDiseno() {
       <input class="form-input" type="number" min="0" max="${LS_MAX}" step="1" value="${p.ls}" oninput="cambiarParte('${k}', 'ls', this)" title="Espacio entre letras">
     </div><div class="aviso-tam" id="av-${k}"></div></div>`;
   }).join('');
-  $('dis-colores').innerHTML = COLORES_IMG.map(([k, nombre]) => `<label class="color-fila"><input type="color" value="${d.colores[k]}" oninput="cambiarColor('${k}', this.value)"> ${esc(nombre)}</label>`).join('');
+  $('dis-colores').innerHTML = COLORES_IMG.filter(x => deEsteJuego(x[3])).map(([k, nombre]) => `<label class="color-fila"><input type="color" value="${d.colores[k]}" oninput="cambiarColor('${k}', this.value)"> ${esc(nombre)}</label>`).join('');
   $('op-por-renglon').value = String(d.opciones.sorteados_por_renglon);
   $('op-mayus').checked = d.opciones.cliente_mayusculas;
   $('op-total').checked = d.opciones.mostrar_total;
   $('op-linea').checked = d.opciones.mostrar_linea;
+  document.querySelectorAll('#card-diseno .solo-poceada').forEach(el => { el.style.display = C.juego === 'quiniela' ? 'none' : ''; });
+  $('dis-textos-ayuda').textContent = C.juego === 'quiniela'
+    ? 'Si dejás un renglón del encabezado vacío, no sale. Los nombres de las quinielas y de los sorteos se usan en la imagen y en la página.'
+    : 'Si dejás un renglón del encabezado vacío, no sale.';
   pintarEstadoDiseno();
 }
 function pintarEstadoDiseno() {
@@ -1292,7 +1440,7 @@ function cambiarColor(k, v) { if (esColor(v)) { C.diseno.colores[k] = v.toLowerC
 function cambiarOpcion(k, v) { C.diseno.opciones[k] = v; pintarEstadoDiseno(); programarVista(); }
 function deshacerDiseno() { C.diseno = clonar(C.config); pintarDiseno(); programarVista(); }
 async function disenoOriginal() {
-  if (!(await dialogo({ titulo: 'Diseño original', texto: 'Vuelve todo (textos, letras, tamaños, colores y opciones) a como venía la primera vez. No se guarda hasta que toques 💾 Guardar diseño.', aceptar: 'Volver al original' }))) return;
+  if (!(await dialogo({ titulo: 'Diseño original', texto: 'Vuelve todo (textos, letras, tamaños, colores y opciones, de la Poceada y de la Quiniela) a como venía la primera vez. No se guarda hasta que toques 💾 Guardar diseño.', aceptar: 'Volver al original' }))) return;
   C.diseno = disenoPorDefecto(); pintarDiseno(); programarVista();
 }
 async function guardarDiseno() {
@@ -1306,6 +1454,7 @@ async function guardarDiseno() {
   } catch (e) { errorGuardar(e); }
   C.ocupado = false;
   pintarDiseno(); programarVista();
+  if (C.juego === 'quiniela') qPintarTodo();   // los nombres y el aviso de la página salen del diseño guardado
 }
 
 // =====================
@@ -1641,13 +1790,14 @@ function componerImagen(ctx, D, dis, pintar) {
 const lienzoMedir = document.createElement('canvas');
 function dibujarImagen(canvas, D, dis) {
   const ctxM = lienzoMedir.getContext('2d');
-  const r = componerImagen(ctxM, D, dis, false);
+  const componer = D.juego === 'quiniela' ? componerQuiniela : componerImagen;
+  const r = componer(ctxM, D, dis, false);
   canvas.width = IMG_ANCHO;
   canvas.height = r.alto;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = dis.colores.fondo;
   ctx.fillRect(0, 0, IMG_ANCHO, r.alto);
-  componerImagen(ctx, D, dis, true);
+  componer(ctx, D, dis, true);
   return r;
 }
 
@@ -1698,7 +1848,18 @@ async function dibujarVista() {
   if (!C.diseno) return;
   await fuentesListas();
   let D, faltan = [], etiqueta;
-  if (C.d && C.sel && cliente(C.sel) && ticketsDe(C.sel, C.fecha, C.d.sueltos).length) {
+  if (C.juego === 'quiniela') {
+    if (Q.renglones.length) {
+      const r = qDatosImagen();
+      D = r.D; faltan = r.faltan;
+      etiqueta = `Ticket de la ${qNombreSorteo(Q.sorteo, C.diseno)} del ${fechaCorta(Q.fecha)}`;
+      $('btn-vista-imagen').style.display = '';
+    } else {
+      D = qEjemplo();
+      etiqueta = 'Ejemplo (cargá un ticket para ver su imagen)';
+      $('btn-vista-imagen').style.display = 'none';
+    }
+  } else if (C.d && C.sel && cliente(C.sel) && ticketsDe(C.sel, C.fecha, C.d.sueltos).length) {
     const r = datosImagen(C.sel, C.d, true);
     D = r.D; faltan = r.faltan;
     etiqueta = `${r.cliente.nombre} · sorteo del ${fechaCorta(C.fecha)}`;
@@ -1735,6 +1896,7 @@ function pintarAvisosPartes(achicados) {
 const IMG = { lista: [], idx: 0, urls: [] };
 function nombreArchivo(D) {
   const p = D.fecha.split('-');
+  if (D.juego === 'quiniela') return `Quiniela ${sinAcentos(qNombreSorteo(D.sorteo, C.diseno)).replace(/[^A-Za-z0-9 ]+/g, '').trim() || D.sorteo} ${p[2]}-${p[1]}-${p[0]}.png`;
   const nom = sinAcentos(D.cliente).replace(/[^A-Za-z0-9 ]+/g, '').trim().replace(/\s+/g, ' ') || 'cliente';
   return `Poceada ${p[2]}-${p[1]}-${p[0]} - ${nom}.png`;
 }
@@ -1758,7 +1920,7 @@ async function imagenCliente(cid) {
   C.sel = cid; pintarClientes(); programarVista();
   await generarImagenes([r.D]);
 }
-function imagenDeLaVista() { if (C.sel) imagenCliente(C.sel); }
+function imagenDeLaVista() { if (C.juego === 'quiniela') qImagen(); else if (C.sel) imagenCliente(C.sel); }
 
 async function variosSorteos(cid) {
   const c = cliente(cid);
@@ -1834,6 +1996,632 @@ function moverImagen(paso) { if (!IMG.lista.length) return; IMG.idx = (IMG.idx +
 function cerrarImagen() { $('modal-imagen').style.display = 'none'; }
 $('modal-imagen').addEventListener('click', ev => { if (ev.target === $('modal-imagen')) cerrarImagen(); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('modal-imagen').style.display === 'flex' && $('modal').style.display !== 'flex') cerrarImagen(); });
+
+// =====================
+// 🎰 QUINIELA: ¿el ticket tiene premio? Con los números que se cargan en el admin (no se guarda ningún ticket).
+// =====================
+// Las quinielas en el orden del ticket (BS. AS.-CIUDAD-CHAQUEÑA-CORRIENTES-CORDOBA), con la clave que usa el admin.
+// Los nombres que se ven salen del diseño (se pueden cambiar en "Diseño de la imagen").
+const QPROV = [['provincia', 'Bs. As.'], ['ciudad', 'Ciudad'], ['chaquena', 'Chaqueña'], ['corrientes', 'Corrientes'], ['cordoba', 'Córdoba']];
+const QSORTEOS = [['previa', 'Previa'], ['primera', 'Primera'], ['matutina', 'Matutina'], ['vespertina', 'Vespertina'], ['nocturna', 'Nocturna']];
+const Q = {
+  base: null,            // { pagos, espera }: la tabla de pagos y cuándo se puede controlar (admin → Super Admin → 🧾 Pagos Quiniela)
+  dia: null,             // los números del día elegido (ver qLeerDia)
+  error: null,
+  cargando: false,
+  token: 0,              // cambia con cada pedido: lo que llega de un pedido viejo no se usa
+  fecha: null,
+  sorteo: 'previa',
+  sorteoElegido: false,  // si lo eligió la persona; si no, se elige solo (el último que tiene números)
+  quinielas: new Set(),  // las del ticket
+  renglones: [],         // lo escrito: { id, tipo: 'cifras' | 'redoblona', num, ubic, num2, ubic2, importe }
+  sig: 1
+};
+function qReiniciar() {
+  Q.token++;
+  Object.assign(Q, { base: null, dia: null, error: null, cargando: false, fecha: null, sorteo: 'previa', sorteoElegido: false,
+    quinielas: new Set(), renglones: [], sig: 1 });
+}
+const qNombreProv = (p, dis = C.config) => ((dis && dis.textos['q_' + p]) || '').trim() || (QPROV.find(x => x[0] === p) || [p, p])[1];
+const qNombreSorteo = (s, dis = C.config) => ((dis && dis.textos['q_s_' + s]) || '').trim() || (QSORTEOS.find(x => x[0] === s) || [s, s])[1];
+const qUbic = u => (Number(u) === 1 ? 'a la cabeza' : `a los ${u}`);
+const qPuesto = n => `${n}.°`;
+const qUnirY = l => (l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
+const qAviso = () => ((C.config && C.config.textos.q_aviso) || '').trim();
+
+// ---- Lo que se trae de la base ----
+async function qAbrir() {
+  if (!Q.fecha) Q.fecha = fISO(new Date());
+  if (!Q.base && !Q.cargando) await qActualizar();
+  else { qPintarTodo(); }
+}
+// Trae la tabla de pagos, la configuración y los números del día (5 consultas chicas, al entrar y al tocar 🔄)
+async function qActualizar() {
+  if (!usuarioActual || !puedeQuiniela) return;
+  if (!Q.fecha) Q.fecha = fISO(new Date());
+  const tok = ++Q.token, fecha = Q.fecha;
+  Q.cargando = true;
+  qPintarTodo();
+  let r = null, error = null;
+  try {
+    r = await Promise.all([
+      api('quiniela_pagos?select=*&order=id.asc'),
+      api('quiniela_config?select=espera&id=eq.1'),
+      qLeerDia(fecha)
+    ]);
+  } catch (e) { console.error(e); error = e; }
+  if (tok !== Q.token) return;   // mientras tanto se eligió otro día (o se salió)
+  Q.cargando = false;
+  if (error) { Q.error = error; Q.dia = null; }
+  else {
+    Q.error = null;
+    Q.base = { pagos: r[0] || [], espera: r[1] && r[1][0] && r[1][0].espera === 'quiniela' ? 'quiniela' : 'todas' };
+    Q.dia = r[2];
+    if (!Q.sorteoElegido) Q.sorteo = qSorteoPorDefecto();
+  }
+  qPintarTodo();
+  programarVista();
+}
+// Los números del día, de los 5 sorteos, y cuántos se cargan de cada quiniela (como el admin: la programación
+// de ese día, si hay; si no, la configuración del sorteo; si no hay nada, 20)
+async function qLeerDia(fecha) {
+  const ag = agq();
+  const claves = QSORTEOS.map(([s]) => 'numeros_' + s).join(',');
+  const [res, progs, base, info, especiales] = await Promise.all([
+    api(`resultados?agencia_id=eq.${ag}&fecha=eq.${fecha}&select=sorteo,provincia,posicion,numero`),
+    api(`programaciones_numeros?agencia_id=eq.${ag}&fecha_desde=lte.${fecha}&or=(fecha_hasta.is.null,fecha_hasta.gte.${fecha})&select=sorteo,fecha_desde,numeros_por_provincia&order=fecha_desde.desc`),
+    api(`configuracion_visual?agencia_id=eq.${ag}&clave=in.(${claves})&select=clave,numeros_por_provincia`),
+    api(`sorteos_info?agencia_id=eq.${ag}&fecha=eq.${fecha}&select=sorteo,numero_sorteo`),
+    api(`configuracion_sorteos?fecha_especial=eq.${fecha}&select=sorteo,activo`)
+  ]);
+  const d = { fecha, numeros: {}, cant: {}, numero: {}, sinSorteo: new Set() };
+  QSORTEOS.forEach(([s]) => {
+    d.numeros[s] = {};
+    d.cant[s] = {};
+    const prog = (progs || []).find(x => x.sorteo === s);   // vienen de la más nueva a la más vieja
+    const conf = (base || []).find(x => x.clave === 'numeros_' + s);
+    const obj = (prog && prog.numeros_por_provincia) || (conf && conf.numeros_por_provincia) || {};
+    QPROV.forEach(([p]) => {
+      d.numeros[s][p] = {};
+      const n = Math.round(Number(obj[p]));
+      d.cant[s][p] = n >= 1 && n <= 20 ? n : 20;
+    });
+  });
+  (res || []).forEach(x => {
+    const pos = Number(x.posicion);
+    if (d.numeros[x.sorteo] && d.numeros[x.sorteo][x.provincia] && Number.isInteger(pos) && pos >= 1 && pos <= 20 && /^\d{4}$/.test(String(x.numero || '')))
+      d.numeros[x.sorteo][x.provincia][pos] = String(x.numero);
+  });
+  (info || []).forEach(x => { if (x.numero_sorteo && d.numeros[x.sorteo]) d.numero[x.sorteo] = String(x.numero_sorteo); });
+  (especiales || []).forEach(x => { if (x.activo === false && d.numeros[x.sorteo]) d.sinSorteo.add(x.sorteo); });
+  return d;
+}
+
+// ---- Estado de los números ----
+function qEstadoProv(s, p, d = Q.dia) {
+  const n = d.cant[s][p], nums = d.numeros[s][p];
+  let cargados = 0;
+  for (let i = 1; i <= n; i++) if (nums[i]) cargados++;
+  return { p, n, cargados, completa: cargados === n };
+}
+function qEstadoSorteo(s, d = Q.dia) {
+  const prov = QPROV.map(([p]) => qEstadoProv(s, p, d));
+  return { prov, todas: prov.every(x => x.completa), completas: prov.filter(x => x.completa).length,
+           alguno: prov.some(x => x.cargados > 0), sinSorteo: d.sinSorteo.has(s) };
+}
+// Al entrar (o al cambiar de día): el último sorteo del día que ya tiene números
+function qSorteoPorDefecto() {
+  let s = null;
+  QSORTEOS.forEach(([k]) => { if (qEstadoSorteo(k).alguno) s = k; });
+  return s || Q.sorteo || 'previa';
+}
+
+// ---- Día y sorteo ----
+function qElegirFecha(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) { $('q-fecha').value = Q.fecha || ''; return; }
+  if (v === Q.fecha) return;
+  Q.fecha = v; Q.dia = null; Q.sorteoElegido = false;
+  qActualizar();
+}
+function qMoverDia(paso) { qElegirFecha(sumarDias(Q.fecha || fISO(new Date()), paso)); }
+function qElegirSorteo(s) {
+  if (!QSORTEOS.some(x => x[0] === s)) return;
+  Q.sorteo = s; Q.sorteoElegido = true;
+  qPintarSorteo(); qPintarNotas(); qPintarResultado(); programarVista();   // lo que paga puede cambiar con el sorteo (Vespertina)
+}
+
+// ---- Tabla de pagos ----
+// El renglón que vale para esa jugada: el de ese sorteo, si hay; si no, el de "todos los sorteos"
+function qPago(tipo, cifras, u1, u2, s) {
+  const es = r => r.tipo === tipo && (tipo === 'cifras'
+    ? Number(r.cifras) === cifras && Number(r.ubicacion) === u1
+    : Number(r.ubicacion) === Math.min(u1, u2) && Number(r.ubicacion2) === Math.max(u1, u2));
+  const pagos = Q.base ? Q.base.pagos : [];
+  return pagos.find(r => es(r) && r.sorteo === s) || pagos.find(r => es(r) && !r.sorteo) || null;
+}
+// Las ubicaciones que se pueden elegir (las que están en la tabla de pagos)
+function qUbicaciones(tipo, campo) {
+  const set = new Set((Q.base ? Q.base.pagos : []).filter(r => r.tipo === tipo).map(r => Number(r[campo])).filter(n => n >= 1 && n <= 20));
+  return Array.from(set).sort((a, b) => a - b);
+}
+// Un número decimal de la base, como fracción exacta [numerador, denominador]
+function qFrac(x) {
+  let s = String(x == null ? '' : x).trim();
+  if (/e/i.test(s)) s = Number(s).toFixed(6);
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(s);
+  if (!m) return null;
+  const dec = m[2] || '';
+  return [BigInt(m[1] + dec), 10n ** BigInt(dec.length)];
+}
+// Lo que se cobra cada vez que sale, en centavos: lo apostado en una quiniela × paga ÷ divide.
+// La cuenta es exacta (como la máquina); se redondea al centavo solo al final.
+function qPremioCent(importeCent, pago, nQ) {
+  const p = qFrac(pago.paga), d = qFrac(pago.divide);
+  if (!p || !d || d[0] === 0n || nQ < 1) return 0;
+  const num = BigInt(importeCent) * p[0] * d[1];
+  const den = p[1] * d[0] * BigInt(nQ);
+  return Number((2n * num + den) / (2n * den));
+}
+function qVeces(pago) {
+  const v = Number(pago.paga) / Number(pago.divide);
+  const exacto = Math.abs(v * 10000 - Math.round(v * 10000)) < 1e-6;
+  return v.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 4 }) + (exacto ? '' : '…');
+}
+
+// ---- Lo escrito en el ticket ----
+const qLimpiarNum = v => String(v == null ? '' : v).replace(/[\s*]/g, '');   // "**24" (como el ticket) → "24"
+// Importe como en el ticket ("5,000.00") o como se escribe acá ("5.000", "5000", "5000,50") → centavos;
+// null si está vacío; NaN si está mal escrito
+function qLeerImporte(txt) {
+  const t = String(txt == null ? '' : txt).replace(/[\s$]/g, '');
+  if (!t) return null;
+  if (!/^[\d.,]+$/.test(t)) return NaN;
+  const ult = Math.max(t.lastIndexOf('.'), t.lastIndexOf(','));
+  let ent = t, dec = '';
+  if (ult >= 0) {
+    const despues = t.slice(ult + 1);
+    // el último separador es el de los decimales si hay de los dos tipos, o si no lo siguen justo 3 cifras
+    if ((t.includes('.') && t.includes(',')) || despues.length !== 3) { ent = t.slice(0, ult); dec = despues; }
+  }
+  if (!/^\d+$/.test(ent) && !/^\d{1,3}([.,]\d{3})+$/.test(ent)) return NaN;
+  if (!/^\d{0,2}$/.test(dec)) return NaN;
+  return Number(ent.replace(/[.,]/g, '')) * 100 + Number((dec + '00').slice(0, 2));
+}
+// Un renglón escrito → { ok: true, tipo, a, b, cifras, u1, u2, cent, pago, jugada } o { ok: false, error, vacio }
+function qLeerRenglon(r) {
+  const imp = qLeerImporte(r.importe);
+  const red = r.tipo === 'redoblona';
+  const a = qLimpiarNum(r.num), b = red ? qLimpiarNum(r.num2) : '';
+  const u1 = Number(r.ubic), u2 = red ? Number(r.ubic2) : null;
+  if (!a && !b && imp === null) return { ok: false, vacio: true, error: red ? 'Escribí los dos números, sus ubicaciones y el importe.' : 'Escribí el número, la ubicación y el importe.' };
+  if (red) {
+    if (!/^\d{2}$/.test(a) || !/^\d{2}$/.test(b)) return { ok: false, error: 'En la redoblona van dos números de 2 cifras (por ejemplo 23 y 05).' };
+  } else if (!/^\d{1,4}$/.test(a)) return { ok: false, error: 'El número va de 1 a 4 cifras (por ejemplo 2324, 324, 24 o 4).' };
+  if (imp === null) return { ok: false, error: 'Falta el importe (el de la derecha del ticket).' };
+  if (Number.isNaN(imp) || imp <= 0) return { ok: false, error: 'El importe no está bien escrito (por ejemplo 5000 o 5.000).' };
+  if (imp > 1e10) return { ok: false, error: 'El importe es demasiado grande.' };
+  const cifras = red ? 2 : a.length;
+  const pago = qPago(r.tipo, cifras, u1, u2, Q.sorteo);
+  const jugada = red ? `redoblona ${a} ${qUbic(u1)} y ${b} ${qUbic(u2)}` : `${a} ${qUbic(u1)}`;
+  if (!pago) return { ok: false, error: red
+    ? `La redoblona ${qUbic(Math.min(u1, u2))} y ${qUbic(Math.max(u1, u2))} no está en la tabla de pagos: no se puede controlar.`
+    : `${cifras} ${cifras === 1 ? 'cifra' : 'cifras'} ${qUbic(u1)} no está en la tabla de pagos: no se puede controlar.` };
+  return { ok: true, tipo: r.tipo, a, b, cifras, u1, u2, cent: imp, pago, jugada };
+}
+
+// ---- El control ----
+// Por renglón y por quiniela: 'premio' / 'nada' (controlado), o 'espera' (faltan números),
+// 'no-controla' (juega más ubicaciones de las que se cargan) o 'sin-sorteo' (ese día no hubo).
+function qCalcular() {
+  const s = Q.sorteo, d = Q.dia;
+  const quinielas = QPROV.map(x => x[0]).filter(p => Q.quinielas.has(p));
+  const nQ = quinielas.length;
+  const est = qEstadoSorteo(s);
+  const R = { lineas: [], totalCent: 0, apostadoCent: 0, errores: 0, vacios: 0, nQ, est, quinielas, completo: false };
+  Q.renglones.forEach((r, i) => {
+    const L = qLeerRenglon(r);
+    L.i = i; L.id = r.id;
+    if (!L.ok) { if (L.vacio) R.vacios++; else R.errores++; R.lineas.push(L); return; }
+    R.apostadoCent += L.cent;
+    const unidad = nQ ? qPremioCent(L.cent, L.pago, nQ) : 0;
+    L.porQ = quinielas.map(p => {
+      const ep = est.prov.find(x => x.p === p);
+      const q = { p, n: ep.n, cargados: ep.cargados, completa: ep.completa };
+      if (est.sinSorteo) { q.estado = 'sin-sorteo'; return q; }
+      if (Math.max(L.u1, L.u2 || 0) > ep.n) { q.estado = 'no-controla'; return q; }
+      if (Q.base.espera === 'todas' ? !est.todas : !ep.completa) { q.estado = 'espera'; return q; }
+      const nums = d.numeros[s][p];
+      q.salidas = [];
+      if (L.tipo === 'redoblona') {
+        // Cada vez que salen los dos (el 1.º en su ubicación y el 2.º en la suya, en lugares distintos: si es el
+        // mismo número, tiene que salir dos veces). Si alguno sale repetido, se paga una vez por cada combinación.
+        const S1 = [], S2 = [];
+        for (let pos = 1; pos <= L.u1; pos++) if (nums[pos] && nums[pos].slice(-2) === L.a) S1.push(pos);
+        for (let pos = 1; pos <= L.u2; pos++) if (nums[pos] && nums[pos].slice(-2) === L.b) S2.push(pos);
+        S1.forEach(p1 => S2.forEach(p2 => { if (p1 !== p2) q.salidas.push([{ pos: p1, numero: nums[p1] }, { pos: p2, numero: nums[p2] }]); }));
+      } else {
+        // Cada vez que sale (terminado en esas cifras) hasta esa ubicación: se paga una vez por cada vez
+        for (let pos = 1; pos <= L.u1; pos++) if (nums[pos] && nums[pos].slice(-L.cifras) === L.a) q.salidas.push([{ pos, numero: nums[pos] }]);
+      }
+      q.veces = q.salidas.length;
+      q.unidadCent = unidad;
+      q.cent = unidad * q.veces;
+      q.estado = q.veces ? 'premio' : 'nada';
+      return q;
+    });
+    L.premioCent = L.porQ.reduce((a, q) => a + (q.cent || 0), 0);
+    R.totalCent += L.premioCent;
+    R.lineas.push(L);
+  });
+  R.completo = Q.renglones.length > 0 && nQ > 0 && !R.errores && !R.vacios
+    && R.lineas.every(L => L.porQ.every(q => q.estado === 'premio' || q.estado === 'nada'));
+  return R;
+}
+
+// ---- Pantalla ----
+function qPintarTodo() {
+  if (!$('izq-quiniela')) return;
+  qPintarSorteo(); qPintarTicket(); qPintarResultado();
+}
+function qPintarSorteo() {
+  $('q-fecha').value = Q.fecha || '';
+  $('q-fecha-larga').textContent = Q.fecha ? fechaLarga(Q.fecha) : '';
+  $('q-btn-actualizar').disabled = Q.cargando;
+  $('q-error').innerHTML = !Q.error ? ''
+    : esFaltaSQL(Q.error) ? 'Falta preparar la base de datos: corré una sola vez <b>migracion_quiniela.sql</b> en Supabase → SQL Editor, y después tocá 🔄 Actualizar.'
+    : `No se pudieron traer los números: ${esc(textoError(Q.error))}. Tocá 🔄 Actualizar para volver a intentar.`;
+  $('q-sorteos').innerHTML = QSORTEOS.map(([s]) => {
+    let det = Q.cargando && !Q.dia ? 'Cargando…' : '';
+    if (Q.dia) {
+      const e = qEstadoSorteo(s);
+      det = e.sinSorteo ? '🚫 no hubo sorteo' : e.todas ? '✅ completo' : e.alguno ? `⏳ ${e.completas} de ${QPROV.length} completas` : '— sin números';
+    }
+    return `<button class="q-sorteo ${s === Q.sorteo ? 'activa' : ''}" id="q-s-${s}" onclick="qElegirSorteo('${s}')">${esc(qNombreSorteo(s))}<small>${det}</small></button>`;
+  }).join('');
+  if (Q.dia) {
+    const e = qEstadoSorteo(Q.sorteo);
+    const num = Q.dia.numero[Q.sorteo];
+    $('q-prov').innerHTML = (e.sinSorteo ? `<span class="falta">Según el admin, ese día no hubo sorteo de la ${esc(qNombreSorteo(Q.sorteo))}</span>`
+      : e.prov.map(x => `<span class="${x.completa ? 'ok' : x.cargados ? 'falta' : ''}" id="q-p-${x.p}">${esc(qNombreProv(x.p))}: ${x.completa ? '✅ ' : ''}${x.cargados} de ${x.n}</span>`).join(''))
+      + (num ? `<span>Sorteo N° ${esc(num)}</span>` : '');
+  } else $('q-prov').innerHTML = '';
+  $('q-espera-txt').textContent = !Q.base ? ''
+    : (Q.base.espera === 'todas'
+      ? 'Se controla cuando están completas todas las quinielas del sorteo'
+      : 'Cada quiniela se controla apenas está completa')
+      + ' (completa = con todos los números que dice la programación del admin).';
+  $('q-aviso').textContent = qAviso() ? '⚠️ ' + qAviso() : '';
+}
+function qPintarQuinielas() {
+  const todas = Q.quinielas.size === QPROV.length;
+  $('q-quinielas').innerHTML = QPROV.map(([p]) => `<label class="q-chip ${Q.quinielas.has(p) ? 'si' : ''}"><input type="checkbox" id="q-q-${p}" ${Q.quinielas.has(p) ? 'checked' : ''} onchange="qQuiniela('${p}', this.checked)"> ${esc(qNombreProv(p))}</label>`).join('')
+    + `<button class="btn btn-ghost btn-chico" id="q-btn-todas" onclick="qTodas()">${todas ? 'Ninguna' : 'Las 5'}</button>`;
+}
+function qOpcionesUbic(lista, valor) {
+  const v = Number(valor), l = lista.includes(v) || !v ? lista : lista.concat(v).sort((a, b) => a - b);
+  return l.map(u => `<option value="${u}" ${u === v ? 'selected' : ''}>${String(u).padStart(2, '0')} · ${qUbic(u)}</option>`).join('');
+}
+function qPintarTicket() {
+  qPintarQuinielas();
+  const uC = qUbicaciones('cifras', 'ubicacion'), uR1 = qUbicaciones('redoblona', 'ubicacion'), uR2 = qUbicaciones('redoblona', 'ubicacion2');
+  $('q-renglones').innerHTML = !Q.renglones.length
+    ? '<div class="ayuda" style="margin-bottom:8px;">Tocá ➕ Renglón por cada renglón del ticket (número, ubicación e importe), o ➕ Redoblona para una redoblona (los dos números van juntos, con un solo importe).</div>'
+    : Q.renglones.map((r, i) => {
+      const red = r.tipo === 'redoblona';
+      const num = (k, id, ph) => `<input class="form-input q-num" id="${id}" inputmode="numeric" maxlength="6" placeholder="${ph}" value="${esc(r[k])}" oninput="qCambiar(${r.id}, '${k}', this.value)" onkeydown="qTecla(event, ${r.id}, '${k}')">`;
+      const ubic = (k, id, lista) => `<select class="form-input q-ubic" id="${id}" onchange="qCambiar(${r.id}, '${k}', this.value)">${qOpcionesUbic(lista, r[k])}</select>`;
+      return `<div class="q-ren" id="q-ren-${r.id}">
+        <div class="q-ren-fila">
+          <div class="q-ren-n" title="Renglón ${i + 1}">${i + 1}${red ? '<small>Redoblona</small>' : ''}</div>
+          <div><label for="q-n-${r.id}">${red ? '1.er número' : 'Número'}</label>${num('num', 'q-n-' + r.id, red ? '23' : '2324')}</div>
+          <div><label for="q-u-${r.id}">Ubicación</label>${ubic('ubic', 'q-u-' + r.id, red ? uR1 : uC)}</div>
+          ${red ? `<div><label for="q-n2-${r.id}">2.º número</label>${num('num2', 'q-n2-' + r.id, '24')}</div>
+          <div><label for="q-u2-${r.id}">Ubicación</label>${ubic('ubic2', 'q-u2-' + r.id, uR2)}</div>` : ''}
+          <div><label for="q-i-${r.id}">Importe ($)</label><input class="form-input q-imp" id="q-i-${r.id}" inputmode="decimal" maxlength="20" placeholder="5000" value="${esc(r.importe)}" oninput="qCambiar(${r.id}, 'importe', this.value)" onkeydown="qTecla(event, ${r.id}, 'importe')"></div>
+          <button class="btn btn-ghost btn-chico q-quitar" title="Sacar este renglón" onclick="qQuitar(${r.id})">✕</button>
+        </div>
+        <div class="q-ren-nota" id="q-nota-${r.id}"></div>
+      </div>`;
+    }).join('');
+  qPintarNotas();
+}
+// Debajo de cada renglón: cómo se entendió (o qué está mal), y el total apostado
+function qPintarNotas() {
+  const nQ = Q.quinielas.size;
+  let total = 0, todos = Q.renglones.length > 0;
+  Q.renglones.forEach(r => {
+    const el = $('q-nota-' + r.id);
+    if (!el) return;
+    const L = qLeerRenglon(r);
+    if (L.ok) {
+      total += L.cent;
+      const porQ = nQ > 1 ? ` (${L.cent % nQ === 0 ? fmtPesos(L.cent / nQ / 100) : fmtPesos(Math.round(L.cent / nQ) / 100) + '…'} en cada quiniela)` : '';
+      el.className = 'q-ren-nota';
+      el.textContent = `${L.jugada} · ${fmtPesos(L.cent / 100)}${porQ} · paga ${qVeces(L.pago)} por cada $1`;
+    } else {
+      todos = false;
+      el.className = 'q-ren-nota' + (L.vacio ? '' : ' mal');
+      el.textContent = L.vacio ? '' : L.error;
+    }
+  });
+  $('q-apostado').textContent = Q.renglones.length && total
+    ? `Total del ticket: ${fmtPesos(total / 100)}${todos ? '' : ' (sin los renglones incompletos)'} — fijate que sea igual al TOTAL del ticket.` : '';
+}
+function qCambiar(id, campo, v) {
+  const r = Q.renglones.find(x => x.id === id);
+  if (!r) return;
+  r[campo] = v;
+  qPintarNotas(); qPintarResultado(); programarVista();
+}
+function qQuiniela(p, si) {
+  if (si) Q.quinielas.add(p); else Q.quinielas.delete(p);
+  qPintarQuinielas(); qPintarNotas(); qPintarResultado(); programarVista();
+}
+function qTodas() {
+  if (Q.quinielas.size === QPROV.length) Q.quinielas.clear(); else QPROV.forEach(([p]) => Q.quinielas.add(p));
+  qPintarQuinielas(); qPintarNotas(); qPintarResultado(); programarVista();
+}
+function qAgregar(tipo) {
+  const red = tipo === 'redoblona';
+  const l1 = qUbicaciones(tipo, 'ubicacion'), l2 = red ? qUbicaciones(tipo, 'ubicacion2') : [];
+  const r = { id: Q.sig++, tipo: red ? 'redoblona' : 'cifras', num: '', num2: '', importe: '',
+    ubic: String(l1.includes(1) ? 1 : (l1[0] || 1)), ubic2: red ? String(l2.includes(5) ? 5 : (l2[0] || 5)) : '' };
+  Q.renglones.push(r);
+  qPintarTicket(); qPintarResultado(); programarVista();
+  const el = $('q-n-' + r.id); if (el) el.focus();
+}
+function qQuitar(id) {
+  Q.renglones = Q.renglones.filter(x => x.id !== id);
+  qPintarTicket(); qPintarResultado(); programarVista();
+}
+async function qNuevoTicket() {
+  if ((Q.renglones.length || Q.quinielas.size) && !(await dialogo({ titulo: 'Ticket nuevo', texto: 'Se borra lo que cargaste de este ticket (no se había guardado en ningún lado).', aceptar: 'Empezar otro' }))) return;
+  Q.renglones = []; Q.quinielas = new Set();
+  qPintarTicket(); qPintarResultado(); programarVista();
+}
+// Enter: del número pasa a la ubicación; del importe, al renglón siguiente (si es el último, agrega uno)
+function qTecla(ev, id, campo) {
+  if (ev.key !== 'Enter') return;
+  ev.preventDefault();
+  if (campo === 'num') { const el = $('q-u-' + id); if (el) el.focus(); return; }
+  if (campo === 'num2') { const el = $('q-u2-' + id); if (el) el.focus(); return; }
+  const i = Q.renglones.findIndex(x => x.id === id);
+  if (i === Q.renglones.length - 1) qAgregar('cifras');
+  else { const el = $('q-n-' + Q.renglones[i + 1].id); if (el) el.focus(); }
+}
+function qPintarResultado() {
+  const cont = $('q-resultado');
+  if (!cont) return;
+  if (!Q.base || !Q.dia) {
+    cont.innerHTML = `<div class="ayuda">${Q.cargando ? 'Cargando…' : Q.error ? 'Sin los números no se puede controlar (mirá el aviso de arriba).' : ''}</div>`;
+    return;
+  }
+  if (!Q.renglones.length) { cont.innerHTML = '<div class="ayuda">Cargá el ticket y acá aparece si tiene premio.</div>'; return; }
+  const R = qCalcular();
+  const S = qNombreSorteo(Q.sorteo);
+  let h = '';
+  if (!R.nQ) h += `<div class="aviso aviso-oro" id="q-av-quinielas">Marcá en qué quinielas se jugó (las que dice el ticket arriba de los números).</div>`;
+  if (R.est.sinSorteo) h += `<div class="aviso aviso-rojo">Según el admin, el ${esc(fechaCorta(Q.fecha))} no hubo sorteo de la ${esc(S)}: no se puede controlar.</div>`;
+  // Hay que esperar
+  const esperan = new Set();
+  R.lineas.forEach(L => { if (L.ok) L.porQ.forEach(q => { if (q.estado === 'espera') esperan.add(q.p); }); });
+  if (esperan.size) {
+    const faltan = Q.base.espera === 'todas' ? R.est.prov.filter(x => !x.completa) : R.est.prov.filter(x => esperan.has(x.p));
+    const lista = qUnirY(faltan.map(x => `${qNombreProv(x.p)} (${x.cargados} de ${x.n})`));
+    h += `<div class="aviso aviso-oro" id="q-av-espera">⏳ Todavía no se puede controlar${Q.base.espera === 'todas' ? `: hay que esperar a que estén completas todas las quinielas de la ${esc(S)}` : ''}. Faltan números de ${esc(lista)}. Tocá 🔄 Actualizar cuando estén.</div>`;
+  }
+  // No se puede controlar: juega más ubicaciones de las que se cargan
+  R.lineas.forEach(L => {
+    if (!L.ok) return;
+    const no = L.porQ.filter(q => q.estado === 'no-controla');
+    if (!no.length) return;
+    const porN = {};
+    no.forEach(q => { (porN[q.n] = porN[q.n] || []).push(qNombreProv(q.p)); });
+    const det = Object.entries(porN).map(([n, ps]) => `en ${qUnirY(ps)} se cargan solo los primeros ${n}`).join('; ');
+    h += `<div class="aviso aviso-rojo q-av-nocontrola">🚫 No se puede controlar "${esc(L.jugada)}": ${esc(det)} (así está programado en el admin).</div>`;
+  });
+  if (R.errores) h += `<div class="aviso aviso-rojo">Revisá los renglones marcados en rojo.</div>`;
+  if (R.vacios) h += `<div class="aviso aviso-oro">Completá los renglones vacíos (o sacalos con ✕).</div>`;
+  // Cada renglón, por quiniela
+  R.lineas.forEach(L => {
+    if (!L.ok) { if (!L.vacio) h += `<div class="q-linea" id="q-res-${L.id}"><div class="q-linea-tit">Renglón ${L.i + 1} <small style="color:var(--red);">${esc(L.error)}</small></div></div>`; return; }
+    h += `<div class="q-linea ${L.premioCent > 0 ? 'premio' : ''}" id="q-res-${L.id}"><div class="q-linea-tit">${esc(L.jugada)} <small>· ${fmtPesos(L.cent / 100)} · paga ${qVeces(L.pago)} por cada $1</small></div>`;
+    // Las quinielas con premio, una por una; las demás, juntas en un renglón
+    const resto = { nada: [], espera: [], 'no-controla': [], 'sin-sorteo': [] };
+    L.porQ.forEach(q => {
+      if (q.estado !== 'premio') { resto[q.estado].push(q); return; }
+      h += `<div class="q-res" data-p="${q.p}"><span>${esc(qNombreProv(q.p))}</span><span><b>${q.salidas.map(sal => sal.map(x => `${esc(x.numero)} (${qPuesto(x.pos)})`).join(' y ')).join(' · ')}</b>${q.veces > 1 ? ` <span class="gris">(${q.veces} veces)</span>` : ''} <span class="imp">${fmtPesos(q.cent / 100)}</span></span></div>`;
+    });
+    const nombres = l => esc(qUnirY(l.map(q => qNombreProv(q.p))));
+    if (resto.nada.length) h += `<div class="q-res q-res-nada"><span class="gris">Sin premio en ${nombres(resto.nada)}</span></div>`;
+    if (resto.espera.length) h += `<div class="q-res q-res-espera"><span class="falta">⏳ Falta controlar ${esc(qUnirY(resto.espera.map(q => qNombreProv(q.p) + (q.completa ? ' (ya está completa: espera a las otras)' : ` (${q.cargados} de ${q.n})`))))}</span></div>`;
+    if (resto['no-controla'].length) h += `<div class="q-res q-res-no"><span class="mal">🚫 No se puede controlar en ${nombres(resto['no-controla'])}: se cargan menos números que la ubicación jugada</span></div>`;
+    if (resto['sin-sorteo'].length) h += `<div class="q-res"><span class="mal">No hubo sorteo</span></div>`;
+    h += '</div>';
+  });
+  if (R.completo) h += R.totalCent > 0
+    ? `<div class="q-total" id="q-total"><span>🏆 Premio del ticket</span><span class="imp">${fmtPesos(R.totalCent / 100)}</span></div>`
+    : `<div class="q-total cero" id="q-total"><span>Sin premio</span><span class="imp">$ 0</span></div>`;
+  else if (R.totalCent > 0) h += `<div class="q-total parcial" id="q-total"><span>Premio hasta ahora (falta controlar una parte)</span><span class="imp">${fmtPesos(R.totalCent / 100)}</span></div>`;
+  if (qAviso()) h += `<div class="ayuda" style="margin-top:10px;">⚠️ ${esc(qAviso())}</div>`;
+  cont.innerHTML = h;
+}
+
+// ---- Imagen para el cliente ----
+// Solo los premios: el número que salió, la quiniela, el puesto y la jugada, y lo que se cobra
+function qDatosImagen() {
+  const faltan = [];
+  if (!Q.base || !Q.dia) return { faltan: ['todavía no se trajeron los números'], D: qEjemplo() };
+  const R = qCalcular();
+  if (!R.nQ) faltan.push('marcá en qué quinielas se jugó');
+  if (R.est.sinSorteo) faltan.push(`ese día no hubo sorteo de la ${qNombreSorteo(Q.sorteo)}`);
+  if (R.errores || R.vacios) faltan.push('hay renglones sin completar o mal escritos');
+  if (R.lineas.some(L => L.ok && L.porQ.some(q => q.estado === 'espera'))) faltan.push('todavía faltan números del sorteo');
+  if (R.lineas.some(L => L.ok && L.porQ.some(q => q.estado === 'no-controla'))) faltan.push('hay jugadas que no se pueden controlar (juegan más ubicaciones de las que se cargan)');
+  const premios = [];
+  R.lineas.forEach(L => {
+    if (!L.ok) return;
+    L.porQ.forEach(q => {
+      if (q.estado !== 'premio') return;
+      q.salidas.forEach(sal => premios.push({ numeros: sal.map(x => x.numero), puestos: sal.map(x => x.pos), prov: q.p, jugada: L.jugada, cent: q.unidadCent }));
+    });
+  });
+  return { faltan, D: { juego: 'quiniela', fecha: Q.fecha, sorteo: Q.sorteo, numero: Q.dia.numero[Q.sorteo] || '', premios,
+    totalCent: premios.reduce((a, x) => a + x.cent, 0) } };
+}
+// Para diseñar sin un ticket cargado
+function qEjemplo() {
+  return { juego: 'quiniela', fecha: Q.fecha || fISO(new Date()), sorteo: Q.sorteo || 'matutina', numero: (Q.dia && Q.dia.numero[Q.sorteo]) || '9368',
+    premios: [{ numeros: ['2324'], puestos: [1], prov: 'chaquena', jugada: '24 a la cabeza', cent: 7000000 },
+              { numeros: ['5124'], puestos: [7], prov: 'ciudad', jugada: '24 a los 10', cent: 700000 }],
+    totalCent: 7700000 };
+}
+async function qImagen() {
+  const r = qDatosImagen();
+  if (r.faltan.length) { showToast('⚠️ No se puede generar todavía: ' + r.faltan[0] + '.', 'err'); return; }
+  await generarImagenes([r.D]);
+}
+// Arma (y si pintar es true, dibuja) la imagen de la Quiniela: encabezado, juego y sorteo, cada premio, el total y el aviso
+function componerQuiniela(ctx, D, dis, pintar) {
+  const W = IMG_ANCHO, M = IMG_MARGEN, CW = W - 2 * M;
+  const P = k => dis.partes[k], T = k => dis.textos[k] || '', Co = k => dis.colores[k];
+  const achicados = {};
+  const anotar = (k, tam) => { achicados[k] = Math.min(achicados[k] || Infinity, Math.round(tam * 10) / 10); };
+  const medir = (k, txt, ancho) => {
+    const p = P(k);
+    let tam = p.tam, font = fuenteDe(p, tam), w = anchoTexto(ctx, txt, font, p.ls);
+    if (txt && w > ancho) {
+      tam = Math.max(6, p.tam * ancho / w * 0.995);
+      font = fuenteDe(p, tam); w = anchoTexto(ctx, txt, font, p.ls * tam / p.tam);
+      anotar(k, tam);
+    }
+    const m = metricas(ctx, font, tam);
+    return { k, txt, p, tam, font, w, asc: m.asc, desc: m.desc, alto: m.asc + m.desc + tam * 0.12, ls: p.tam ? p.ls * tam / p.tam : 0 };
+  };
+  const poner = (r, x0, ancho, top, alinear) => {
+    if (pintar && r.txt) escribir(ctx, r.txt, r.font, r.p.color, r.ls, xAlineado(alinear || r.p.alinear, x0, ancho, r.w), top + r.asc);
+  };
+  let y = 56;
+
+  // Encabezado (el mismo de la Poceada)
+  const cab = [['marca', 0], ['lema', 6], ['linea1', 16], ['linea2', 4]];
+  let hubo = false;
+  cab.forEach(([k, gap]) => {
+    const txt = T(k).trim();
+    if (!txt) return;
+    if (hubo) y += gap;
+    const r = medir(k, txt, CW);
+    poner(r, M, CW, y);
+    y += r.alto; hubo = true;
+  });
+  if (hubo) {
+    y += 30;
+    if (dis.opciones.mostrar_linea) { if (pintar) { ctx.fillStyle = Co('linea'); ctx.fillRect(M, y, CW, 2); } y += 2; }
+    y += 30;
+  }
+
+  // Juego ("QUINIELA MATUTINA"), número de sorteo (si está cargado en el admin) y fecha
+  {
+    const pj = P('juego'), ps = P('sorteo'), pf = P('fecha');
+    const txtJ = T('q_juego').replace(/\[SORTEO\]/gi, qNombreSorteo(D.sorteo, dis)).trim();
+    const txtS = D.numero ? T('sorteo').replace(/\[N\]/gi, D.numero).trim() : '';
+    const txtF = D.fecha ? fechaLarga(D.fecha) : '';
+    const lados = (pj.alinear === 'izquierda' && ps.alinear === 'derecha' && pf.alinear === 'derecha') ||
+                  (pj.alinear === 'derecha' && ps.alinear === 'izquierda' && pf.alinear === 'izquierda');
+    if (lados) {
+      const rj = medir('juego', txtJ, CW * 0.6);
+      const resto = CW - (txtJ ? rj.w + 24 : 0);
+      const rs = medir('sorteo', txtS, resto), rf = medir('fecha', txtF, resto);
+      const hSF = (txtS ? rs.alto : 0) + (txtS && txtF ? 4 : 0) + (txtF ? rf.alto : 0);
+      const banda = Math.max(txtJ ? rj.alto : 0, hSF);
+      if (txtJ) poner(rj, M, CW, y + banda - rj.alto);
+      let ys = y + banda - hSF;
+      if (txtS) { poner(rs, M, CW, ys); ys += rs.alto + 4; }
+      if (txtF) poner(rf, M, CW, ys);
+      y += banda;
+    } else {
+      let primero = true;
+      [['juego', txtJ, 0], ['sorteo', txtS, 10], ['fecha', txtF, 4]].forEach(([k, txt, gap]) => {
+        if (!txt) return;
+        if (!primero) y += gap;
+        const r = medir(k, txt, CW);
+        poner(r, M, CW, y);
+        y += r.alto; primero = false;
+      });
+    }
+  }
+  y += 34;
+
+  // Cada premio: a la izquierda el número que salió y el detalle; a la derecha, lo que se cobra
+  const padX = 26, padY = 18, inner = CW - 2 * padX;
+  D.premios.forEach(pr => {
+    const rI = medir('importe', fmtPesos(pr.cent / 100), inner * 0.48);
+    const anchoIzq = Math.max(120, inner - rI.w - 28);
+    const rN = medir('q_numero', pr.numeros.join(' · '), anchoIzq);
+    const det = T('q_detalle').replace(/\[QUINIELA\]/gi, qNombreProv(pr.prov, dis)).replace(/\[PUESTO\]/gi, pr.puestos.map(qPuesto).join(' y '))
+      .replace(/\[JUGADA\]/gi, pr.jugada).trim();
+    const pd = P('q_detalle');
+    const lineas = det ? partirTexto(ctx, det, fuenteDe(pd, pd.tam), pd.ls, anchoIzq).map(l => medir('q_detalle', l, anchoIzq)) : [];
+    const hIzq = rN.alto + (lineas.length ? 6 + lineas.reduce((a, r) => a + r.alto, 0) : 0);
+    const hIn = Math.max(hIzq, rI.alto);
+    const h = hIn + 2 * padY;
+    if (pintar) {
+      caja(ctx, M, y, CW, h, 16, Co('q_premio_fondo'), Co('q_premio_borde'), 2);
+      let yl = y + padY + (hIn - hIzq) / 2;
+      poner(rN, M + padX, anchoIzq, yl, 'izquierda'); yl += rN.alto + 6;
+      lineas.forEach(r => { poner(r, M + padX, anchoIzq, yl, 'izquierda'); yl += r.alto; });
+      poner(rI, M + CW - padX - rI.w, rI.w, y + padY + (hIn - rI.alto) / 2, 'izquierda');
+    }
+    y += h + 14;
+  });
+
+  // Total (con premio, si está tildado "Mostrar el total"; sin premio, siempre)
+  const con = D.premios.length > 0;
+  const etTxt = con ? T('q_total').trim() : '';
+  const valTxt = con ? fmtPesos(D.totalCent / 100) : T('q_sin_premio').trim();
+  if ((con && dis.opciones.mostrar_total) || (!con && valTxt)) {
+    y += con ? 10 : 0;
+    const pX = 26, pY = 18, inn = CW - 2 * pX - 4;
+    const kv = con ? 'total' : 'total_cero';
+    const pe = P('total_et'), pv = P(kv);
+    const lados = (pe.alinear === 'izquierda' && pv.alinear === 'derecha') || (pe.alinear === 'derecha' && pv.alinear === 'izquierda');
+    let h;
+    if (lados && etTxt && valTxt) {
+      const rv = medir(kv, valTxt, inn * 0.6);
+      const re = medir('total_et', etTxt, inn - rv.w - 24);
+      const asc = Math.max(re.asc, rv.asc), desc = Math.max(re.desc, rv.desc);
+      h = asc + desc + 2 * pY + 8;
+      if (pintar) {
+        caja(ctx, M, y, CW, h, 16, con ? Co('total_fondo') : Co('total_cero_fondo'), con ? Co('total_borde') : Co('total_cero_borde'), 2);
+        const base = y + pY + 4 + asc;
+        escribir(ctx, etTxt, re.font, pe.color, re.ls, xAlineado(pe.alinear, M + pX + 2, inn, re.w), base);
+        escribir(ctx, valTxt, rv.font, pv.color, rv.ls, xAlineado(pv.alinear, M + pX + 2, inn, rv.w), base);
+      }
+    } else {
+      const lineas = [];
+      if (etTxt) lineas.push(medir('total_et', etTxt, inn));
+      if (valTxt) lineas.push(medir(kv, valTxt, inn));
+      const hL = lineas.reduce((s, r) => s + r.alto, 0) + Math.max(0, lineas.length - 1) * 6;
+      h = hL + 2 * pY + 8;
+      if (pintar) {
+        caja(ctx, M, y, CW, h, 16, con ? Co('total_fondo') : Co('total_cero_fondo'), con ? Co('total_borde') : Co('total_cero_borde'), 2);
+        let yl = y + pY + 4;
+        lineas.forEach(r => { poner(r, M + pX + 2, inn, yl); yl += r.alto + 6; });
+      }
+    }
+    y += h;
+  }
+
+  // Aviso al pie
+  const av = T('q_aviso').trim();
+  if (av) {
+    y += 28;
+    const pa = P('q_aviso');
+    partirTexto(ctx, av, fuenteDe(pa, pa.tam), pa.ls, CW).forEach(l => { const r = medir('q_aviso', l, CW); poner(r, M, CW, y); y += r.alto; });
+  }
+  y += 50;
+  return { alto: Math.ceil(y), achicados };
+}
 
 // =====================
 // VENTANA PARA CONFIRMAR O ESCRIBIR
