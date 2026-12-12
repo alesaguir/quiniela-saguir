@@ -2210,6 +2210,11 @@ function qLeerRenglon(r) {
 }
 
 // ---- El control ----
+// La redoblona ordenada: el 1.º es el de la ubicación más chica; desde2 = desde qué lugar cuenta el 2.º
+function qRedoblona(L) {
+  const [n1, u1, n2, u2] = L.u1 <= L.u2 ? [L.a, L.u1, L.b, L.u2] : [L.b, L.u2, L.a, L.u1];
+  return { n1, u1, n2, u2, desde2: u1 < u2 ? u1 : 1 };
+}
 // Por renglón y por quiniela: 'premio' / 'nada' (controlado), o 'espera' (faltan números),
 // 'no-controla' (juega más ubicaciones de las que se cargan) o 'sin-sorteo' (ese día no hubo).
 function qCalcular() {
@@ -2233,12 +2238,18 @@ function qCalcular() {
       const nums = d.numeros[s][p];
       q.salidas = [];
       if (L.tipo === 'redoblona') {
-        // Cada vez que salen los dos (el 1.º en su ubicación y el 2.º en la suya, en lugares distintos: si es el
-        // mismo número, tiene que salir dos veces). Si alguno sale repetido, se paga una vez por cada combinación.
+        // Redoblona (como en Lotería Chaqueña): el 1.º número es el de la ubicación más chica y cuenta del 1.er lugar
+        // hasta su ubicación; el 2.º cuenta desde la ubicación del 1.º hasta la suya, las dos incluidas (24 a los 5 y
+        // 24 a los 10: el 2.º, del 5.º al 10.º); si las dos ubicaciones son iguales, los dos cuentan desde el 1.er lugar.
+        // En lugares distintos: si es el mismo número, tiene que salir dos veces. Cada combinación que sale se paga.
+        const r = qRedoblona(L);
         const S1 = [], S2 = [];
-        for (let pos = 1; pos <= L.u1; pos++) if (nums[pos] && nums[pos].slice(-2) === L.a) S1.push(pos);
-        for (let pos = 1; pos <= L.u2; pos++) if (nums[pos] && nums[pos].slice(-2) === L.b) S2.push(pos);
-        S1.forEach(p1 => S2.forEach(p2 => { if (p1 !== p2) q.salidas.push([{ pos: p1, numero: nums[p1] }, { pos: p2, numero: nums[p2] }]); }));
+        for (let pos = 1; pos <= r.u1; pos++) if (nums[pos] && nums[pos].slice(-2) === r.n1) S1.push(pos);
+        for (let pos = r.desde2; pos <= r.u2; pos++) if (nums[pos] && nums[pos].slice(-2) === r.n2) S2.push(pos);
+        const mismo = r.n1 === r.n2 && r.u1 === r.u2;   // mismo número y misma ubicación: cada par de lugares, una sola vez
+        S1.forEach(p1 => S2.forEach(p2 => {
+          if (p1 !== p2 && (!mismo || p1 < p2)) q.salidas.push([{ pos: p1, numero: nums[p1] }, { pos: p2, numero: nums[p2] }]);
+        }));
       } else {
         // Cada vez que sale (terminado en esas cifras) hasta esa ubicación: se paga una vez por cada vez
         for (let pos = 1; pos <= L.u1; pos++) if (nums[pos] && nums[pos].slice(-L.cifras) === L.a) q.salidas.push([{ pos, numero: nums[pos] }]);
@@ -2337,7 +2348,9 @@ function qPintarNotas() {
       total += L.cent;
       const porQ = nQ > 1 ? ` (${L.cent % nQ === 0 ? fmtPesos(L.cent / nQ / 100) : fmtPesos(Math.round(L.cent / nQ) / 100) + '…'} en cada quiniela)` : '';
       el.className = 'q-ren-nota';
-      el.textContent = `${L.jugada} · ${fmtPesos(L.cent / 100)}${porQ} · paga ${qVeces(L.pago)} por cada $1`;
+      const rd = L.tipo === 'redoblona' ? qRedoblona(L) : null;
+      const rango = rd && rd.u1 > 1 && rd.u1 < rd.u2 ? ` · el 2.º número (${rd.n2}) cuenta del ${qPuesto(rd.desde2)} al ${qPuesto(rd.u2)}` : '';
+      el.textContent = `${L.jugada} · ${fmtPesos(L.cent / 100)}${porQ} · paga ${qVeces(L.pago)} por cada $1${rango}`;
     } else {
       todos = false;
       el.className = 'q-ren-nota' + (L.vacio ? '' : ' mal');
