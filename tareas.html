@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f0b429">
+<link rel="manifest" href="/quiniela-saguir/manifest.json">
+<link rel="icon" type="image/png" href="/quiniela-saguir/icon-192.png">
+<link rel="apple-touch-icon" href="/quiniela-saguir/icon-192.png">
+<title>Tareas — Quiniela Saguir</title>
+<!-- Letras de la página (las mismas del Control y de Fijas) -->
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0c10; --surface:#111318; --surface2:#191c23;
+    --border:#22262f; --gold:#f0b429; --red:#e63946;
+    --green:#2ec4b6; --ok:#3ecf8e; --text:#e8eaf0; --muted:#6b7280; --radius:12px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+  .login-wrap{flex:1;display:flex;align-items:center;justify-content:center;}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:100%;max-width:380px;}
+  .login-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:2px;color:var(--gold);margin-bottom:6px;}
+  .login-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+  .form-group{margin-bottom:16px;}
+  .form-label{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-bottom:6px;}
+  .form-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:all 0.2s;}
+  .form-input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,180,41,0.1);}
+  .form-input:disabled{opacity:.6;}
+  textarea.form-input{resize:vertical;min-height:64px;line-height:1.4;}
+
+  .btn{padding:12px 20px;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  .btn-primary{background:var(--gold);color:#000;}
+  .btn-primary:hover:not(:disabled){background:#ffd166;}
+  .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+  .btn-ghost:hover:not(:disabled){border-color:var(--gold);}
+  .btn-danger{background:rgba(230,57,70,0.15);color:var(--red);border:1px solid rgba(230,57,70,0.3);}
+  .btn-chico{padding:7px 12px;font-size:12.5px;border-radius:9px;}
+  .btn-ancho{width:100%;}
+  .error-msg{color:var(--red);font-size:13px;margin-top:8px;display:none;}
+
+  .app{display:none;flex-direction:column;min-height:100vh;}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;flex-wrap:wrap;row-gap:10px;}
+  .topbar-logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--gold);}
+  .topbar-logo span{color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;row-gap:10px;}
+  .user-chip{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);}
+  .content{padding:24px;max-width:980px;margin:0 auto;width:100%;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:18px;}
+  .card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);flex-wrap:wrap;gap:8px;}
+  .card-title{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:1px;}
+  .card-title small{font-family:'DM Sans',sans-serif;font-size:12px;letter-spacing:0;color:var(--muted);font-weight:500;}
+  .card-body{padding:18px;}
+  .ayuda{color:var(--muted);font-size:12px;line-height:1.5;}
+
+  .toast{position:fixed;bottom:24px;right:24px;padding:14px 20px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 8px 32px rgba(0,0,0,0.4);transform:translateY(80px);opacity:0;transition:all 0.35s cubic-bezier(0.16,1,0.3,1);z-index:9999;border:1px solid;max-width:380px;pointer-events:none;}
+  .toast.show{transform:translateY(0);opacity:1;}
+  .toast-ok{background:var(--surface);border-color:var(--green);color:var(--green);}
+  .toast-err{background:var(--surface);border-color:var(--red);color:var(--red);}
+  .loading{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:spin 0.7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .access-denied{text-align:center;padding:60px 20px;color:var(--muted);line-height:1.6;}
+  .access-denied h2{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;color:var(--text);margin-bottom:10px;}
+
+  /* Pestañas */
+  .pestanas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .pestana{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:9px 16px;font:600 13.5px 'DM Sans',sans-serif;cursor:pointer;}
+  .pestana.activa{background:var(--gold);color:#000;border-color:var(--gold);}
+
+  .aviso{font-size:12.5px;line-height:1.5;border-radius:9px;padding:9px 12px;margin-bottom:12px;}
+  .aviso-oro{color:var(--gold);background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);}
+  .aviso-rojo{color:var(--red);background:rgba(230,57,70,0.08);border:1px solid rgba(230,57,70,0.35);}
+  .aviso:empty{display:none;}
+  .vacio{color:var(--muted);font-size:13px;padding:10px 2px;}
+  .etiq{display:inline-block;font-size:11px;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid var(--border);color:var(--muted);}
+  .etiq-oro{color:var(--gold);border-color:rgba(240,180,41,.45);}
+  .etiq-rojo{color:var(--red);border-color:rgba(230,57,70,.5);background:rgba(230,57,70,.08);}
+  .etiq-verde{color:var(--ok);border-color:rgba(62,207,142,.45);}
+  .chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13.5px;}
+  .chk input{width:17px;height:17px;accent-color:var(--gold);cursor:pointer;}
+  .btn-ico{background:transparent;border:1px solid transparent;color:var(--muted);border-radius:7px;padding:5px 8px;cursor:pointer;font-size:14px;}
+  .btn-ico:hover:not(:disabled){border-color:var(--border);color:var(--text);}
+  .btn-ico:disabled{opacity:.3;cursor:default;}
+  .btn-txt{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:5px 9px;cursor:pointer;font-size:12px;}
+  .btn-txt:hover{border-color:var(--gold);}
+
+  /* Día */
+  .nav-dia{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .nav-dia input[type=date]{width:auto;padding:8px 10px;}
+  .fecha-larga{font-size:16px;font-weight:700;margin-left:4px;}
+  .progreso{display:flex;align-items:center;gap:12px;margin:4px 0 6px;}
+  .barra-prog{flex:1;height:10px;background:var(--surface2);border:1px solid var(--border);border-radius:999px;overflow:hidden;}
+  .barra-prog div{height:100%;background:var(--ok);border-radius:999px;transition:width .3s;}
+  .prog-num{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:.5px;white-space:nowrap;}
+
+  /* Tareas del día */
+  .turno-tit{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;margin:18px 0 4px;display:flex;align-items:baseline;gap:8px;}
+  .turno-tit:first-child{margin-top:4px;}
+  .turno-tit small{font-family:'DM Sans',sans-serif;font-size:12px;color:var(--muted);letter-spacing:0;font-weight:500;}
+  .tarea{display:flex;gap:12px;align-items:flex-start;padding:12px 8px;border-bottom:1px solid rgba(255,255,255,.05);border-radius:8px;}
+  .tarea.tildable{cursor:pointer;}
+  .tarea.tildable:hover{background:rgba(255,255,255,.02);}
+  .caja{width:30px;height:30px;border:2px solid #3a404c;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:transparent;margin-top:1px;}
+  .tarea.hecha .caja{background:var(--ok);border-color:var(--ok);color:#06140d;}
+  .tarea.falto .caja{border-color:rgba(230,57,70,.6);color:var(--red);}
+  .tarea.futura .caja{border-style:dashed;}
+  .t-cuerpo{flex:1;min-width:0;}
+  .t-texto{font-size:15px;line-height:1.45;word-wrap:break-word;}
+  .tarea.hecha .t-texto{color:#a9afbb;}
+  .t-info{font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;}
+  .quien{color:var(--ok);font-weight:600;}
+  .falto-txt{color:var(--red);font-weight:600;}
+
+  /* Lista */
+  .filtros{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+  .filtro{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:6px 12px;font:600 12.5px 'DM Sans',sans-serif;cursor:pointer;}
+  .filtro.activa{border-color:var(--gold);color:var(--gold);background:rgba(240,180,41,.08);}
+  .l-fila{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.05);}
+  .l-fila .t-cuerpo{padding-top:2px;}
+  .acciones{display:flex;gap:2px;flex-wrap:nowrap;align-items:center;flex:none;}
+  .form-tarea{border:1px solid rgba(240,180,41,.45);background:rgba(240,180,41,.04);border-radius:12px;padding:14px;margin:8px 0 12px;}
+  .form-fila{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px;}
+  .form-fila .form-label{margin:0;min-width:70px;}
+  .dias{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;}
+  .form-tarea input[type=time],.form-tarea input[type=date]{width:auto;padding:8px 10px;}
+
+  /* Historial */
+  .h-filtros{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin-bottom:14px;}
+  .h-filtros label{display:flex;flex-direction:column;}
+  .h-filtros .form-input{padding:9px 11px;width:auto;}
+  .h-dia{border:1px solid var(--border);border-radius:12px;margin-bottom:12px;background:var(--bg);}
+  .h-cab{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);}
+  .h-cab b{font-size:14.5px;}
+  .h-fila{display:flex;gap:10px;padding:7px 12px;font-size:13.5px;line-height:1.4;border-bottom:1px solid rgba(255,255,255,.04);}
+  .h-fila:last-child{border-bottom:none;}
+  .h-fila .marca{flex:none;width:18px;font-weight:700;}
+  .h-fila.ok .marca{color:var(--ok);}
+  .h-fila.no .marca{color:var(--red);}
+  .h-fila.no{background:rgba(230,57,70,.04);}
+  .h-fila small{color:var(--muted);}
+  .tot-dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px;}
+  .tot-caja{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--bg);}
+  .tot-grande{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:1px;line-height:1.05;margin-top:2px;}
+
+  /* Ventanas */
+  .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:460px;max-height:92vh;overflow:auto;}
+  .modal-titulo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1px;margin-bottom:8px;}
+  .modal-texto{font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;white-space:pre-line;}
+  .modal-botones{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap;}
+
+  @media (max-width: 640px) {
+    .topbar{padding:12px 16px;}
+    .topbar-logo{font-size:18px;flex:1 1 100%;}
+    .topbar-right{width:100%;justify-content:flex-start;}
+    .content{padding:12px;}
+    .card-body{padding:14px;}
+    .tarea{padding:12px 4px;}
+    .t-texto{font-size:14.5px;}
+    .tot-dos{grid-template-columns:1fr 1fr;gap:8px;}
+  }
+</style>
+
+<body>
+
+<div class="login-wrap" id="login-wrap">
+  <div class="login-box">
+    <div class="login-title">Tareas</div>
+    <div class="login-sub">Quiniela Agencia N° 670 · Tareas de la agencia</div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="inp-user" type="email" placeholder="tu@email.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="form-input" id="inp-pass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div class="error-msg" id="login-error">Usuario o contraseña incorrectos</div>
+    <br>
+    <button class="btn btn-primary btn-ancho" onclick="login()" id="btn-login">Ingresar</button>
+    <div style="text-align:center;margin-top:16px;">
+      <a href="admin.html" style="font-size:12.5px;color:var(--muted);text-decoration:underline;">← Volver al panel principal</a>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-logo">Quiniela<span>Saguir</span> — Tareas</div>
+    <div class="topbar-right">
+      <a href="admin.html" class="btn btn-ghost" style="padding:7px 14px;font-size:13px;">← Panel principal</a>
+      <span class="user-chip" id="chip-user">—</span>
+      <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="sin-permiso" style="display:none;" class="access-denied">
+      <h2>Sin acceso a esta sección</h2>
+      <div>Tu usuario no tiene el permiso de Tareas. Pedile al Superadmin que te lo active en el panel principal.</div>
+    </div>
+    <div id="falta-sql" style="display:none;" class="access-denied">
+      <h2>Falta preparar la base de datos</h2>
+      <div>Corré una sola vez el archivo <b>migracion_tareas.sql</b> en Supabase → SQL Editor, y después volvé a entrar a esta página.</div>
+    </div>
+    <div id="error-carga" style="display:none;" class="access-denied">
+      <h2>No se pudieron traer las tareas</h2>
+      <div id="error-carga-texto"></div>
+      <button class="btn btn-ghost" style="margin-top:16px;" onclick="initApp()">🔄 Volver a intentar</button>
+    </div>
+    <div id="cargando" style="display:none;" class="access-denied">Cargando…</div>
+
+    <div id="contenido" style="display:none;">
+      <div class="pestanas">
+        <button class="pestana activa" data-vista="hoy" onclick="elegirVista('hoy')">✅ Hoy</button>
+        <button class="pestana" data-vista="lista" onclick="elegirVista('lista')">📝 Lista de tareas</button>
+        <button class="pestana" data-vista="historial" onclick="elegirVista('historial')">📜 Historial</button>
+      </div>
+
+      <!-- TAREAS DEL DÍA -->
+      <div id="vista-hoy">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title" id="d-titulo">✅ Tareas del día</div>
+            <button class="btn btn-ghost btn-chico" onclick="actualizar()">🔄 Actualizar</button>
+          </div>
+          <div class="card-body">
+            <div class="nav-dia">
+              <button class="btn btn-ghost btn-chico" onclick="moverDia(-1)" title="Día anterior">◀</button>
+              <input type="date" class="form-input" id="d-fecha" onchange="elegirDia(this.value)">
+              <button class="btn btn-ghost btn-chico" onclick="moverDia(1)" title="Día siguiente">▶</button>
+              <button class="btn btn-ghost btn-chico" id="d-btn-hoy" onclick="elegirDia(T.hoy)" style="display:none;">Hoy</button>
+              <span class="fecha-larga" id="d-fecha-larga"></span>
+            </div>
+            <div id="d-progreso"></div>
+            <div id="d-aviso"></div>
+            <div id="d-lista"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LISTA DE TAREAS (las de todas las semanas y las de una fecha) -->
+      <div id="vista-lista" style="display:none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📝 Lista de tareas <small id="l-cuantas"></small></div>
+            <span style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-ghost btn-chico" onclick="actualizar()">🔄 Actualizar</button>
+              <button class="btn btn-primary btn-chico" id="l-btn-agregar" onclick="abrirFormulario(null)">➕ Agregar tarea</button>
+            </span>
+          </div>
+          <div class="card-body">
+            <div class="filtros" id="l-filtros"></div>
+            <div id="l-form-nueva"></div>
+            <div id="l-lista"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTORIAL -->
+      <div id="vista-historial" style="display:none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📜 Historial <small>— qué se hizo, quién lo hizo y qué faltó</small></div>
+            <button class="btn btn-ghost btn-chico" onclick="hBuscar(true)">🔄 Actualizar</button>
+          </div>
+          <div class="card-body">
+            <div class="h-filtros">
+              <label><span class="form-label">Desde</span><input type="date" class="form-input" id="h-desde" onchange="hCambiar()"></label>
+              <label><span class="form-label">Hasta</span><input type="date" class="form-input" id="h-hasta" onchange="hCambiar()"></label>
+              <span style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn-txt" onclick="hRapido(7)">Últimos 7 días</button>
+                <button class="btn-txt" onclick="hRapido(30)">Últimos 30 días</button>
+              </span>
+              <label class="chk" style="flex-direction:row;"><input type="checkbox" id="h-solo-faltas" onchange="hCambiar()"> Mostrar solo lo que faltó hacer</label>
+            </div>
+            <div id="h-resultado"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- Ventana para confirmar -->
+<div class="modal-fondo" id="modal">
+  <div class="modal">
+    <div class="modal-titulo" id="modal-titulo"></div>
+    <div class="modal-texto" id="modal-texto"></div>
+    <div class="modal-botones">
+      <button class="btn btn-ghost btn-chico" id="modal-cancelar">Cancelar</button>
+      <button class="btn btn-primary btn-chico" id="modal-aceptar">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
+
+let usuarioActual = null;
+let puedeEditar = false;    // cambiar la lista de tareas ("Tareas: editar")
+
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function showToast(msg, tipo = 'ok') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${tipo} show`;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => t.classList.remove('show'), tipo === 'err' ? 5500 : 3200);
+}
+const AG = () => usuarioActual.agencia_id;
+const agq = () => encodeURIComponent(AG());
+
+// =====================
+// FECHAS Y HORAS
+// =====================
+const NOMBRE_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const DIA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const SEMANA = [1, 2, 3, 4, 5, 6, 0];   // la semana desde el lunes
+function fParse(f) { const p = f.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function fISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function sumarDias(f, n) { const d = fParse(f); d.setDate(d.getDate() + n); return fISO(d); }
+function diaSemana(f) { return fParse(f).getDay(); }
+function fechaLarga(f) { const p = f.split('-'); return `${NOMBRE_DIA[diaSemana(f)]} ${p[2]}/${p[1]}/${p[0]}`; }
+function fechaCorta(f) { const p = f.split('-'); return `${NOMBRE_DIA[diaSemana(f)].toLowerCase()} ${p[2]}/${p[1]}`; }
+const esFecha = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && !Number.isNaN(fParse(f).getTime());
+const horaCorta = h => (h ? String(h).slice(0, 5) : '');                       // "20:15:00" → "20:15"
+const minutosDe = h => { const p = String(h).split(':').map(Number); return p[0] * 60 + p[1]; };
+const horaDe = ts => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const unirY = l => (l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
+// "Lun a Sáb", "Todos los días", "Lun, Mié y Vie"
+function diasTexto(dias) {
+  const d = SEMANA.filter(x => (dias || []).map(Number).includes(x));
+  if (d.length === 7) return 'Todos los días';
+  const pos = d.map(x => SEMANA.indexOf(x));
+  if (d.length >= 3 && pos.every((p, i) => i === 0 || p === pos[i - 1] + 1)) return `${DIA_CORTO[d[0]]} a ${DIA_CORTO[d[d.length - 1]]}`;
+  return unirY(d.map(x => DIA_CORTO[x]));
+}
+const TURNOS = [['manana', '🌅 Mañana'], ['tarde', '🌇 Tarde']];
+const nombreTurno = t => (t === 'tarde' ? 'Tarde' : 'Mañana');
+
+// =====================
+// LOGIN / SESIÓN
+// =====================
+async function login() {
+  const email = $('inp-user').value.trim();
+  const pass = $('inp-pass').value;
+  const btn = $('btn-login');
+  btn.innerHTML = '<div class="loading"></div> Ingresando...';
+  btn.disabled = true;
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.access_token) { mostrarErrorLogin('Usuario o contraseña incorrectos'); return; }
+
+    // select=* : si todavía no se corrió el SQL, los permisos nuevos no existen y no se rompe el ingreso
+    const rolRes = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${data.user.id}&select=*`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${data.access_token}` } }
+    );
+    const rolData = await rolRes.json();
+    if (!Array.isArray(rolData) || rolData.length === 0 || !rolData[0].activo) { mostrarErrorLogin('Usuario sin acceso al sistema.'); return; }
+
+    const r = rolData[0];
+    usuarioActual = {
+      user_id: data.user.id,
+      nombre: r.nombre,
+      rol: r.rol,
+      agencia_id: r.agencia_id || '670-00',
+      puede_ver_tareas: r.puede_ver_tareas === true,
+      puede_editar_tareas: r.puede_editar_tareas === true,
+      email,
+      token: data.access_token,
+      refreshToken: data.refresh_token
+    };
+    iniciarRenovacionSesion();
+    $('login-wrap').style.display = 'none';
+    $('app').style.display = 'flex';
+    $('chip-user').textContent = usuarioActual.nombre + (usuarioActual.rol === 'superadmin' ? ' ⬟' : '');
+
+    // Si la base todavía no tiene el permiso de Tareas, falta correr el archivo
+    if (!('puede_editar_tareas' in r)) { mostrarSolo('falta-sql'); return; }
+    // El Superadmin entra siempre. Los de nivel 2, con el permiso ("editar" incluye ver).
+    const esSuper = usuarioActual.rol === 'superadmin';
+    const esNivel2 = usuarioActual.rol === 'admin';
+    puedeEditar = esSuper || (esNivel2 && usuarioActual.puede_editar_tareas);
+    const puedeVer = puedeEditar || (esNivel2 && usuarioActual.puede_ver_tareas);
+    mostrarSolo(puedeVer ? 'cargando' : 'sin-permiso');
+    if (puedeVer) await initApp();
+  } catch (e) {
+    console.error(e);
+    mostrarErrorLogin('Ocurrió un error de conexión.');
+  }
+  btn.innerHTML = 'Ingresar';
+  btn.disabled = false;
+}
+function mostrarErrorLogin(msg) {
+  const err = $('login-error');
+  err.textContent = msg;
+  err.style.display = 'block';
+  $('btn-login').innerHTML = 'Ingresar';
+  $('btn-login').disabled = false;
+}
+let renovacionSesionTimer = null;
+function iniciarRenovacionSesion() {
+  if (renovacionSesionTimer) clearInterval(renovacionSesionTimer);
+  renovacionSesionTimer = setInterval(renovarSesion, 20 * 60 * 1000);
+}
+function detenerRenovacionSesion() {
+  if (renovacionSesionTimer) { clearInterval(renovacionSesionTimer); renovacionSesionTimer = null; }
+}
+async function renovarSesion() {
+  if (!usuarioActual || !usuarioActual.refreshToken) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: usuarioActual.refreshToken })
+    });
+    const data = await res.json();
+    if (res.ok && data.access_token) {
+      usuarioActual.token = data.access_token;
+      usuarioActual.refreshToken = data.refresh_token || usuarioActual.refreshToken;
+    }
+  } catch (e) { console.error('Error de red al renovar la sesión', e); }
+}
+async function fetchConRenovacion(url, opciones) {
+  let res = await fetch(url, opciones);
+  if (res.status === 401 && usuarioActual?.refreshToken) {
+    await renovarSesion();
+    res = await fetch(url, { ...opciones, headers: { ...(opciones.headers || {}), 'Authorization': `Bearer ${usuarioActual.token}` } });
+  }
+  return res;
+}
+async function logout() {
+  detenerRenovacionSesion();
+  if (usuarioActual && usuarioActual.token) {
+    await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
+    }).catch(() => {});
+  }
+  usuarioActual = null; puedeEditar = false;
+  // Se olvida todo lo que se trajo
+  T.sesion++; T.cargando = null; T.cargado = false; T.faltaSQL = false; T.error = null;
+  T.tareas = []; T.hechas = {}; T.hechasCargando = {}; T.hechasError = {};
+  T.dia = null; T.ocupado = false; T.form = null; T.filtro = 'todos';
+  H.filas = null; H.desde = null; H.hasta = null; H.token++;
+  mostrarVista('hoy');
+  $('login-wrap').style.display = 'flex';
+  $('app').style.display = 'none';
+  $('inp-pass').value = ''; $('inp-user').value = '';
+  $('login-error').style.display = 'none';
+}
+async function registrarActividad(accion, detalle) {
+  try {
+    const dispositivo = `${navigator.platform} — ${navigator.userAgent.split('(')[1]?.split(')')[0] || 'Desconocido'}`.substring(0, 100);
+    await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/actividad_log`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify([{ usuario: usuarioActual.nombre, accion, detalle, dispositivo }])
+    });
+  } catch (e) { console.error('No se pudo registrar actividad', e); }
+}
+
+// Llamada a la base. Si falla, tira un error con el mensaje de Supabase.
+async function api(ruta, { method = 'GET', body, prefer } = {}) {
+  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (prefer) headers['Prefer'] = prefer;
+  const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const txt = await res.text();
+  let data = null;
+  if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+  if (!res.ok) {
+    const err = new Error((data && (data.message || data.hint)) || `Error ${res.status}`);
+    err.status = res.status;
+    err.code = data && data.code;
+    throw err;
+  }
+  return data;
+}
+// Cambios: se pide que devuelva lo que cambió, para saber si de verdad se guardó
+async function apiCambiar(ruta, method, body) {
+  const filas = await api(ruta, { method, body, prefer: 'return=representation' });
+  if (!Array.isArray(filas) || filas.length === 0) {
+    const err = new Error('No se guardó');
+    err.code = 'sin-filas';
+    throw err;
+  }
+  return filas;
+}
+function textoError(e) {
+  if (!e) return 'error desconocido';
+  if (e.code === 'sin-filas') return 'no tenés permiso para cambiar esto (o ya no existe: tocá 🔄 Actualizar)';
+  if ((e.code === '42501' || e.status === 403) && e.message && !/row-level security/i.test(e.message)) return e.message;
+  if (e.code === '42501' || e.status === 403) return 'no tenés permiso para cambiar esto (o ya no existe: tocá 🔄 Actualizar)';
+  if (e.code === '23514') return e.message && !/violates check constraint/i.test(e.message) ? e.message : 'algún dato no es válido';
+  if (e instanceof TypeError) return 'sin conexión';
+  return e.message || 'error desconocido';
+}
+function errorGuardar(e) { console.error(e); showToast('❌ No se pudo guardar: ' + textoError(e), 'err'); }
+function esFaltaSQL(e) { return !!e && (e.status === 404 || ['42P01', 'PGRST205', 'PGRST202', '42883', '42703'].includes(e.code)); }
+function mostrarSolo(id) {
+  ['sin-permiso', 'falta-sql', 'error-carga', 'cargando', 'contenido'].forEach(x => { $(x).style.display = x === id ? 'block' : 'none'; });
+}
+
+// =====================
+// DATOS
+// =====================
+const T = {
+  sesion: 0,            // cambia al salir: lo que llegue después de salir no se usa
+  cargado: false,
+  cargando: null,
+  faltaSQL: false,
+  error: null,
+  tareas: [],           // todas las tareas de la agencia (también las versiones viejas, para el historial)
+  hechas: {},           // tildes, por día (se traen al mirar ese día)
+  hechasCargando: {},
+  hechasError: {},
+  hoy: null,            // la fecha de hoy (cambia sola a la medianoche)
+  dia: null,            // el día que se mira en "Hoy"
+  vista: 'hoy',
+  ocupado: false,
+  filtro: 'todos',      // en la lista: 'todos', 0..6 (un día) o 'fecha'
+  form: null,           // formulario abierto: { id (null = nueva), texto, turno, hora, tipo: 'semana'|'fecha', dias, fecha }
+  ultimaCarga: 0
+};
+const hoyLocal = () => fISO(new Date());
+
+// Al entrar: las tareas y los tildes de hoy (2 consultas)
+async function cargarTodo() {
+  const ses = T.sesion, hoy = hoyLocal();
+  try {
+    const [tar, hec] = await Promise.all([
+      api(`tareas?agencia_id=eq.${agq()}&select=*&order=orden.asc,id.asc`),
+      api(`tareas_hechas?agencia_id=eq.${agq()}&fecha=eq.${hoy}&select=*`)
+    ]);
+    if (ses !== T.sesion) return;
+    T.tareas = tar || [];
+    T.hechas = { [hoy]: hec || [] }; T.hechasCargando = {}; T.hechasError = {};
+    T.hoy = hoy;
+    T.cargado = true; T.faltaSQL = false; T.error = null; T.ultimaCarga = Date.now();
+  } catch (e) {
+    if (ses !== T.sesion) return;
+    console.error(e);
+    T.cargado = false;
+    if (esFaltaSQL(e)) { T.faltaSQL = true; T.error = null; } else { T.faltaSQL = false; T.error = e; }
+  }
+}
+function asegurarCarga() {
+  if (!T.cargando) T.cargando = cargarTodo().finally(() => { T.cargando = null; });
+  return T.cargando;
+}
+async function initApp() {
+  mostrarSolo('cargando');
+  await asegurarCarga();
+  if (T.faltaSQL) { mostrarSolo('falta-sql'); return; }
+  if (T.error) { $('error-carga-texto').textContent = textoError(T.error); mostrarSolo('error-carga'); return; }
+  if (!T.dia) T.dia = T.hoy;
+  mostrarSolo('contenido');
+  elegirVista(T.vista || 'hoy');
+}
+async function actualizar() {
+  if (T.ocupado) return;
+  await asegurarCarga();
+  if (T.faltaSQL) { mostrarSolo('falta-sql'); return; }
+  if (T.error) { showToast('❌ No se pudieron traer los datos: ' + textoError(T.error), 'err'); return; }
+  if (T.dia !== T.hoy) cargarHechasDe(T.dia);
+  pintar();
+  showToast('✅ Datos actualizados');
+}
+// Solo las tareas (después de cambiar la lista)
+async function recargarTareas() {
+  const ses = T.sesion;
+  const tar = await api(`tareas?agencia_id=eq.${agq()}&select=*&order=orden.asc,id.asc`);
+  if (ses === T.sesion) T.tareas = tar || [];
+}
+// Los tildes de un día (una consulta por día; los días que todavía no llegaron no tienen tildes)
+async function cargarHechasDe(f, forzar = false) {
+  if (!forzar && (T.hechas[f] || T.hechasCargando[f])) return;
+  if (f > T.hoy) { T.hechas[f] = []; return; }
+  const ses = T.sesion;
+  T.hechasCargando[f] = true;
+  try {
+    const filas = await api(`tareas_hechas?agencia_id=eq.${agq()}&fecha=eq.${f}&select=*`);
+    if (ses !== T.sesion) return;
+    T.hechas[f] = filas || [];
+    delete T.hechasError[f];
+  } catch (e) {
+    if (ses !== T.sesion) return;
+    console.error(e);
+    T.hechasError[f] = e;
+  } finally {
+    if (ses === T.sesion) delete T.hechasCargando[f];
+  }
+  if (T.vista === 'hoy' && T.dia === f) pintarDia();
+}
+
+// ¿Qué tareas hay ese día? (las de todas las semanas que valían ese día, y las de esa fecha)
+const ordenTurno = t => (t === 'tarde' ? 1 : 0);
+const porOrden = (a, b) => ordenTurno(a.turno) - ordenTurno(b.turno) || a.orden - b.orden || a.id - b.id;
+function vale(t, f) {
+  if (t.fecha) return t.fecha === f;
+  return Array.isArray(t.dias) && t.dias.map(Number).includes(diaSemana(f)) && t.desde <= f && (!t.hasta || t.hasta >= f);
+}
+function tareasDelDia(f) { return T.tareas.filter(t => vale(t, f)).sort(porOrden); }
+function hechaDe(serie, f) { return (T.hechas[f] || []).find(h => h.serie === serie) || null; }
+// Las tareas que están en la lista (de hoy en adelante)
+function enLista(t) { return t.fecha ? t.fecha >= T.hoy : (!t.hasta || t.hasta >= T.hoy); }
+
+// =====================
+// PESTAÑAS
+// =====================
+function mostrarVista(v) {
+  T.vista = v;
+  document.querySelectorAll('.pestana').forEach(b => b.classList.toggle('activa', b.dataset.vista === v));
+  ['hoy', 'lista', 'historial'].forEach(x => { $('vista-' + x).style.display = x === v ? 'block' : 'none'; });
+}
+function elegirVista(v) {
+  mostrarVista(v);
+  pintar();
+}
+function pintar() {
+  if (!T.cargado) return;
+  if (T.vista === 'hoy') pintarDia();
+  else if (T.vista === 'lista') pintarLista();
+  else hPreparar();
+}
+
+// =====================
+// TAREAS DEL DÍA (tildar)
+// =====================
+function elegirDia(f) {
+  if (!esFecha(f)) { $('d-fecha').value = T.dia; return; }
+  T.dia = f;
+  cargarHechasDe(f);
+  pintarDia();
+}
+function moverDia(paso) { elegirDia(sumarDias(T.dia, paso)); }
+
+function pintarDia() {
+  const f = T.dia, hoy = T.hoy, esHoy = f === hoy, pasado = f < hoy;
+  $('d-fecha').value = f;
+  $('d-fecha-larga').textContent = fechaLarga(f) + (esHoy ? ' (hoy)' : '');
+  $('d-btn-hoy').style.display = esHoy ? 'none' : '';
+  $('d-titulo').textContent = esHoy ? '✅ Tareas de hoy' : pasado ? '✅ Tareas de ese día' : '✅ Tareas de ese día (todavía no llegó)';
+  const lista = tareasDelDia(f), cont = $('d-lista');
+  const hechas = T.hechas[f];
+  if (hechas === undefined) {
+    $('d-progreso').innerHTML = ''; $('d-aviso').innerHTML = '';
+    cont.innerHTML = T.hechasError[f]
+      ? `<div class="aviso aviso-rojo">⚠️ No se pudo traer lo que se tildó ese día (${esc(textoError(T.hechasError[f]))}). <button class="btn-txt" onclick="delete T.hechasError[T.dia];cargarHechasDe(T.dia);pintarDia()">🔄 Volver a intentar</button></div>`
+      : '<div class="vacio">Cargando…</div>';
+    if (!T.hechasError[f]) cargarHechasDe(f);
+    return;
+  }
+  if (!lista.length) {
+    $('d-progreso').innerHTML = ''; $('d-aviso').innerHTML = '';
+    cont.innerHTML = `<div class="vacio">No hay tareas para el ${esc(fechaCorta(f))}.${puedeEditar ? ' Las podés agregar en 📝 Lista de tareas.' : ''}</div>`;
+    return;
+  }
+  const n = lista.filter(t => hechaDe(t.serie, f)).length;
+  const pct = Math.round(n * 100 / lista.length);
+  $('d-progreso').innerHTML = `<div class="progreso"><div class="barra-prog"><div style="width:${pct}%"></div></div>
+    <div class="prog-num">${n} de ${lista.length}</div></div>
+    <div class="ayuda" style="margin-bottom:10px;">${n === lista.length ? '🎉 ¡Están todas hechas!' : esHoy ? 'Tocá una tarea cuando la termines: queda tildada con tu nombre y la hora.' : pasado ? `Faltaron ${lista.length - n}.` : 'Este día todavía no llegó: las tareas se tildan el mismo día.'}</div>`;
+  $('d-aviso').innerHTML = pasado ? '<div class="aviso aviso-oro">Es un día que ya pasó: se ve lo que se hizo, pero ya no se puede tildar.</div>' : '';
+  const ahora = new Date(), minAhora = ahora.getHours() * 60 + ahora.getMinutes();
+  let h = '';
+  TURNOS.forEach(([turno, titulo]) => {
+    const del = lista.filter(t => t.turno === turno);
+    if (!del.length) return;
+    const nh = del.filter(t => hechaDe(t.serie, f)).length;
+    h += `<div class="turno-tit">${titulo} <small>${nh} de ${del.length}</small></div>`;
+    del.forEach(t => { h += filaDia(t, f, esHoy, pasado, minAhora); });
+  });
+  cont.innerHTML = h;
+}
+function filaDia(t, f, esHoy, pasado, minAhora) {
+  const hh = hechaDe(t.serie, f);
+  const clases = ['tarea'];
+  if (hh) clases.push('hecha'); else if (pasado) clases.push('falto');
+  if (!esHoy && !pasado) clases.push('futura');
+  if (esHoy) clases.push('tildable');
+  const info = [];
+  if (t.hora) {
+    const hora = horaCorta(t.hora);
+    if (esHoy && !hh) {
+      const falta = minutosDe(hora) - minAhora;
+      if (falta <= 0) info.push(`<span class="etiq etiq-rojo">⏰ ${hora} · ya pasó la hora</span>`);
+      else if (falta <= 30) info.push(`<span class="etiq etiq-oro">⏰ ${hora} · faltan ${falta} min</span>`);
+      else info.push(`<span class="etiq">🕗 ${hora}</span>`);
+    } else info.push(`<span class="etiq">🕗 ${hora}</span>`);
+  }
+  if (t.fecha) info.push('<span class="etiq etiq-oro">📅 Solo este día</span>');
+  if (hh) info.push(`<span class="quien">✔ ${esc(hh.hecha_por || '?')} · ${horaDe(hh.hecha_en)}</span>`);
+  else if (pasado) info.push('<span class="falto-txt">✗ No se hizo</span>');
+  const click = esHoy ? ` onclick="tocarTarea(${t.serie})" role="button" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();tocarTarea(${t.serie});}"` : '';
+  return `<div class="${clases.join(' ')}" id="t-${t.serie}"${click}>
+    <div class="caja">${hh ? '✓' : pasado ? '✗' : ''}</div>
+    <div class="t-cuerpo"><div class="t-texto">${esc(t.texto)}</div>${info.length ? `<div class="t-info">${info.join('')}</div>` : ''}</div>
+  </div>`;
+}
+
+// Tocar una tarea de hoy: si no está tildada, se tilda; si está tildada, se pregunta si se destilda
+async function tocarTarea(serie) {
+  const f = T.dia;
+  if (T.ocupado || f !== T.hoy || f !== hoyLocal() || !T.hechas[f]) { if (f !== hoyLocal()) revisarDia(); return; }
+  const t = tareasDelDia(f).find(x => x.serie === serie);
+  if (!t) return;
+  const hh = hechaDe(serie, f);
+  if (hh) return destildar(t, hh);
+  T.ocupado = true;
+  try {
+    const filas = await apiCambiar('tareas_hechas', 'POST', [{ agencia_id: AG(), serie, fecha: f }]);
+    T.hechas[f] = T.hechas[f].filter(x => x.serie !== serie).concat(filas[0]);
+  } catch (e) {
+    if (e.code === '23505') {   // otro la tildó recién
+      showToast('Esa tarea ya la había tildado otra persona. Actualicé la lista.', 'err');
+      await cargarHechasDe(f, true);
+    } else errorGuardar(e);
+  }
+  T.ocupado = false;
+  pintarDia();
+}
+async function destildar(t, hh) {
+  const propia = hh.user_id === usuarioActual.user_id;
+  if (!propia && !puedeEditar) {
+    showToast(`La tildó ${hh.hecha_por || 'otra persona'} a las ${horaDe(hh.hecha_en)}. Solo la puede destildar esa persona (o alguien con "Tareas: editar").`, 'err');
+    return;
+  }
+  const ok = await dialogo({ titulo: 'Destildar la tarea', texto: `${t.texto}\n\nLa tildó ${propia ? 'usted' : (hh.hecha_por || '?')} a las ${horaDe(hh.hecha_en)}. ¿La destildo? (vuelve a quedar sin hacer)`, aceptar: 'Destildar', peligro: true });
+  if (!ok) return;
+  if (T.ocupado || T.dia !== T.hoy) return;
+  T.ocupado = true;
+  try {
+    await apiCambiar(`tareas_hechas?agencia_id=eq.${agq()}&serie=eq.${t.serie}&fecha=eq.${T.hoy}`, 'DELETE', undefined);
+    T.hechas[T.hoy] = T.hechas[T.hoy].filter(x => x.serie !== t.serie);
+  } catch (e) {
+    if (e.code === 'sin-filas') { showToast('No se destildó: ya no estaba tildada o la tildó otra persona. Actualicé la lista.', 'err'); await cargarHechasDe(T.hoy, true); }
+    else errorGuardar(e);
+  }
+  T.ocupado = false;
+  pintarDia();
+}
+
+// Cada medio minuto: si cambió el día (pasó la medianoche) se pasa al día nuevo; si no, se repintan las horas
+function revisarDia() {
+  if (!usuarioActual || !T.cargado) return;
+  const hoy = hoyLocal();
+  if (hoy !== T.hoy) {
+    const mirabaHoy = T.dia === T.hoy;
+    T.hoy = hoy;
+    if (mirabaHoy) T.dia = hoy;
+    cargarHechasDe(hoy, true);
+    pintar();
+  } else if (T.vista === 'hoy' && T.dia === T.hoy && !T.ocupado) pintarDia();
+}
+setInterval(revisarDia, 30 * 1000);
+// Al volver a la página (por ejemplo, desde otra aplicación del celular) después de un rato, se traen los tildes de hoy
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !usuarioActual || !T.cargado || T.ocupado) return;
+  revisarDia();
+  if (Date.now() - T.ultimaCarga > 3 * 60 * 1000) { T.ultimaCarga = Date.now(); cargarHechasDe(T.hoy, true).then(() => { if (T.vista === 'hoy') pintarDia(); }); }
+});
+
+// =====================
+// LISTA DE TAREAS (agregar, cambiar, ordenar y borrar)
+// =====================
+function filtrosLista() {
+  const op = [['todos', 'Todas']].concat(SEMANA.map(x => [String(x), DIA_CORTO[x]])).concat([['fecha', '📅 Para una fecha']]);
+  $('l-filtros').innerHTML = op.map(([v, et]) => `<button class="filtro${String(T.filtro) === v ? ' activa' : ''}" onclick="elegirFiltro('${v}')">${et}</button>`).join('');
+}
+function elegirFiltro(v) { T.filtro = v; pintarLista(); }
+// Las de todas las semanas (en orden) y las de una fecha (por fecha)
+function listaSemanal() { return T.tareas.filter(t => !t.fecha && enLista(t)).sort(porOrden); }
+function listaFechas() { return T.tareas.filter(t => t.fecha && enLista(t)).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : porOrden(a, b))); }
+function visibleSemanal(t) { return T.filtro === 'todos' || (T.filtro !== 'fecha' && t.dias.map(Number).includes(Number(T.filtro))); }
+
+function pintarLista() {
+  filtrosLista();
+  $('l-btn-agregar').style.display = puedeEditar ? '' : 'none';
+  const sem = listaSemanal(), fec = listaFechas();
+  $('l-cuantas').textContent = `— ${sem.length === 1 ? '1 de todas las semanas' : sem.length + ' de todas las semanas'}${fec.length ? ` y ${fec.length === 1 ? '1 para una fecha' : fec.length + ' para una fecha'}` : ''}`;
+  $('l-form-nueva').innerHTML = T.form && T.form.id === null ? formulario() : '';
+  let h = '';
+  if (T.filtro !== 'fecha') {
+    const vis = sem.filter(visibleSemanal);
+    if (T.filtro !== 'todos') h += `<div class="ayuda" style="margin-bottom:6px;">Las tareas de todas las semanas que se hacen los ${NOMBRE_DIA[Number(T.filtro)].toLowerCase()}${Number(T.filtro) === 6 || Number(T.filtro) === 0 ? 's' : ''}. (Las de una fecha están en 📅 Para una fecha.)</div>`;
+    TURNOS.forEach(([turno, titulo]) => {
+      const del = vis.filter(t => t.turno === turno);
+      h += `<div class="turno-tit">${titulo} <small>${del.length === 1 ? '1 tarea' : del.length + ' tareas'}</small></div>`;
+      if (!del.length) h += '<div class="vacio">Ninguna.</div>';
+      del.forEach((t, i) => { h += filaLista(t, del[i - 1], del[i + 1]); });
+    });
+  }
+  if (T.filtro === 'todos' || T.filtro === 'fecha') {
+    h += `<div class="turno-tit">📅 Para una fecha <small>${fec.length === 1 ? '1 tarea' : fec.length + ' tareas'}</small></div>`;
+    if (!fec.length) h += `<div class="vacio">Ninguna.${puedeEditar ? ' Para una tarea de un solo día, tocá ➕ Agregar tarea y elegí "Una sola vez".' : ''}</div>`;
+    fec.forEach(t => { h += filaLista(t, null, null); });
+  }
+  if (puedeEditar) h += '<div class="ayuda" style="margin-top:14px;">Los cambios valen desde hoy. En el 📜 Historial, los días anteriores quedan como estaban.</div>';
+  $('l-lista').innerHTML = h;
+}
+function filaLista(t, antes, despues) {
+  if (T.form && T.form.id === t.id) return formulario();
+  const info = [];
+  info.push(t.fecha ? `<span class="etiq etiq-oro">📅 ${esc(fechaCorta(t.fecha))}${t.fecha === T.hoy ? ' (hoy)' : ''}</span>` : `<span class="etiq">${esc(diasTexto(t.dias))}</span>`);
+  if (t.fecha) info.push(`<span class="etiq">${nombreTurno(t.turno)}</span>`);
+  if (t.hora) info.push(`<span class="etiq">🕗 ${horaCorta(t.hora)}</span>`);
+  let acc = '';
+  if (puedeEditar) {
+    if (!t.fecha) acc += `<button class="btn-ico" title="Subir" ${antes ? '' : 'disabled'} onclick="mover(${t.id}, ${antes ? antes.id : 0})">▲</button>
+      <button class="btn-ico" title="Bajar" ${despues ? '' : 'disabled'} onclick="mover(${t.id}, ${despues ? despues.id : 0})">▼</button>`;
+    acc += `<button class="btn-ico" title="Cambiar" onclick="abrirFormulario(${t.id})">✏️</button>
+      <button class="btn-ico" title="Sacar de la lista" onclick="borrarTarea(${t.id})">🗑</button>`;
+  }
+  return `<div class="l-fila"><div class="t-cuerpo"><div class="t-texto">${esc(t.texto)}</div><div class="t-info">${info.join('')}</div></div>
+    ${acc ? `<div class="acciones">${acc}</div>` : ''}</div>`;
+}
+
+// ---- Formulario (agregar o cambiar) ----
+function abrirFormulario(id) {
+  if (!puedeEditar || T.ocupado) return;
+  if (id === null) {
+    const dia = T.filtro !== 'todos' && T.filtro !== 'fecha' ? [Number(T.filtro)] : [];
+    T.form = { id: null, texto: '', turno: 'manana', hora: '', tipo: T.filtro === 'fecha' ? 'fecha' : 'semana', dias: dia, fecha: '' };
+  } else {
+    const t = T.tareas.find(x => x.id === id);
+    if (!t) return;
+    T.form = { id, texto: t.texto, turno: t.turno, hora: horaCorta(t.hora), tipo: t.fecha ? 'fecha' : 'semana', dias: (t.dias || []).map(Number), fecha: t.fecha || '' };
+  }
+  pintarLista();
+  const el = $('f-texto');
+  if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+function cerrarFormulario() { T.form = null; pintarLista(); }
+function fCampo(k, v) { if (T.form) T.form[k] = v; }
+function fTipo(tipo) { if (!T.form) return; T.form.tipo = tipo; pintarLista(); }
+function fDia(x, si) { if (!T.form) return; T.form.dias = si ? Array.from(new Set(T.form.dias.concat(x))) : T.form.dias.filter(y => y !== x); }
+function fDias(lista) { if (!T.form) return; T.form.dias = lista.slice(); pintarLista(); }
+function formulario() {
+  const f = T.form, nueva = f.id === null;
+  const t = nueva ? null : T.tareas.find(x => x.id === f.id);
+  const vieja = t && !t.fecha && t.desde < T.hoy;
+  let h = `<div class="form-tarea" onkeydown="if(event.key==='Escape'){event.preventDefault();cerrarFormulario();}">
+    <div style="font-weight:700;margin-bottom:8px;">${nueva ? '➕ Tarea nueva' : '✏️ Cambiar la tarea'}</div>
+    <textarea class="form-input" id="f-texto" maxlength="300" rows="2" placeholder="Qué hay que hacer. Por ejemplo: Escribir pozos en los carteles de la vereda." oninput="fCampo('texto', this.value)">${esc(f.texto)}</textarea>
+    <div class="form-fila"><span class="form-label">Cuándo</span>
+      <label class="chk"><input type="radio" name="f-tipo" ${f.tipo === 'semana' ? 'checked' : ''} onchange="fTipo('semana')"> Todas las semanas</label>
+      <label class="chk"><input type="radio" name="f-tipo" ${f.tipo === 'fecha' ? 'checked' : ''} onchange="fTipo('fecha')"> Una sola vez</label></div>`;
+  if (f.tipo === 'semana') {
+    h += `<div class="form-fila"><span class="form-label">Días</span><span class="dias">${SEMANA.map(x =>
+      `<label class="chk"><input type="checkbox" id="f-dia-${x}" ${f.dias.includes(x) ? 'checked' : ''} onchange="fDia(${x}, this.checked)"> ${DIA_CORTO[x]}</label>`).join('')}
+      <button class="btn-txt" type="button" onclick="fDias([1,2,3,4,5,6])">Lun a Sáb</button>
+      <button class="btn-txt" type="button" onclick="fDias([0,1,2,3,4,5,6])">Todos</button></span></div>`;
+  } else {
+    h += `<div class="form-fila"><span class="form-label">Fecha</span><input type="date" class="form-input" id="f-fecha" min="${T.hoy}" value="${esc(f.fecha)}" onchange="fCampo('fecha', this.value)"></div>`;
+  }
+  h += `<div class="form-fila"><span class="form-label">Turno</span>
+      <label class="chk"><input type="radio" name="f-turno" ${f.turno === 'manana' ? 'checked' : ''} onchange="fCampo('turno', 'manana')"> Mañana</label>
+      <label class="chk"><input type="radio" name="f-turno" ${f.turno === 'tarde' ? 'checked' : ''} onchange="fCampo('turno', 'tarde')"> Tarde</label></div>
+    <div class="form-fila"><span class="form-label">Hora</span>
+      <input type="time" class="form-input" id="f-hora" value="${esc(f.hora)}" oninput="fCampo('hora', this.value)" onchange="fCampo('hora', this.value)">
+      <button class="btn-txt" type="button" onclick="fCampo('hora', '');$('f-hora').value=''">Sin hora</button>
+      <span class="ayuda">Opcional. Si tiene hora, se marca cuando se acerca y cuando ya pasó.</span></div>
+    <div class="form-fila"><button class="btn btn-primary btn-chico" onclick="guardarTarea()">💾 Guardar</button>
+      <button class="btn btn-ghost btn-chico" onclick="cerrarFormulario()">Cancelar</button></div>`;
+  if (vieja) h += '<div class="ayuda" style="margin-top:10px;">Si le cambiás los días, los nuevos valen desde hoy; en el historial, los días anteriores quedan como estaban.</div>';
+  return h + '</div>';
+}
+async function guardarTarea() {
+  const f = T.form;
+  if (!f || !puedeEditar || T.ocupado) return;
+  const texto = String(f.texto || '').trim().replace(/[ \t]+/g, ' ');
+  if (!texto) { showToast('⚠️ Escribí qué hay que hacer', 'err'); $('f-texto') && $('f-texto').focus(); return; }
+  if (texto.length > 300) { showToast('⚠️ El texto es muy largo (hasta 300 letras)', 'err'); return; }
+  let dias = null, fecha = null;
+  if (f.tipo === 'semana') {
+    dias = SEMANA.filter(x => f.dias.includes(x));
+    if (!dias.length) { showToast('⚠️ Tildá al menos un día', 'err'); return; }
+  } else {
+    if (!esFecha(f.fecha)) { showToast('⚠️ Elegí la fecha', 'err'); return; }
+    if (f.fecha < T.hoy) { showToast('⚠️ Esa fecha ya pasó', 'err'); return; }
+    fecha = f.fecha;
+  }
+  const hora = String(f.hora || '').trim();
+  if (hora && !/^\d{2}:\d{2}$/.test(hora)) { showToast('⚠️ La hora no está bien escrita (por ejemplo: 20:15)', 'err'); return; }
+  const nueva = f.id === null;
+  T.ocupado = true;
+  try {
+    const r = await api('rpc/tareas_guardar', { method: 'POST', body: { p_agencia: AG(), p_id: f.id, p_texto: texto, p_turno: f.turno === 'tarde' ? 'tarde' : 'manana', p_hora: hora || null, p_dias: dias, p_fecha: fecha } });
+    if (!Array.isArray(r) || !r.length) throw Object.assign(new Error('No se guardó'), { code: 'sin-filas' });
+    T.form = null;
+    try { await recargarTareas(); } catch (e) { console.error(e); T.tareas = T.tareas.filter(x => x.id !== r[0].id).concat(r[0]); }
+    showToast(nueva ? '✅ Tarea agregada' : '✅ Tarea cambiada');
+    registrarActividad('Tareas', `${nueva ? 'Agregó' : 'Cambió'} la tarea: ${texto} (${fecha ? 'el ' + fechaCorta(fecha) : diasTexto(dias)}, ${nombreTurno(f.turno).toLowerCase()}${hora ? ', ' + hora : ''})`);
+  } catch (e) { errorGuardar(e); }
+  T.ocupado = false;
+  pintarLista();
+}
+async function borrarTarea(id) {
+  const t = T.tareas.find(x => x.id === id);
+  if (!t || !puedeEditar || T.ocupado) return;
+  const ok = await dialogo({ titulo: 'Sacar la tarea de la lista', texto: `${t.texto}\n(${t.fecha ? 'el ' + fechaCorta(t.fecha) : diasTexto(t.dias)}, ${nombreTurno(t.turno).toLowerCase()})\n\nDeja de aparecer desde hoy. En el historial, los días anteriores quedan como estaban.`, aceptar: 'Sacar', peligro: true });
+  if (!ok || T.ocupado) return;
+  T.ocupado = true;
+  try {
+    await api('rpc/tareas_borrar', { method: 'POST', body: { p_agencia: AG(), p_id: id } });
+    if (T.form && T.form.id === id) T.form = null;
+    try { await recargarTareas(); } catch (e) { console.error(e); T.tareas = T.tareas.filter(x => x.id !== id); }
+    showToast('🗑 Tarea sacada de la lista');
+    registrarActividad('Tareas', `Sacó la tarea: ${t.texto}`);
+  } catch (e) { errorGuardar(e); }
+  T.ocupado = false;
+  pintarLista();
+}
+// Subir o bajar: cambia de lugar con la de al lado (la que se ve en la lista); se guarda el orden de toda la lista
+async function mover(id, conId) {
+  if (!puedeEditar || T.ocupado || !conId) return;
+  const sem = listaSemanal();
+  const i = sem.findIndex(t => t.id === id), j = sem.findIndex(t => t.id === conId);
+  if (i < 0 || j < 0) return;
+  const nuevo = sem.slice();
+  [nuevo[i], nuevo[j]] = [nuevo[j], nuevo[i]];
+  // El orden va por turno: primero las de la mañana y después las de la tarde (como se ven)
+  const ids = nuevo.filter(t => t.turno !== 'tarde').concat(nuevo.filter(t => t.turno === 'tarde')).concat(listaFechas()).map(t => t.id);
+  T.ocupado = true;
+  try {
+    const n = await api('rpc/tareas_ordenar', { method: 'POST', body: { p_agencia: AG(), p_ids: ids } });
+    if (!n) throw Object.assign(new Error('No se guardó'), { code: 'sin-filas' });
+    ids.forEach((x, k) => { const t = T.tareas.find(y => y.id === x); if (t) t.orden = k + 1; });
+  } catch (e) { errorGuardar(e); }
+  T.ocupado = false;
+  pintarLista();
+}
+
+// =====================
+// HISTORIAL
+// =====================
+const H = { desde: null, hasta: null, filas: null, rango: '', cargando: false, error: null, token: 0 };
+const MAX_DIAS_HIST = 92;
+function hPreparar() {
+  if (!H.desde) { H.hasta = sumarDias(T.hoy, -1); H.desde = sumarDias(T.hoy, -7); }
+  $('h-desde').value = H.desde; $('h-hasta').value = H.hasta;
+  $('h-desde').max = $('h-hasta').max = T.hoy;
+  if (H.filas === null || H.rango !== H.desde + '|' + H.hasta) hBuscar(false);
+  else pintarHistorial();
+}
+function hRapido(n) {
+  H.hasta = sumarDias(T.hoy, -1); H.desde = sumarDias(T.hoy, -n);
+  $('h-desde').value = H.desde; $('h-hasta').value = H.hasta;
+  hBuscar(false);
+}
+function hCambiar() {
+  const d = $('h-desde').value, a = $('h-hasta').value;
+  if (!esFecha(d) || !esFecha(a)) { $('h-desde').value = H.desde; $('h-hasta').value = H.hasta; return; }
+  H.desde = d; H.hasta = a;
+  if (H.rango !== d + '|' + a) hBuscar(false); else pintarHistorial();
+}
+// Los tildes del período (de a 1000, que es lo que Supabase devuelve por vez)
+async function hBuscar(forzar) {
+  if (!T.cargado) return;
+  let { desde, hasta } = H;
+  if (hasta > T.hoy) hasta = H.hasta = T.hoy;
+  if (desde > hasta) { $('h-resultado').innerHTML = '<div class="aviso aviso-oro">La fecha "Desde" es después de "Hasta".</div>'; return; }
+  if (sumarDias(desde, MAX_DIAS_HIST - 1) < hasta) { $('h-resultado').innerHTML = `<div class="aviso aviso-oro">Elegí hasta ${MAX_DIAS_HIST} días por vez.</div>`; return; }
+  $('h-desde').value = desde; $('h-hasta').value = hasta;
+  if (forzar) { try { await recargarTareas(); } catch (e) { console.error(e); } }
+  const tok = ++H.token, ses = T.sesion;
+  $('h-resultado').innerHTML = '<div class="vacio">Buscando…</div>';
+  try {
+    let filas = [], desdeFila = 0;
+    while (true) {
+      const parte = await api(`tareas_hechas?agencia_id=eq.${agq()}&fecha=gte.${desde}&fecha=lte.${hasta}&select=*&order=fecha.asc,serie.asc&limit=1000&offset=${desdeFila}`);
+      if (tok !== H.token || ses !== T.sesion) return;
+      filas = filas.concat(parte || []);
+      if (!parte || parte.length < 1000) break;
+      desdeFila += 1000;
+    }
+    H.filas = filas; H.rango = desde + '|' + hasta; H.error = null;
+  } catch (e) {
+    if (tok !== H.token || ses !== T.sesion) return;
+    console.error(e);
+    $('h-resultado').innerHTML = `<div class="aviso aviso-rojo">No se pudo traer el historial (${esc(textoError(e))}). Tocá 🔄 Actualizar.</div>`;
+    return;
+  }
+  if (T.vista === 'historial') pintarHistorial();
+}
+function pintarHistorial() {
+  if (!H.filas) return;
+  const [desde, hasta] = H.rango.split('|');
+  const soloFaltas = $('h-solo-faltas').checked;
+  const porDia = {};
+  H.filas.forEach(x => { (porDia[x.fecha] || (porDia[x.fecha] = {}))[x.serie] = x; });
+  let dias = 0, total = 0, hechas = 0, h = '';
+  for (let f = hasta; f >= desde; f = sumarDias(f, -1)) {
+    const lista = tareasDelDia(f);
+    if (!lista.length) continue;
+    const hs = porDia[f] || {};
+    const n = lista.filter(t => hs[t.serie]).length;
+    dias++; total += lista.length; hechas += n;
+    const faltan = lista.filter(t => !hs[t.serie]);
+    if (soloFaltas && !faltan.length) continue;
+    const estado = n === lista.length ? '<span class="etiq etiq-verde">✔ todo hecho</span>'
+      : `<span class="etiq etiq-rojo">faltaron ${lista.length - n}</span>`;
+    h += `<div class="h-dia"><div class="h-cab"><b>${esc(fechaLarga(f))}${f === T.hoy ? ' (hoy, todavía en curso)' : ''}</b>
+      <span style="display:flex;gap:8px;align-items:center;"><span class="ayuda">${n} de ${lista.length} hechas</span>${estado}</span></div>`;
+    const filas = soloFaltas ? faltan : faltan.concat(lista.filter(t => hs[t.serie]));
+    filas.forEach(t => {
+      const x = hs[t.serie];
+      h += x
+        ? `<div class="h-fila ok"><span class="marca">✔</span><span>${esc(t.texto)} <small>· ${nombreTurno(t.turno)} · ${esc(x.hecha_por || '?')} a las ${horaDe(x.hecha_en)}</small></span></div>`
+        : `<div class="h-fila no"><span class="marca">✗</span><span>${esc(t.texto)} <small>· ${nombreTurno(t.turno)}${t.hora ? ' · ' + horaCorta(t.hora) : ''} · no se hizo</small></span></div>`;
+    });
+    h += '</div>';
+  }
+  const top = `<div class="tot-dos">
+      <div class="tot-caja"><div class="form-label">Hechas</div><div class="tot-grande" style="color:var(--ok);">${hechas} de ${total}</div>
+        <div class="ayuda">${dias === 1 ? 'en 1 día con tareas' : `en ${dias} días con tareas`}</div></div>
+      <div class="tot-caja"><div class="form-label">Faltaron</div><div class="tot-grande" style="color:${total - hechas ? 'var(--red)' : 'var(--text)'};">${total - hechas}</div>
+        <div class="ayuda">del ${esc(fechaCorta(desde))} al ${esc(fechaCorta(hasta))}</div></div>
+    </div>`;
+  $('h-resultado').innerHTML = !dias ? '<div class="vacio">No hay tareas en esas fechas (o todavía no estaba cargada la lista).</div>'
+    : top + (h || '<div class="vacio">No faltó nada en esas fechas. 🎉</div>');
+}
+
+
+// =====================
+// VENTANA PARA CONFIRMAR
+// =====================
+function dialogo({ titulo, texto, aceptar = 'Aceptar', peligro = false }) {
+  return new Promise(resolver => {
+    const fondo = $('modal'), ok = $('modal-aceptar'), no = $('modal-cancelar');
+    $('modal-titulo').textContent = titulo || '';
+    $('modal-texto').textContent = texto || '';
+    ok.textContent = aceptar;
+    ok.className = 'btn btn-chico ' + (peligro ? 'btn-danger' : 'btn-primary');
+    fondo.style.display = 'flex';
+    const cerrar = r => {
+      fondo.style.display = 'none';
+      ok.onclick = no.onclick = fondo.onclick = null;
+      document.removeEventListener('keydown', teclas);
+      resolver(r);
+    };
+    const teclas = ev => { if (ev.key === 'Escape') cerrar(false); };
+    ok.onclick = () => cerrar(true);
+    no.onclick = () => cerrar(false);
+    fondo.onclick = ev => { if (ev.target === fondo) cerrar(false); };
+    document.addEventListener('keydown', teclas);
+    setTimeout(() => ok.focus(), 30);
+  });
+}
+</script>
+</body>
+</html>
