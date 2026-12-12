@@ -426,6 +426,7 @@
         <div class="tab" onclick="setTabSuperadmin('programaciones', this)">🔢 Programaciones</div>
         <div class="tab" onclick="setTabSuperadmin('sorteos', this)">⚙️ Sorteos</div>
         <div class="tab" onclick="setTabSuperadmin('juegos', this)">🎰 Juegos</div>
+        <div class="tab" onclick="setTabSuperadmin('pagosquiniela', this)">🧾 Pagos Quiniela</div>
         <div class="tab" onclick="setTabSuperadmin('manual', this)">📖 Manual</div>
       </div>
 
@@ -1294,6 +1295,32 @@
           </div>
           <div id="juegos-form"></div>
           <div id="juegos-lista"><div style="color:var(--muted);font-size:13px;">Cargando…</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGOS DE LA QUINIELA (pestaña 🎰 Quiniela del Control) — solo superadmin -->
+    <div id="seccion-pagos-quiniela" style="display:none;">
+      <div style="margin-top:32px;margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;">🧾 Pagos de la Quiniela</div>
+        <span style="background:rgba(124,58,237,0.2);color:#a78bfa;border:1px solid rgba(124,58,237,0.3);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;">SOLO SUPERADMIN</span>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div style="font-size:13px;color:rgba(255,255,255,0.7);margin-bottom:14px;line-height:1.6;">
+            Con esto, la pestaña <b>🎰 Quiniela</b> del Control calcula el premio de un ticket. Cada renglón dice cuánto paga una jugada por cada $1:
+            <b>paga</b> dividido <b>divide</b> (por ejemplo, 2 cifras a los 3: 70 dividido 3). La cuenta se hace exacta, como la máquina; el redondeo
+            al centavo es solo al final. Si un renglón tiene un sorteo, vale solo para ese sorteo y manda sobre el de "Todos los sorteos".
+          </div>
+          <div style="font-weight:700;font-size:14px;margin-bottom:8px;">¿Cuándo se puede controlar un ticket?</div>
+          <div id="pq-espera" style="display:flex;flex-direction:column;gap:8px;font-size:13px;margin-bottom:18px;"><span style="color:var(--muted);">Cargando…</span></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <button class="btn btn-primary" style="width:auto;padding:9px 18px;font-size:13px;" onclick="pqNuevo('cifras')" id="btn-pq-nuevo">➕ Agregar renglón</button>
+            <button class="btn btn-primary" style="width:auto;padding:9px 18px;font-size:13px;" onclick="pqNuevo('redoblona')" id="btn-pq-nueva-red">➕ Agregar redoblona</button>
+            <button class="btn btn-ghost" style="padding:9px 16px;font-size:13px;" onclick="pqCargar()">🔄 Actualizar</button>
+          </div>
+          <div id="pq-form"></div>
+          <div id="pq-lista"><div style="color:var(--muted);font-size:13px;">Cargando…</div></div>
         </div>
       </div>
     </div>
@@ -3417,6 +3444,7 @@ async function login() {
       puede_editar_fijas: rolData[0].puede_editar_fijas === true,
       puede_ver_tareas: rolData[0].puede_ver_tareas === true,
       puede_editar_tareas: rolData[0].puede_editar_tareas === true,
+      puede_usar_quiniela: rolData[0].puede_usar_quiniela === true,
       email: email,
       token: data.access_token,
       refreshToken: data.refresh_token
@@ -3441,9 +3469,9 @@ async function login() {
       (usuarioActual.rol === 'superadmin' || usuarioActual.puede_ver_estimulos) ? 'inline-block' : 'none';
     document.getElementById('btn-ir-tarjetas').style.display =
       (usuarioActual.rol === 'superadmin' || usuarioActual.puede_ver_tarjetas || usuarioActual.puede_editar_tarjetas) ? 'inline-block' : 'none';
-    // Control: el Superadmin y los de nivel 2 con el permiso
+    // Control: el Superadmin y los de nivel 2 con el permiso de Control o el de Quiniela (pestaña 🎰 Quiniela)
     document.getElementById('btn-ir-control').style.display =
-      (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && (usuarioActual.puede_ver_control || usuarioActual.puede_editar_control))) ? 'inline-block' : 'none';
+      (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && (usuarioActual.puede_ver_control || usuarioActual.puede_editar_control || usuarioActual.puede_usar_quiniela))) ? 'inline-block' : 'none';
     // Fijas: el Superadmin y los de nivel 2 con el permiso
     document.getElementById('btn-ir-fijas').style.display =
       (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && (usuarioActual.puede_ver_fijas || usuarioActual.puede_editar_fijas))) ? 'inline-block' : 'none';
@@ -5070,6 +5098,7 @@ async function cargarSubagencias() {
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Control</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Fijas</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Tareas</th>
+            <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Quiniela</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">URL Smart TV</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Acciones</th>
           </tr>
@@ -5271,6 +5300,19 @@ async function cargarSubagencias() {
                       <span style="font-size:11px;color:var(--muted);">Editar</span>
                     </label>
                   </div>
+                ` : `
+                  <span style="font-size:11px;color:var(--muted);opacity:.6;">— No disponible (Nivel 1)</span>
+                `}
+              </td>
+              <td style="padding:12px 10px;">
+                ${r.rol === 'admin' ? `
+                  <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;"
+                    title="Cargar un ticket de Quiniela y ver si tiene premio (pestaña 🎰 Quiniela del Control)">
+                    <input type="checkbox" ${r.puede_usar_quiniela ? 'checked' : ''}
+                      onchange="toggleQuiniela('${r.user_id}', ${r.puede_usar_quiniela === true})"
+                      style="width:18px;height:18px;cursor:pointer;accent-color:var(--gold);">
+                    <span style="font-size:11px;color:var(--muted);">Usar</span>
+                  </label>
                 ` : `
                   <span style="font-size:11px;color:var(--muted);opacity:.6;">— No disponible (Nivel 1)</span>
                 `}
@@ -5649,6 +5691,33 @@ async function toggleTareas(user_id, cual, actual) {
     } else {
       // Si todavía no se corrió migracion_tareas.sql, la columna no existe
       showToast(res.status === 400 ? 'Falta correr migracion_tareas.sql en Supabase' : 'Error al cambiar el permiso', 'err');
+    }
+    cargarSubagencias();
+  } catch(e) { showToast('Error','err'); cargarSubagencias(); }
+}
+
+// Quiniela (pestaña 🎰 Quiniela del Control): un solo permiso, para cargar un ticket y ver si tiene premio.
+// La tabla de pagos la cambia solo el Superadmin (Super Admin → 🧾 Pagos Quiniela).
+async function toggleQuiniela(user_id, actual) {
+  const nuevoEstado = !actual;
+  try {
+    const res = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${user_id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${usuarioActual.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ puede_usar_quiniela: nuevoEstado })
+      }
+    );
+    if (res.ok) {
+      showToast(nuevoEstado ? '✅ Quiniela: puede controlar tickets' : '🚫 Permiso de Quiniela deshabilitado', 'ok');
+    } else {
+      // Si todavía no se corrió migracion_quiniela.sql, la columna no existe
+      showToast(res.status === 400 ? 'Falta correr migracion_quiniela.sql en Supabase' : 'Error al cambiar el permiso', 'err');
     }
     cargarSubagencias();
   } catch(e) { showToast('Error','err'); cargarSubagencias(); }
@@ -6778,6 +6847,7 @@ const PANELES_SUPERADMIN = {
   programaciones: 'seccion-programaciones',
   sorteos: 'seccion-config',
   juegos: 'seccion-juegos',
+  pagosquiniela: 'seccion-pagos-quiniela',
   manual: 'seccion-manual'
 };
 
@@ -6789,6 +6859,7 @@ function setTabSuperadmin(nombre, el) {
   });
   if (nombre === 'visual') { actualizarPreviewVisualPanel(); cargarAgenciasEnSelectorUnaVez(); }
   if (nombre === 'juegos') juegosCargar();
+  if (nombre === 'pagosquiniela') pqCargar();
 }
 
 // =====================
@@ -7051,6 +7122,224 @@ async function juegoBorrar(id) {
   } catch (e) { console.error(e); showToast('❌ No se borró: ' + juegosError(e), 'err'); }
   JUE.ocupado = false;
   juegosPintar();
+}
+
+// =====================
+// SUPERADMIN → 🧾 PAGOS DE LA QUINIELA (con esta tabla, la pestaña 🎰 Quiniela del Control calcula los premios)
+// =====================
+// Cada renglón: cuánto paga una jugada por cada $1, como "paga" dividido "divide" (la cuenta se hace exacta).
+// tipo 'cifras': un número de 1 a 4 cifras "a los N" (N = 1: a la cabeza). tipo 'redoblona': dos números de 2 cifras,
+// el 1.º a los N y el 2.º a los N2. Con sorteo vacío vale para todos; con un sorteo, solo para ese (y manda sobre el otro).
+const PQ = { lista: [], espera: 'todas', cargado: false, form: null, ocupado: false };
+const PQ_SORTEOS = [['', 'Todos los sorteos'], ['previa', 'Previa'], ['primera', 'Primera'], ['matutina', 'Matutina'], ['vespertina', 'Vespertina'], ['nocturna', 'Nocturna']];
+const pqNombreSorteo = v => (PQ_SORTEOS.find(([k]) => k === (v || '')) || ['', v])[1];
+const pqUbic = u => (Number(u) === 1 ? 'a la cabeza' : `a los ${u}`);
+function pqJugada(r) {
+  return r.tipo === 'redoblona' ? `Redoblona: 1.º ${pqUbic(r.ubicacion)} y 2.º ${pqUbic(r.ubicacion2)}`
+    : `${r.cifras} ${Number(r.cifras) === 1 ? 'cifra' : 'cifras'} ${pqUbic(r.ubicacion)}`;
+}
+// Lo que paga por cada $1, para mostrar (con "…" si la división no termina)
+function pqVeces(paga, divide) {
+  const v = Number(paga) / Number(divide);
+  if (!Number.isFinite(v)) return '—';
+  const exacto = Math.abs(v * 10000 - Math.round(v * 10000)) < 1e-6;
+  return v.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 4 }) + (exacto ? '' : '…');
+}
+const pqNum = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 6 });
+// "23,40" / "23.4" / "3.500" / "3500" → texto con punto decimal (hasta 6 decimales), o null si no es un número
+function pqLeerNumero(txt) {
+  let t = String(txt == null ? '' : txt).trim().replace(/\s+/g, '').replace(/^\$/, '');
+  if (!t) return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  if (!/^\d+(\.\d{1,6})?$/.test(t)) return null;
+  return t.replace(/^0+(?=\d)/, '');
+}
+function pqError(e) {
+  if (!e) return 'error desconocido';
+  if (e.status === 404 || ['42P01', 'PGRST205', '42703'].includes(e.code)) return 'falta correr migracion_quiniela.sql en Supabase';
+  if (e.code === '23505') return 'ya hay un renglón igual (misma jugada y mismo sorteo): cambiá ese';
+  if (e.code === '23514') return 'algún dato no es válido';
+  if (e.code === '42501' || e.status === 403) return 'solo el Superadmin puede cambiar la tabla de pagos';
+  if (e instanceof TypeError) return 'sin conexión';
+  return e.message || 'error desconocido';
+}
+async function pqCargar() {
+  if (!usuarioActual || usuarioActual.rol !== 'superadmin') return;
+  const cont = document.getElementById('pq-lista');
+  cont.innerHTML = '<div style="color:var(--muted);font-size:13px;">Cargando…</div>';
+  try {
+    const [lista, cfg] = await Promise.all([juegosApi('quiniela_pagos?select=*&order=id.asc'), juegosApi('quiniela_config?select=*&id=eq.1')]);
+    PQ.lista = lista || [];
+    PQ.espera = cfg && cfg[0] && cfg[0].espera === 'quiniela' ? 'quiniela' : 'todas';
+    PQ.cargado = true;
+  } catch (e) {
+    console.error(e);
+    PQ.cargado = false;
+    cont.innerHTML = `<div style="color:var(--red);font-size:13px;">No se pudo traer la tabla de pagos: ${escJ(pqError(e))}.</div>`;
+    document.getElementById('pq-espera').innerHTML = '';
+    document.getElementById('pq-form').innerHTML = '';
+    ['btn-pq-nuevo', 'btn-pq-nueva-red'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+    return;
+  }
+  ['btn-pq-nuevo', 'btn-pq-nueva-red'].forEach(id => { document.getElementById(id).style.display = ''; });
+  pqPintar();
+}
+function pqOrden(a, b) {
+  const so = x => PQ_SORTEOS.findIndex(([k]) => k === (x.sorteo || ''));
+  if (a.tipo !== b.tipo) return a.tipo === 'cifras' ? -1 : 1;
+  return (Number(b.cifras) || 0) - (Number(a.cifras) || 0) || so(a) - so(b) || a.ubicacion - b.ubicacion || (a.ubicacion2 || 0) - (b.ubicacion2 || 0) || a.id - b.id;
+}
+function pqPintar() {
+  const radio = (v, html) => `<label style="display:flex;gap:8px;align-items:center;cursor:pointer;"><input type="radio" name="pq-espera" id="pq-espera-${v}" ${PQ.espera === v ? 'checked' : ''} onchange="pqEspera('${v}')" style="width:17px;height:17px;accent-color:var(--gold);"> <span>${html}</span></label>`;
+  document.getElementById('pq-espera').innerHTML =
+    radio('todas', 'Cuando están completas <b>todas las quinielas</b> del sorteo (lo ideal)') +
+    radio('quiniela', '<b>Cada quiniela</b> apenas está completa (de las que faltan, avisa que hay que esperar)');
+  document.getElementById('pq-form').innerHTML = PQ.form && PQ.form.nuevo ? pqFormulario() : '';
+  const cont = document.getElementById('pq-lista');
+  if (!PQ.lista.length) { cont.innerHTML = '<div style="color:var(--muted);font-size:13px;">La tabla de pagos está vacía: sin renglones, no se puede controlar ningún ticket.</div>'; return; }
+  const th = t => `<th style="padding:8px 10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;white-space:nowrap;">${t}</th>`;
+  const grupo = (titulo, filas) => !filas.length ? '' : `<div style="font-weight:700;font-size:14px;margin:16px 0 6px;">${titulo}</div>
+    <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;">
+      <thead><tr style="border-bottom:1px solid var(--border);">${th('Jugada')}${th('Sorteo')}${th('Paga')}${th('Divide')}${th('Por cada $1')}${th('')}</tr></thead>
+      <tbody>${filas.map(r => (PQ.form && !PQ.form.nuevo && PQ.form.id === r.id)
+        ? `<tr><td colspan="6" style="padding:6px 0;">${pqFormulario()}</td></tr>`
+        : `<tr id="pq-fila-${r.id}" style="border-bottom:1px solid rgba(255,255,255,0.04);${r.sorteo ? 'color:var(--gold);' : ''}">
+          <td style="padding:8px 10px;white-space:nowrap;">${escJ(pqJugada(r))}</td>
+          <td style="padding:8px 10px;white-space:nowrap;">${escJ(pqNombreSorteo(r.sorteo))}</td>
+          <td style="padding:8px 10px;font-family:'JetBrains Mono',monospace;">${pqNum(r.paga)}</td>
+          <td style="padding:8px 10px;font-family:'JetBrains Mono',monospace;">${pqNum(r.divide)}</td>
+          <td style="padding:8px 10px;font-family:'JetBrains Mono',monospace;font-weight:700;">${pqVeces(r.paga, r.divide)}</td>
+          <td style="padding:6px 10px;white-space:nowrap;text-align:right;">
+            <button class="btn btn-ghost" style="padding:5px 10px;font-size:12px;" onclick="pqEditar(${r.id})">✏️ Cambiar</button>
+            <button class="btn btn-ghost" style="padding:5px 9px;font-size:12px;" title="Borrar este renglón" onclick="pqBorrar(${r.id})">🗑</button>
+          </td></tr>`).join('')}</tbody></table></div>`;
+  const orden = PQ.lista.slice().sort(pqOrden);
+  cont.innerHTML = [4, 3, 2, 1].map(c => grupo(`${c} ${c === 1 ? 'cifra' : 'cifras'}`, orden.filter(r => r.tipo === 'cifras' && Number(r.cifras) === c))).join('')
+    + grupo('Redoblona (dos números de 2 cifras)', orden.filter(r => r.tipo === 'redoblona'))
+    + `<div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;">En dorado: los renglones de un solo sorteo (mandan sobre los de "Todos los sorteos"). Una jugada que no está en la tabla no se puede controlar: la pestaña 🎰 Quiniela lo avisa.</div>`;
+}
+function pqNuevo(tipo) {
+  if (!PQ.cargado || PQ.ocupado) return;
+  PQ.form = tipo === 'redoblona'
+    ? { nuevo: true, tipo, cifras: '', ubicacion: '1', ubicacion2: '5', sorteo: '', paga: '4900', divide: '' }
+    : { nuevo: true, tipo, cifras: '2', ubicacion: '1', ubicacion2: '', sorteo: '', paga: '', divide: '' };
+  pqPintar();
+  const el = document.getElementById(tipo === 'redoblona' ? 'pq-ubic' : 'pq-cifras'); if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+function pqEditar(id) {
+  const r = PQ.lista.find(x => x.id === id);
+  if (!r || PQ.ocupado) return;
+  PQ.form = { nuevo: false, id: r.id, tipo: r.tipo, cifras: r.cifras == null ? '' : String(r.cifras), ubicacion: String(r.ubicacion),
+    ubicacion2: r.ubicacion2 == null ? '' : String(r.ubicacion2), sorteo: r.sorteo || '',
+    paga: String(r.paga).replace('.', ','), divide: String(r.divide).replace('.', ',') };
+  pqPintar();
+  const el = document.getElementById('pq-paga'); if (el) el.focus();
+}
+function pqCampo(k, v) {
+  if (!PQ.form) return;
+  PQ.form[k] = v;
+  const el = document.getElementById('pq-veces');
+  if (el) {
+    const p = pqLeerNumero(PQ.form.paga), d = pqLeerNumero(PQ.form.divide);
+    el.textContent = p && d && Number(d) > 0 ? `= ${pqVeces(p, d)} por cada $1` : '';
+  }
+}
+function pqFormulario() {
+  const f = PQ.form, red = f.tipo === 'redoblona';
+  const lab = t => `<label class="form-label" style="margin-top:10px;">${t}</label>`;
+  const col = (t, html, w) => `<div style="flex:0 1 ${w};min-width:90px;">${lab(t)}${html}</div>`;
+  const inp = (id, k, extra = '') => `<input class="form-input" id="${id}" value="${escJ(f[k])}" oninput="pqCampo('${k}', this.value)" ${extra}>`;
+  const ubic = (id, k) => `<select class="form-input" id="${id}" onchange="pqCampo('${k}', this.value)">${Array.from({ length: 20 }, (_, i) => i + 1)
+    .map(u => `<option value="${u}" ${String(u) === String(f[k]) ? 'selected' : ''}>${u === 1 ? '1 (a la cabeza)' : 'a los ' + u}</option>`).join('')}</select>`;
+  const p = pqLeerNumero(f.paga), d = pqLeerNumero(f.divide);
+  let h = `<div class="card" style="border-color:rgba(240,180,41,.5);margin:6px 0 12px;"><div class="card-body">
+    <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${f.nuevo ? (red ? '➕ Redoblona nueva' : '➕ Renglón nuevo') : '✏️ Cambiar renglón'}</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">`;
+  if (red) h += col('1.º número', ubic('pq-ubic', 'ubicacion'), '160px') + col('2.º número', ubic('pq-ubic2', 'ubicacion2'), '160px');
+  else h += col('Cifras', `<select class="form-input" id="pq-cifras" onchange="pqCampo('cifras', this.value)">${[4, 3, 2, 1].map(c => `<option value="${c}" ${String(c) === String(f.cifras) ? 'selected' : ''}>${c} ${c === 1 ? 'cifra' : 'cifras'}</option>`).join('')}</select>`, '130px')
+    + col('Ubicación', ubic('pq-ubic', 'ubicacion'), '160px');
+  h += col('Sorteo', `<select class="form-input" id="pq-sorteo" onchange="pqCampo('sorteo', this.value)">${PQ_SORTEOS.map(([k, n]) => `<option value="${k}" ${k === f.sorteo ? 'selected' : ''}>${n}</option>`).join('')}</select>`, '180px')
+    + col('Paga', inp('pq-paga', 'paga', `inputmode="decimal" maxlength="16" placeholder="${red ? 'Ej.: 4900' : 'Ej.: 70'}"`), '120px')
+    + col('Dividido', inp('pq-divide', 'divide', `inputmode="decimal" maxlength="16" placeholder="Ej.: ${red ? '50' : '3'}"`), '120px')
+    + `<div style="flex:1 1 160px;padding-bottom:10px;font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--gold);" id="pq-veces">${p && d && Number(d) > 0 ? `= ${pqVeces(p, d)} por cada $1` : ''}</div>`;
+  h += `</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;">${red
+      ? 'Redoblona: 70 × 70 = 4900, dividido las dos ubicaciones (por ejemplo, a la cabeza y a los 5: 4900 dividido 5 = 980). A la cabeza y a los 20 es dividido 19.'
+      : 'A la cabeza: dividido 1. A los premios: lo de la cabeza dividido la ubicación (por ejemplo, 2 cifras a los 3: 70 dividido 3).'}</div>
+    <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;">
+      <button class="btn btn-primary" style="width:auto;padding:9px 22px;font-size:13px;" onclick="pqGuardar()">💾 Guardar</button>
+      <button class="btn btn-ghost" style="padding:9px 18px;font-size:13px;" onclick="PQ.form=null;pqPintar()">Cancelar</button></div>
+  </div></div>`;
+  return h;
+}
+// Revisa lo escrito (igual que la base) y arma la fila. Devuelve { fila } o { error }.
+function pqArmar(f) {
+  const red = f.tipo === 'redoblona';
+  const entero = (v, a, b) => (/^\d{1,2}$/.test(String(v)) && Number(v) >= a && Number(v) <= b ? Number(v) : NaN);
+  const cifras = red ? null : entero(f.cifras, 1, 4);
+  const u1 = entero(f.ubicacion, 1, 20), u2 = red ? entero(f.ubicacion2, 1, 20) : null;
+  if (!red && Number.isNaN(cifras)) return { error: 'elegí cuántas cifras' };
+  if (Number.isNaN(u1) || (red && Number.isNaN(u2))) return { error: 'la ubicación va de 1 (a la cabeza) a 20' };
+  if (red && u1 > u2) return { error: 'el 1.º número va en la ubicación más chica (por ejemplo, a la cabeza y a los 5)' };
+  const sorteo = PQ_SORTEOS.some(([k]) => k === f.sorteo) ? (f.sorteo || null) : null;
+  const paga = pqLeerNumero(f.paga), divide = pqLeerNumero(f.divide);
+  if (!paga || Number(paga) <= 0) return { error: 'escribí cuánto paga (un número mayor que 0; con coma para los decimales)' };
+  if (!divide || Number(divide) <= 0) return { error: 'escribí por cuánto se divide (un número mayor que 0; si no se divide, 1)' };
+  if (Number(paga) > 1000000 || Number(divide) > 1000000) return { error: 'el número es demasiado grande' };
+  const igual = PQ.lista.find(r => r.id !== f.id && r.tipo === f.tipo && (Number(r.cifras) || 0) === (cifras || 0)
+    && Number(r.ubicacion) === u1 && (Number(r.ubicacion2) || 0) === (u2 || 0) && (r.sorteo || null) === sorteo);
+  if (igual) return { error: `ya está "${pqJugada(igual)}" (${pqNombreSorteo(igual.sorteo)}): cambiá ese renglón` };
+  return { fila: { tipo: f.tipo, cifras, ubicacion: u1, ubicacion2: u2, sorteo, paga, divide,
+    actualizado_por: usuarioActual.nombre, actualizado_en: new Date().toISOString() } };
+}
+async function pqGuardar() {
+  const f = PQ.form;
+  if (!f || PQ.ocupado) return;
+  const r = pqArmar(f);
+  if (r.error) { showToast('⚠️ No se guardó: ' + r.error, 'err'); return; }
+  PQ.ocupado = true;
+  try {
+    const res = f.nuevo ? await juegosApi('quiniela_pagos', 'POST', [r.fila])
+      : await juegosApi(`quiniela_pagos?id=eq.${Number(f.id)}`, 'PATCH', r.fila);
+    if (!Array.isArray(res) || !res.length) throw Object.assign(new Error('No se guardó'), { code: '42501' });
+    const x = res[0];
+    PQ.lista = PQ.lista.filter(y => y.id !== x.id).concat(x);
+    PQ.form = null;
+    showToast(`✅ ${pqJugada(x)} (${pqNombreSorteo(x.sorteo)}): paga ${pqVeces(x.paga, x.divide)} por cada $1`);
+    registrarActividad('Pagos Quiniela', `${f.nuevo ? 'Agregó' : 'Cambió'}: ${pqJugada(x)} (${pqNombreSorteo(x.sorteo)}) = ${x.paga} ÷ ${x.divide}`);
+  } catch (e) { console.error(e); showToast('❌ No se guardó: ' + pqError(e), 'err'); }
+  PQ.ocupado = false;
+  pqPintar();
+}
+async function pqBorrar(id) {
+  const r = PQ.lista.find(x => x.id === id);
+  if (!r || PQ.ocupado) return;
+  if (!confirm(`¿Borrar "${pqJugada(r)}" (${pqNombreSorteo(r.sorteo)})?\n\nSin este renglón, esa jugada no se puede controlar${r.sorteo ? ' en ese sorteo (si hay uno de "Todos los sorteos", vale ese)' : ''}.`)) return;
+  PQ.ocupado = true;
+  try {
+    const res = await juegosApi(`quiniela_pagos?id=eq.${Number(id)}`, 'DELETE', undefined);
+    if (!Array.isArray(res) || !res.length) throw Object.assign(new Error('No se borró'), { code: '42501' });
+    PQ.lista = PQ.lista.filter(x => x.id !== id);
+    if (PQ.form && PQ.form.id === id) PQ.form = null;
+    showToast(`🗑 Borrado: ${pqJugada(r)} (${pqNombreSorteo(r.sorteo)})`);
+    registrarActividad('Pagos Quiniela', `Borró: ${pqJugada(r)} (${pqNombreSorteo(r.sorteo)})`);
+  } catch (e) { console.error(e); showToast('❌ No se borró: ' + pqError(e), 'err'); }
+  PQ.ocupado = false;
+  pqPintar();
+}
+async function pqEspera(v) {
+  if (!PQ.cargado || PQ.ocupado || v === PQ.espera) return;
+  PQ.ocupado = true;
+  try {
+    const res = await juegosApi('quiniela_config?id=eq.1', 'PATCH', { espera: v, actualizado_por: usuarioActual.nombre, actualizado_en: new Date().toISOString() });
+    if (!Array.isArray(res) || !res.length) throw Object.assign(new Error('No se guardó'), { code: '42501' });
+    PQ.espera = res[0].espera;
+    showToast(PQ.espera === 'todas' ? '✅ Se controla cuando están completas todas las quinielas' : '✅ Se controla cada quiniela apenas está completa');
+    registrarActividad('Pagos Quiniela', `Cuándo controlar: ${PQ.espera === 'todas' ? 'todas las quinielas completas' : 'cada quiniela completa'}`);
+  } catch (e) { console.error(e); showToast('❌ No se guardó: ' + pqError(e), 'err'); }
+  PQ.ocupado = false;
+  pqPintar();
 }
 
 // Superadmin → Visual → "Actualizar la TV ahora": guarda una marca nueva ('recargar-tv') en la
