@@ -234,6 +234,8 @@
       <a href="estimulos.html" id="btn-ir-estimulos" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">🎁 Recibos Estímulo</a>
       <a href="tarjetasnavidenas.html" id="btn-ir-tarjetas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">🎄 Tarjetas Navideñas</a>
       <a href="control.html" id="btn-ir-control" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">🧾 Control</a>
+      <a href="fijas.html" id="btn-ir-fijas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">📌 Fijas</a>
+      <a href="tareas.html" id="btn-ir-tareas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">📋 Tareas</a>
       <button class="btn btn-ghost" onclick="abrirManual()" style="padding:7px 14px;font-size:13px;">📖 Manual</button>
       <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
     </div>
@@ -423,6 +425,7 @@
         <div class="tab" onclick="setTabSuperadmin('visual', this)">🎨 Visual</div>
         <div class="tab" onclick="setTabSuperadmin('programaciones', this)">🔢 Programaciones</div>
         <div class="tab" onclick="setTabSuperadmin('sorteos', this)">⚙️ Sorteos</div>
+        <div class="tab" onclick="setTabSuperadmin('juegos', this)">🎰 Juegos</div>
         <div class="tab" onclick="setTabSuperadmin('manual', this)">📖 Manual</div>
       </div>
 
@@ -1268,6 +1271,29 @@
               <span id="manual-guardado-info" style="font-size:12px;color:var(--muted);"></span>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JUEGOS (los de 📌 Fijas: una pestaña por juego) — solo superadmin -->
+    <div id="seccion-juegos" style="display:none;">
+      <div style="margin-top:32px;margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;">🎰 Juegos</div>
+        <span style="background:rgba(124,58,237,0.2);color:#a78bfa;border:1px solid rgba(124,58,237,0.3);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;">SOLO SUPERADMIN</span>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div style="font-size:13px;color:rgba(255,255,255,0.7);margin-bottom:14px;line-height:1.6;">
+            Los juegos de <b>📌 Fijas</b>: cada juego activo tiene su pestaña ahí. Si Lotería Chaqueña saca un juego nuevo, agregalo acá;
+            si deja de venderse, desactivalo (no se borra nada de lo cargado: deja de verse). Si cambiás los días o los números de un juego,
+            las jugadas que ya están cargadas quedan como están; las nuevas se revisan con los datos nuevos.
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <button class="btn btn-primary" style="width:auto;padding:9px 18px;font-size:13px;" onclick="juegoNuevo()" id="btn-juego-nuevo">➕ Agregar juego</button>
+            <button class="btn btn-ghost" style="padding:9px 16px;font-size:13px;" onclick="juegosCargar()">🔄 Actualizar</button>
+          </div>
+          <div id="juegos-form"></div>
+          <div id="juegos-lista"><div style="color:var(--muted);font-size:13px;">Cargando…</div></div>
         </div>
       </div>
     </div>
@@ -3387,6 +3413,10 @@ async function login() {
       puede_editar_tarjetas: rolData[0].puede_editar_tarjetas === true,
       puede_ver_control: rolData[0].puede_ver_control === true,
       puede_editar_control: rolData[0].puede_editar_control === true,
+      puede_ver_fijas: rolData[0].puede_ver_fijas === true,
+      puede_editar_fijas: rolData[0].puede_editar_fijas === true,
+      puede_ver_tareas: rolData[0].puede_ver_tareas === true,
+      puede_editar_tareas: rolData[0].puede_editar_tareas === true,
       email: email,
       token: data.access_token,
       refreshToken: data.refresh_token
@@ -3414,6 +3444,12 @@ async function login() {
     // Control: el Superadmin y los de nivel 2 con el permiso
     document.getElementById('btn-ir-control').style.display =
       (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && (usuarioActual.puede_ver_control || usuarioActual.puede_editar_control))) ? 'inline-block' : 'none';
+    // Fijas: el Superadmin y los de nivel 2 con el permiso
+    document.getElementById('btn-ir-fijas').style.display =
+      (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && (usuarioActual.puede_ver_fijas || usuarioActual.puede_editar_fijas))) ? 'inline-block' : 'none';
+    // Tareas: el Superadmin y los de nivel 2 con el permiso
+    document.getElementById('btn-ir-tareas').style.display =
+      (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && (usuarioActual.puede_ver_tareas || usuarioActual.puede_editar_tareas))) ? 'inline-block' : 'none';
     document.getElementById('btn-ir-tablero').style.display = 'inline-block';
     configurarLinkTablero(usuarioActual.agencia_id);
     document.getElementById('login-error').style.display = 'none';
@@ -5032,6 +5068,8 @@ async function cargarSubagencias() {
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Recibos Estímulo</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Tarjetas Navideñas</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Control</th>
+            <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Fijas</th>
+            <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Tareas</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">URL Smart TV</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Acciones</th>
           </tr>
@@ -5187,6 +5225,48 @@ async function cargarSubagencias() {
                     <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;">
                       <input type="checkbox" ${r.puede_editar_control ? 'checked' : ''}
                         onchange="toggleControl('${r.user_id}', 'editar', ${r.puede_editar_control === true})"
+                        style="width:18px;height:18px;cursor:pointer;accent-color:var(--gold);">
+                      <span style="font-size:11px;color:var(--muted);">Editar</span>
+                    </label>
+                  </div>
+                ` : `
+                  <span style="font-size:11px;color:var(--muted);opacity:.6;">— No disponible (Nivel 1)</span>
+                `}
+              </td>
+              <td style="padding:12px 10px;">
+                ${r.rol === 'admin' ? `
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    <label style="display:inline-flex;align-items:center;gap:8px;cursor:${r.puede_editar_fijas ? 'default' : 'pointer'};white-space:nowrap;"
+                      title="${r.puede_editar_fijas ? 'Editar ya incluye ver' : ''}">
+                      <input type="checkbox" ${(r.puede_ver_fijas || r.puede_editar_fijas) ? 'checked' : ''} ${r.puede_editar_fijas ? 'disabled' : ''}
+                        onchange="toggleFijas('${r.user_id}', 'ver', ${r.puede_ver_fijas === true})"
+                        style="width:18px;height:18px;cursor:inherit;accent-color:var(--gold);">
+                      <span style="font-size:11px;color:var(--muted);">Ver</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;">
+                      <input type="checkbox" ${r.puede_editar_fijas ? 'checked' : ''}
+                        onchange="toggleFijas('${r.user_id}', 'editar', ${r.puede_editar_fijas === true})"
+                        style="width:18px;height:18px;cursor:pointer;accent-color:var(--gold);">
+                      <span style="font-size:11px;color:var(--muted);">Editar</span>
+                    </label>
+                  </div>
+                ` : `
+                  <span style="font-size:11px;color:var(--muted);opacity:.6;">— No disponible (Nivel 1)</span>
+                `}
+              </td>
+              <td style="padding:12px 10px;">
+                ${r.rol === 'admin' ? `
+                  <div style="display:flex;flex-direction:column;gap:6px;">
+                    <label style="display:inline-flex;align-items:center;gap:8px;cursor:${r.puede_editar_tareas ? 'default' : 'pointer'};white-space:nowrap;"
+                      title="${r.puede_editar_tareas ? 'Editar ya incluye ver' : ''}">
+                      <input type="checkbox" ${(r.puede_ver_tareas || r.puede_editar_tareas) ? 'checked' : ''} ${r.puede_editar_tareas ? 'disabled' : ''}
+                        onchange="toggleTareas('${r.user_id}', 'ver', ${r.puede_ver_tareas === true})"
+                        style="width:18px;height:18px;cursor:inherit;accent-color:var(--gold);">
+                      <span style="font-size:11px;color:var(--muted);">Ver</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;">
+                      <input type="checkbox" ${r.puede_editar_tareas ? 'checked' : ''}
+                        onchange="toggleTareas('${r.user_id}', 'editar', ${r.puede_editar_tareas === true})"
                         style="width:18px;height:18px;cursor:pointer;accent-color:var(--gold);">
                       <span style="font-size:11px;color:var(--muted);">Editar</span>
                     </label>
@@ -5505,6 +5585,70 @@ async function toggleControl(user_id, cual, actual) {
     } else {
       // Si todavía no se corrió migracion_control.sql, la columna no existe
       showToast(res.status === 400 ? 'Falta correr el SQL del Control en Supabase' : 'Error al cambiar el permiso', 'err');
+    }
+    cargarSubagencias();
+  } catch(e) { showToast('Error','err'); cargarSubagencias(); }
+}
+
+// Fijas (fijas.html): dos permisos, igual que Control. "Editar" incluye "ver": al darlo, se marcan los dos;
+// al sacarlo, queda "ver" (para sacar todo, después se destilda ese).
+async function toggleFijas(user_id, cual, actual) {
+  const nuevoEstado = !actual;
+  const cambios = cual === 'editar'
+    ? (nuevoEstado ? { puede_editar_fijas: true, puede_ver_fijas: true } : { puede_editar_fijas: false })
+    : { puede_ver_fijas: nuevoEstado };
+  try {
+    const res = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${user_id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${usuarioActual.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(cambios)
+      }
+    );
+    if (res.ok) {
+      showToast(cual === 'editar'
+        ? (nuevoEstado ? '✅ Fijas: puede editar (y ver)' : '🚫 Ya no puede editar Fijas (sigue pudiendo ver)')
+        : (nuevoEstado ? '✅ Fijas: puede ver' : '🚫 Permiso de Fijas deshabilitado'), 'ok');
+    } else {
+      // Si todavía no se corrió migracion_jugadas_fijas.sql (la nueva), la columna no existe
+      showToast(res.status === 400 ? 'Falta correr migracion_jugadas_fijas.sql en Supabase' : 'Error al cambiar el permiso', 'err');
+    }
+    cargarSubagencias();
+  } catch(e) { showToast('Error','err'); cargarSubagencias(); }
+}
+
+// Tareas (tareas.html): dos permisos, igual que Fijas. "Ver" deja ver la lista y tildar lo que se hizo;
+// "Editar" deja además cambiar la lista (incluye "ver": al darlo, se marcan los dos; al sacarlo, queda "ver").
+async function toggleTareas(user_id, cual, actual) {
+  const nuevoEstado = !actual;
+  const cambios = cual === 'editar'
+    ? (nuevoEstado ? { puede_editar_tareas: true, puede_ver_tareas: true } : { puede_editar_tareas: false })
+    : { puede_ver_tareas: nuevoEstado };
+  try {
+    const res = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${user_id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${usuarioActual.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(cambios)
+      }
+    );
+    if (res.ok) {
+      showToast(cual === 'editar'
+        ? (nuevoEstado ? '✅ Tareas: puede editar la lista (y ver y tildar)' : '🚫 Ya no puede editar la lista de Tareas (sigue pudiendo ver y tildar)')
+        : (nuevoEstado ? '✅ Tareas: puede ver y tildar' : '🚫 Permiso de Tareas deshabilitado'), 'ok');
+    } else {
+      // Si todavía no se corrió migracion_tareas.sql, la columna no existe
+      showToast(res.status === 400 ? 'Falta correr migracion_tareas.sql en Supabase' : 'Error al cambiar el permiso', 'err');
     }
     cargarSubagencias();
   } catch(e) { showToast('Error','err'); cargarSubagencias(); }
@@ -6633,6 +6777,7 @@ const PANELES_SUPERADMIN = {
   visual: 'seccion-visual',
   programaciones: 'seccion-programaciones',
   sorteos: 'seccion-config',
+  juegos: 'seccion-juegos',
   manual: 'seccion-manual'
 };
 
@@ -6643,6 +6788,269 @@ function setTabSuperadmin(nombre, el) {
     document.getElementById(idSeccion).style.display = (clave === nombre) ? 'block' : 'none';
   });
   if (nombre === 'visual') { actualizarPreviewVisualPanel(); cargarAgenciasEnSelectorUnaVez(); }
+  if (nombre === 'juegos') juegosCargar();
+}
+
+// =====================
+// SUPERADMIN → 🎰 JUEGOS (los de fijas.html: una pestaña por juego activo)
+// =====================
+// Cada juego: días y hora del sorteo, tipo (números, o cartón como el Telekino), cuántos números y de qué rango,
+// si tiene automáticas, un número aparte (como el Número Plus) y hasta 2 adicionales con precio aparte (como la
+// Revancha y el Siempre Sale). La Poceada: sus días y sus números quedan fijos (los usan la TV, el admin y el Control).
+const JUE = { lista: [], cargado: false, faltaSQL: false, form: null, ocupado: false };
+const JUE_DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
+function escJ(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+async function juegosApi(ruta, metodo = 'GET', cuerpo) {
+  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
+  if (metodo !== 'GET') headers['Prefer'] = 'return=representation';   // devuelve lo que cambió: así se sabe si de verdad se guardó
+  if (cuerpo !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, { method: metodo, headers, body: cuerpo !== undefined ? JSON.stringify(cuerpo) : undefined });
+  const txt = await res.text();
+  let data = null;
+  try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+  if (!res.ok) { const e = new Error((data && data.message) || `Error ${res.status}`); e.status = res.status; e.code = data && data.code; throw e; }
+  return data;
+}
+function juegosError(e) {
+  if (!e) return 'error desconocido';
+  if (e.status === 404 || ['42P01', 'PGRST205', '42703'].includes(e.code)) return 'falta correr migracion_jugadas_fijas.sql (la versión nueva) en Supabase';
+  if (e.code === '23503') return 'ese juego tiene jugadas o precios cargados: en vez de borrarlo, desactivalo';
+  if (e.code === '23505') return 'ya hay un juego con ese código';
+  if (e.code === '23514') return 'algún dato no es válido (revisá los números y los días)';
+  if (e.code === '42501' || e.status === 403) return 'solo el Superadmin puede cambiar los juegos';
+  if (e instanceof TypeError) return 'sin conexión';
+  return e.message || 'error desconocido';
+}
+async function juegosCargar() {
+  if (!usuarioActual || usuarioActual.rol !== 'superadmin') return;
+  const cont = document.getElementById('juegos-lista');
+  cont.innerHTML = '<div style="color:var(--muted);font-size:13px;">Cargando…</div>';
+  try {
+    JUE.lista = await juegosApi('control_juegos?select=*&order=orden.asc,id.asc') || [];
+    JUE.cargado = true; JUE.faltaSQL = false;
+  } catch (e) {
+    console.error(e);
+    JUE.cargado = false;
+    JUE.faltaSQL = e.status === 404 || ['42P01', 'PGRST205'].includes(e.code);
+    cont.innerHTML = `<div style="color:var(--red);font-size:13px;">No se pudieron traer los juegos: ${escJ(juegosError(e))}.</div>`;
+    document.getElementById('btn-juego-nuevo').style.display = 'none';
+    return;
+  }
+  document.getElementById('btn-juego-nuevo').style.display = '';
+  juegosPintar();
+}
+const juegoDiasTexto = d => JUE_DIAS.filter(([x]) => (d || []).map(Number).includes(x)).map(([, n]) => n).join(', ');
+const dosJ = n => String(n).padStart(2, '0');
+function juegosPintar() {
+  const cont = document.getElementById('juegos-lista');
+  document.getElementById('juegos-form').innerHTML = JUE.form && JUE.form.nuevo ? juegoFormulario() : '';
+  if (!JUE.lista.length) { cont.innerHTML = '<div style="color:var(--muted);font-size:13px;">Todavía no hay juegos.</div>'; return; }
+  const activos = JUE.lista.filter(j => j.activo);
+  cont.innerHTML = JUE.lista.map(j => {
+    if (JUE.form && !JUE.form.nuevo && JUE.form.id === j.id) return juegoFormulario();
+    const i = activos.indexOf(j);
+    const det = [`${juegoDiasTexto(j.dias)} · ${String(j.hora).slice(0, 5)} h`,
+      j.tipo === 'carton' ? `cartón de ${j.cantidad} números (del ${dosJ(j.minimo)} al ${dosJ(j.maximo)})` : `${j.cantidad} números del ${dosJ(j.minimo)} al ${dosJ(j.maximo)}`,
+      j.tipo === 'carton' ? '' : (j.automatica ? 'con automáticas' : 'sin automáticas'),
+      j.plus_nombre ? `${escJ(j.plus_nombre)} (del ${j.plus_minimo} al ${j.plus_maximo})` : '',
+      [j.adicional1, j.adicional2].filter(Boolean).length ? 'adicionales: ' + [j.adicional1, j.adicional2].filter(Boolean).map(escJ).join(' y ') : ''].filter(Boolean).join(' · ');
+    return `<div class="pd-fila" id="juego-${escJ(j.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;${j.activo ? '' : 'opacity:.55;'}">
+      <div style="min-width:0;flex:1;">
+        <div style="font-weight:700;font-size:15px;">${escJ(j.emoji)} ${escJ(j.nombre)} ${j.activo ? '' : '<span style="font-size:11px;color:var(--red);border:1px solid rgba(230,57,70,.4);border-radius:999px;padding:1px 8px;margin-left:6px;">desactivado</span>'}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;">${det}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${j.activo ? `<button class="btn btn-ghost" style="padding:6px 10px;font-size:12px;" title="Subir (la pestaña va antes)" ${i > 0 ? '' : 'disabled'} onclick="juegoMover('${escJ(j.id)}', -1)">▲</button>
+        <button class="btn btn-ghost" style="padding:6px 10px;font-size:12px;" title="Bajar (la pestaña va después)" ${i < activos.length - 1 ? '' : 'disabled'} onclick="juegoMover('${escJ(j.id)}', 1)">▼</button>` : ''}
+        <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="juegoEditar('${escJ(j.id)}')">✏️ Cambiar</button>
+        <button class="btn btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="juegoActivo('${escJ(j.id)}', ${!j.activo})">${j.activo ? '⏸ Desactivar' : '▶ Activar'}</button>
+        ${j.id === 'poceada' ? '' : `<button class="btn btn-ghost" style="padding:6px 10px;font-size:12px;" title="Borrar (solo si no tiene jugadas ni precios)" onclick="juegoBorrar('${escJ(j.id)}')">🗑</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+function juegoNuevo() {
+  if (!JUE.cargado || JUE.ocupado) return;
+  JUE.form = { nuevo: true, id: '', nombre: '', emoji: '🎟️', femenino: false, dias: [], hora: '21:00', tipo: 'numeros', cantidad: '6', minimo: '0', maximo: '45',
+    automatica: true, plus_nombre: '', plus_minimo: '0', plus_maximo: '9', adicional1: '', adicional2: '', base_nombre: '', activo: true };
+  juegosPintar();
+  const el = document.getElementById('jf-nombre'); if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+function juegoEditar(id) {
+  const j = JUE.lista.find(x => x.id === id);
+  if (!j || JUE.ocupado) return;
+  JUE.form = { nuevo: false, id: j.id, nombre: j.nombre, emoji: j.emoji, femenino: !!j.femenino, dias: (j.dias || []).map(Number), hora: String(j.hora).slice(0, 5),
+    tipo: j.tipo, cantidad: String(j.cantidad), minimo: String(j.minimo), maximo: String(j.maximo), automatica: !!j.automatica,
+    plus_nombre: j.plus_nombre || '', plus_minimo: j.plus_minimo === null ? '0' : String(j.plus_minimo), plus_maximo: j.plus_maximo === null ? '9' : String(j.plus_maximo),
+    adicional1: j.adicional1 || '', adicional2: j.adicional2 || '', base_nombre: j.base_nombre || '', activo: j.activo };
+  juegosPintar();
+  const el = document.getElementById('jf-nombre'); if (el) el.focus();
+}
+function juegoCampo(k, v) { if (JUE.form) JUE.form[k] = v; }
+function juegoDia(x, si) { if (!JUE.form) return; JUE.form.dias = si ? Array.from(new Set(JUE.form.dias.concat(x))) : JUE.form.dias.filter(y => y !== x); }
+function juegoTipo(t) {
+  if (!JUE.form) return;
+  JUE.form.tipo = t;
+  if (t === 'carton') Object.assign(JUE.form, { cantidad: '15', minimo: '1', maximo: '25', automatica: false, plus_nombre: '' });
+  juegosPintar();
+}
+// Código del juego (no se ve en ningún lado; no se cambia después): "Quini Express" → "quiniexpress"
+function juegoCodigo(nombre) {
+  let base = String(nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!/^[a-z]/.test(base)) base = 'juego' + base;
+  base = base.slice(0, 16);
+  let id = base.length >= 2 ? base : base + 'x', n = 2;
+  while (JUE.lista.some(j => j.id === id)) id = base.slice(0, 16) + (n++);
+  return id;
+}
+function juegoFormulario() {
+  const f = JUE.form, poc = f.id === 'poceada', carton = f.tipo === 'carton';
+  const dis = poc ? 'disabled' : '';
+  const inp = (id, k, v, extra = '') => `<input class="form-input" id="${id}" value="${escJ(v)}" oninput="juegoCampo('${k}', this.value)" ${extra}>`;
+  const lab = t => `<label class="form-label" style="margin-top:12px;">${t}</label>`;
+  const fila = (...x) => `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">${x.join('')}</div>`;
+  const col = (t, html, w = '140px') => `<div style="flex:0 1 ${w};min-width:90px;">${lab(t)}${html}</div>`;
+  let h = `<div class="card" style="border-color:rgba(240,180,41,.5);margin-bottom:14px;"><div class="card-body">
+    <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${f.nuevo ? '➕ Juego nuevo' : '✏️ ' + escJ(f.nombre)}</div>`;
+  if (poc) h += `<div style="font-size:12.5px;color:var(--gold);margin:6px 0;line-height:1.5;">La Poceada: sus días (martes, jueves y sábado) y sus 5 números del 00 al 99 quedan fijos, porque los usan la TV, el panel y el Control (salen de la Nocturna). Acá se cambia el nombre, el emoji, la hora y si se cargan automáticas.</div>`;
+  h += fila(col('Nombre', inp('jf-nombre', 'nombre', f.nombre, `maxlength="40" placeholder="Ej.: Quini Express"${f.nuevo ? ` onkeyup="document.getElementById('jf-codigo').textContent = juegoCodigo(this.value) || '—'"` : ''}`), '260px'),
+            col('Emoji', inp('jf-emoji', 'emoji', f.emoji, 'maxlength="8"'), '90px'),
+            col('Se dice', `<select class="form-input" id="jf-femenino" onchange="juegoCampo('femenino', this.value === 'la')"><option value="el" ${f.femenino ? '' : 'selected'}>el (el Quini 6)</option><option value="la" ${f.femenino ? 'selected' : ''}>la (la Poceada)</option></select>`, '170px'),
+            col('Hora del sorteo', `<input class="form-input" type="time" id="jf-hora" value="${escJ(f.hora)}" oninput="juegoCampo('hora', this.value)" onchange="juegoCampo('hora', this.value)">`, '140px'));
+  h += lab('Días de sorteo') + `<div style="display:flex;gap:14px;flex-wrap:wrap;">${JUE_DIAS.map(([x, n]) =>
+    `<label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;"><input type="checkbox" id="jf-dia-${x}" ${f.dias.includes(x) ? 'checked' : ''} ${dis} onchange="juegoDia(${x}, this.checked)" style="width:17px;height:17px;accent-color:var(--gold);"> ${n}</label>`).join('')}</div>`;
+  h += lab('Tipo') + `<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
+      <label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;"><input type="radio" name="jf-tipo" ${carton ? '' : 'checked'} ${dis} onchange="juegoTipo('numeros')"> Números (como el Quini 6)</label>
+      <label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;"><input type="radio" name="jf-tipo" ${carton ? 'checked' : ''} ${dis} onchange="juegoTipo('carton')"> Cartón (como el Telekino)</label></div>`;
+  h += fila(col(carton ? 'Números del cartón' : 'Cuántos números', inp('jf-cantidad', 'cantidad', f.cantidad, `inputmode="numeric" maxlength="2" ${dis}`), '150px'),
+            col('Del', inp('jf-minimo', 'minimo', f.minimo, `inputmode="numeric" maxlength="2" ${dis}`), '90px'),
+            col('Al', inp('jf-maximo', 'maximo', f.maximo, `inputmode="numeric" maxlength="2" ${dis}`), '90px'));
+  if (!carton) {
+    h += `<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px;cursor:pointer;"><input type="checkbox" id="jf-auto" ${f.automatica ? 'checked' : ''} onchange="juegoCampo('automatica', this.checked)" style="width:17px;height:17px;accent-color:var(--gold);"> Se pueden cargar automáticas (la máquina tira los números)</label>`;
+    h += fila(col('Número aparte (como el Número Plus)', inp('jf-plus', 'plus_nombre', f.plus_nombre, `maxlength="30" placeholder="vacío = no tiene" ${dis}`), '260px'),
+              col('Del', inp('jf-plus-min', 'plus_minimo', f.plus_minimo, `inputmode="numeric" maxlength="2" ${dis}`), '90px'),
+              col('Al', inp('jf-plus-max', 'plus_maximo', f.plus_maximo, `inputmode="numeric" maxlength="2" ${dis}`), '90px'));
+  }
+  h += fila(col('Adicional 1 con precio aparte', inp('jf-adic1', 'adicional1', f.adicional1, `maxlength="30" placeholder="Ej.: Revancha (vacío = no tiene)" ${dis}`), '240px'),
+            col('Adicional 2 con precio aparte', inp('jf-adic2', 'adicional2', f.adicional2, `maxlength="30" placeholder="Ej.: Siempre Sale" ${dis}`), '240px'),
+            col('Nombre de la jugada base (si tiene adicionales)', inp('jf-base', 'base_nombre', f.base_nombre, `maxlength="40" placeholder="Ej.: Tradicional (con La Segunda)" ${dis}`), '300px'));
+  h += `<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px;cursor:pointer;"><input type="checkbox" id="jf-activo" ${f.activo ? 'checked' : ''} onchange="juegoCampo('activo', this.checked)" style="width:17px;height:17px;accent-color:var(--gold);"> Activo (tiene su pestaña en 📌 Fijas)</label>`;
+  if (f.nuevo) h += `<div style="font-size:12px;color:var(--muted);margin-top:10px;">Código interno: <b id="jf-codigo">${escJ(f.nombre ? juegoCodigo(f.nombre) : '—')}</b> (sale del nombre; no se cambia después).</div>`;
+  else if (!poc) h += `<div style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;">Si cambiás los días o los números, las jugadas que ya están cargadas quedan como están; las nuevas se revisan con estos datos.</div>`;
+  h += `<div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+      <button class="btn btn-primary" style="width:auto;padding:9px 22px;font-size:13px;" onclick="juegoGuardar()">💾 Guardar</button>
+      <button class="btn btn-ghost" style="padding:9px 18px;font-size:13px;" onclick="JUE.form=null;juegosPintar()">Cancelar</button></div>
+  </div></div>`;
+  return h;
+}
+// Revisa lo escrito (igual que la base) y arma la fila. Devuelve { fila } o { error }.
+function juegoArmar(f) {
+  const nombre = String(f.nombre || '').trim().replace(/\s+/g, ' ');
+  if (!nombre) return { error: 'falta el nombre' };
+  if (nombre.length > 40) return { error: 'el nombre es muy largo (hasta 40 letras)' };
+  const emoji = String(f.emoji || '').trim() || '🎟️';
+  if (emoji.length > 8) return { error: 'el emoji es muy largo' };
+  if (!/^\d{2}:\d{2}$/.test(String(f.hora || ''))) return { error: 'falta la hora del sorteo' };
+  const dias = JUE_DIAS.map(([x]) => x).filter(x => f.dias.includes(x)).sort((a, b) => a - b);
+  if (!dias.length) return { error: 'tildá al menos un día de sorteo' };
+  const n = k => (/^\d{1,2}$/.test(String(f[k]).trim()) ? Number(f[k]) : NaN);
+  const cantidad = n('cantidad'), minimo = n('minimo'), maximo = n('maximo');
+  if ([cantidad, minimo, maximo].some(Number.isNaN)) return { error: 'los números van con cifras (de 0 a 99)' };
+  if (minimo >= maximo) return { error: '"Del" tiene que ser menor que "Al"' };
+  if (cantidad < 1 || cantidad > 30) return { error: 'la cantidad de números va de 1 a 30' };
+  if (cantidad > maximo - minimo + 1) return { error: `del ${dosJ(minimo)} al ${dosJ(maximo)} no hay ${cantidad} números distintos` };
+  const carton = f.tipo === 'carton';
+  const plusNombre = carton ? '' : String(f.plus_nombre || '').trim();
+  let plusMin = null, plusMax = null;
+  if (plusNombre) {
+    plusMin = n('plus_minimo'); plusMax = n('plus_maximo');
+    if (Number.isNaN(plusMin) || Number.isNaN(plusMax) || plusMin >= plusMax) return { error: `el "${plusNombre}" va de un número a otro mayor (por ejemplo, del 0 al 9)` };
+  }
+  const txt = k => String(f[k] || '').trim().replace(/\s+/g, ' ') || null;
+  const fila = { nombre, emoji, femenino: !!f.femenino, dias, hora: f.hora, tipo: carton ? 'carton' : 'numeros', cantidad, minimo, maximo,
+    automatica: !carton && !!f.automatica, plus_nombre: plusNombre || null, plus_minimo: plusNombre ? plusMin : null, plus_maximo: plusNombre ? plusMax : null,
+    adicional1: txt('adicional1'), adicional2: txt('adicional2'), base_nombre: txt('base_nombre'), activo: !!f.activo, actualizado_por: usuarioActual.nombre,
+    actualizado_en: new Date().toISOString() };
+  if (f.id === 'poceada') { ['dias', 'tipo', 'cantidad', 'minimo', 'maximo', 'plus_nombre', 'plus_minimo', 'plus_maximo', 'adicional1', 'adicional2', 'base_nombre'].forEach(k => delete fila[k]); }
+  return { fila };
+}
+async function juegoGuardar() {
+  const f = JUE.form;
+  if (!f || JUE.ocupado) return;
+  const r = juegoArmar(f);
+  if (r.error) { showToast('⚠️ No se guardó: ' + r.error, 'err'); return; }
+  JUE.ocupado = true;
+  try {
+    let res;
+    if (f.nuevo) {
+      const id = juegoCodigo(r.fila.nombre);
+      const orden = JUE.lista.reduce((m, j) => Math.max(m, Number(j.orden) || 0), 0) + 1;
+      res = await juegosApi('control_juegos', 'POST', [{ id, orden, ...r.fila }]);
+    } else {
+      res = await juegosApi(`control_juegos?id=eq.${encodeURIComponent(f.id)}`, 'PATCH', r.fila);
+    }
+    if (!Array.isArray(res) || !res.length) throw Object.assign(new Error('No se guardó'), { code: '42501' });
+    const j = res[0];
+    JUE.lista = JUE.lista.filter(x => x.id !== j.id).concat(j).sort((a, b) => a.orden - b.orden || (a.id < b.id ? -1 : 1));
+    JUE.form = null;
+    showToast(f.nuevo ? `✅ Juego agregado: ${j.nombre}. Ya tiene su pestaña en 📌 Fijas.` : `✅ ${j.nombre}: guardado`);
+    registrarActividad('Juegos', `${f.nuevo ? 'Agregó' : 'Cambió'} el juego ${j.nombre}`);
+  } catch (e) { console.error(e); showToast('❌ No se guardó: ' + juegosError(e), 'err'); }
+  JUE.ocupado = false;
+  juegosPintar();
+}
+async function juegoActivo(id, activo) {
+  const j = JUE.lista.find(x => x.id === id);
+  if (!j || JUE.ocupado) return;
+  if (!activo && !confirm(`¿Desactivar ${j.nombre}?\n\nDeja de verse en 📌 Fijas (y no se cuenta en el Resumen). No se borra nada: si lo volvés a activar, aparece todo como estaba.`)) return;
+  JUE.ocupado = true;
+  try {
+    const res = await juegosApi(`control_juegos?id=eq.${encodeURIComponent(id)}`, 'PATCH', { activo, actualizado_por: usuarioActual.nombre, actualizado_en: new Date().toISOString() });
+    if (!Array.isArray(res) || !res.length) throw Object.assign(new Error('No se guardó'), { code: '42501' });
+    Object.assign(j, res[0]);
+    showToast(activo ? `✅ ${j.nombre}: activado` : `⏸ ${j.nombre}: desactivado`);
+    registrarActividad('Juegos', `${activo ? 'Activó' : 'Desactivó'} el juego ${j.nombre}`);
+  } catch (e) { console.error(e); showToast('❌ No se guardó: ' + juegosError(e), 'err'); }
+  JUE.ocupado = false;
+  juegosPintar();
+}
+// Subir o bajar la pestaña: cambia el orden con el juego activo de al lado
+async function juegoMover(id, paso) {
+  if (JUE.ocupado) return;
+  const activos = JUE.lista.filter(j => j.activo);
+  const i = activos.findIndex(j => j.id === id), k = i + paso;
+  if (i < 0 || k < 0 || k >= activos.length) return;
+  // Si había órdenes repetidos, primero se numeran todos (1, 2, 3…) para que el cambio se note
+  const nuevo = activos.slice(); [nuevo[i], nuevo[k]] = [nuevo[k], nuevo[i]];
+  const cambios = [];
+  nuevo.forEach((j, n) => { if (Number(j.orden) !== n + 1) cambios.push([j, n + 1]); });
+  JUE.ocupado = true;
+  try {
+    for (const [j, orden] of cambios) {
+      const res = await juegosApi(`control_juegos?id=eq.${encodeURIComponent(j.id)}`, 'PATCH', { orden });
+      if (!Array.isArray(res) || !res.length) throw Object.assign(new Error('No se guardó'), { code: '42501' });
+      j.orden = orden;
+    }
+    JUE.lista.sort((a, b) => a.orden - b.orden || (a.id < b.id ? -1 : 1));
+  } catch (e) { console.error(e); showToast('❌ No se guardó el orden: ' + juegosError(e), 'err'); await juegosCargar(); }
+  JUE.ocupado = false;
+  juegosPintar();
+}
+async function juegoBorrar(id) {
+  const j = JUE.lista.find(x => x.id === id);
+  if (!j || JUE.ocupado || id === 'poceada') return;
+  if (!confirm(`¿Borrar ${j.nombre}?\n\nSolo se puede si no tiene jugadas ni precios cargados (si tiene, desactivalo).`)) return;
+  JUE.ocupado = true;
+  try {
+    const res = await juegosApi(`control_juegos?id=eq.${encodeURIComponent(id)}`, 'DELETE', undefined);
+    if (!Array.isArray(res) || !res.length) throw Object.assign(new Error('No se borró'), { code: '42501' });
+    JUE.lista = JUE.lista.filter(x => x.id !== id);
+    if (JUE.form && JUE.form.id === id) JUE.form = null;
+    showToast(`🗑 ${j.nombre}: borrado`);
+    registrarActividad('Juegos', `Borró el juego ${j.nombre}`);
+  } catch (e) { console.error(e); showToast('❌ No se borró: ' + juegosError(e), 'err'); }
+  JUE.ocupado = false;
+  juegosPintar();
 }
 
 // Superadmin → Visual → "Actualizar la TV ahora": guarda una marca nueva ('recargar-tv') en la
