@@ -140,6 +140,8 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .h-filtros{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-end;margin-bottom:14px;}
   .h-filtros label{display:flex;flex-direction:column;}
   .h-filtros .form-input{padding:9px 11px;width:auto;}
+  .p-opciones{display:flex;flex-direction:column;gap:12px;margin:4px 0 16px;}
+  .p-botones{display:flex;flex-wrap:wrap;gap:10px;}
   .h-dia{border:1px solid var(--border);border-radius:12px;margin-bottom:12px;background:var(--bg);}
   .h-cab{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);}
   .h-cab b{font-size:14.5px;}
@@ -227,6 +229,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
         <button class="pestana activa" data-vista="hoy" onclick="elegirVista('hoy')">✅ Hoy</button>
         <button class="pestana" data-vista="lista" onclick="elegirVista('lista')">📝 Lista de tareas</button>
         <button class="pestana" data-vista="historial" onclick="elegirVista('historial')">📜 Historial</button>
+        <button class="pestana" data-vista="pdf" onclick="elegirVista('pdf')">📄 PDF de la semana</button>
       </div>
 
       <!-- TAREAS DEL DÍA -->
@@ -287,6 +290,35 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
               <label class="chk" style="flex-direction:row;"><input type="checkbox" id="h-solo-faltas" onchange="hCambiar()"> Mostrar solo lo que faltó hacer</label>
             </div>
             <div id="h-resultado"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PDF DE LA SEMANA (lunes a sábado) -->
+      <div id="vista-pdf" style="display:none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📄 PDF de la semana</div>
+          </div>
+          <div class="card-body">
+            <div class="nav-dia">
+              <button class="btn btn-ghost btn-chico" id="p-btn-ant" onclick="pMover(-1)" title="Semana anterior">◀</button>
+              <span class="fecha-larga" id="p-semana"></span>
+              <button class="btn btn-ghost btn-chico" id="p-btn-sig" onclick="pMover(1)" title="Semana siguiente">▶</button>
+              <button class="btn btn-ghost btn-chico" id="p-btn-esta" onclick="pEsta()" style="display:none;">Esta semana</button>
+            </div>
+            <div class="p-opciones">
+              <div id="p-dias" style="display:flex;flex-wrap:wrap;gap:10px 18px;">
+                <label class="chk"><input type="radio" name="p-dias" id="p-dias-todos" onchange="pDias('todos')"> Toda la semana (lunes a sábado)</label>
+                <label class="chk"><input type="radio" name="p-dias" id="p-dias-hoy" onchange="pDias('hoy')"> Solo hasta hoy</label>
+              </div>
+              <label class="chk"><input type="checkbox" id="p-cuadros" onchange="PDFS.cuadros = this.checked"> En la lista, un cuadradito al lado de cada tarea (para tildar a mano)</label>
+            </div>
+            <div class="p-botones">
+              <button class="btn btn-primary" id="p-btn-lista" onclick="pdfLista()">📄 Lista de tareas (PDF)</button>
+              <button class="btn btn-primary" id="p-btn-control" onclick="pdfControl()">📄 Control de la semana (PDF)</button>
+            </div>
+            <div class="ayuda" id="p-ayuda" style="margin-top:12px;"></div>
           </div>
         </div>
       </div>
@@ -644,7 +676,7 @@ function enLista(t) { return t.fecha ? t.fecha >= T.hoy : (!t.hasta || t.hasta >
 function mostrarVista(v) {
   T.vista = v;
   document.querySelectorAll('.pestana').forEach(b => b.classList.toggle('activa', b.dataset.vista === v));
-  ['hoy', 'lista', 'historial'].forEach(x => { $('vista-' + x).style.display = x === v ? 'block' : 'none'; });
+  ['hoy', 'lista', 'historial', 'pdf'].forEach(x => { $('vista-' + x).style.display = x === v ? 'block' : 'none'; });
 }
 function elegirVista(v) {
   mostrarVista(v);
@@ -654,6 +686,7 @@ function pintar() {
   if (!T.cargado) return;
   if (T.vista === 'hoy') pintarDia();
   else if (T.vista === 'lista') pintarLista();
+  else if (T.vista === 'pdf') pPreparar();
   else hPreparar();
 }
 
@@ -1085,6 +1118,279 @@ function pintarHistorial() {
     : top + (h || '<div class="vacio">No faltó nada en esas fechas. 🎉</div>');
 }
 
+
+// =====================
+// PDF DE LA SEMANA (lunes a sábado): la lista de tareas, para imprimir (todos los que ven Tareas), y el control de
+// lo que se hizo: quién lo tildó y a qué hora, qué faltó, y un resumen por día y por persona (solo el Superadmin
+// y los que tienen "Tareas: editar"). Cada PDF son 2 consultas chiquitas (la lista y, en el control, los tildes).
+// =====================
+const PDFS = { lunes: null, dias: 'todos', cuadros: true, generando: false };
+const lunesDe = f => sumarDias(f, -((diaSemana(f) + 6) % 7));
+const ddmm = f => { const p = f.split('-'); return `${p[2]}/${p[1]}`; };
+const ddmmaaaa = f => { const p = f.split('-'); return `${p[2]}/${p[1]}/${p[0]}`; };
+function pPreparar() {
+  if (!PDFS.lunes) PDFS.lunes = lunesDe(T.hoy);
+  pPintar();
+}
+// Para atrás, todas las semanas que haya; para adelante, hasta la que viene
+function pMover(n) {
+  const nuevo = sumarDias(PDFS.lunes, 7 * n);
+  if (nuevo > sumarDias(lunesDe(T.hoy), 7)) return;
+  PDFS.lunes = nuevo; pPintar();
+}
+function pEsta() { PDFS.lunes = lunesDe(T.hoy); pPintar(); }
+function pDias(v) { PDFS.dias = v; pPintar(); }
+// ¿La semana elegida es la que está en curso? (de lunes a sábado: el domingo ya terminó)
+const pEnCurso = () => PDFS.lunes <= T.hoy && T.hoy <= sumarDias(PDFS.lunes, 5);
+// Los días que van: toda la semana o, en la que está en curso, si se eligió, solo hasta hoy
+function pDiasElegidos() {
+  const todos = [0, 1, 2, 3, 4, 5].map(k => sumarDias(PDFS.lunes, k));
+  return pEnCurso() && PDFS.dias === 'hoy' ? todos.filter(f => f <= T.hoy) : todos;
+}
+function pPintar() {
+  const lun = PDFS.lunes, sab = sumarDias(lun, 5), actual = lunesDe(T.hoy);
+  $('p-semana').textContent = `Semana del lunes ${ddmm(lun)} al sábado ${ddmmaaaa(sab)}` + (lun === actual ? ' (esta semana)' : lun > actual ? ' (la que viene)' : '');
+  $('p-btn-sig').disabled = lun >= sumarDias(actual, 7);
+  $('p-btn-esta').style.display = lun === actual ? 'none' : '';
+  $('p-dias').style.display = pEnCurso() ? 'flex' : 'none';
+  $('p-dias-todos').checked = PDFS.dias !== 'hoy';
+  $('p-dias-hoy').checked = PDFS.dias === 'hoy';
+  $('p-cuadros').checked = PDFS.cuadros;
+  $('p-btn-control').style.display = puedeEditar ? '' : 'none';
+  $('p-btn-lista').disabled = $('p-btn-control').disabled = PDFS.generando;
+  $('p-ayuda').textContent = 'Lista: las tareas de cada día, de mañana y de tarde, para imprimir.'
+    + (puedeEditar ? ' Control: qué se hizo, quién lo tildó y a qué hora, qué faltó, y un resumen por día y por persona.' : '');
+}
+// El generador de PDF se trae recién la primera vez que se usa (así la página abre igual de rápido)
+function cargarJsPDF() {
+  if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  if (!cargarJsPDF.promesa) cargarJsPDF.promesa = new Promise((bien, mal) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = () => (window.jspdf && window.jspdf.jsPDF ? bien(window.jspdf.jsPDF) : mal(new Error('el generador de PDF no cargó bien')));
+    s.onerror = () => { cargarJsPDF.promesa = null; s.remove(); mal(new Error('no se pudo cargar el generador de PDF (revisá internet)')); };
+    document.head.appendChild(s);
+  });
+  return cargarJsPDF.promesa;
+}
+// La letra del PDF tiene las letras del castellano (con tildes y ñ), pero no emojis ni algunos signos: esos se cambian o se sacan
+const pdfTexto = s => String(s == null ? '' : s)
+  .replace(/[​-‍⁠﻿]/g, '').replace(/[–—−]/g, '-').replace(/…/g, '...')
+  .replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/•/g, '·')
+  .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/[^\u0000-ÿ]/g, '').replace(/\s+/g, ' ').trim();
+const pTextoTarea = t => pdfTexto((t.hora ? horaCorta(t.hora) + ' · ' : '') + t.texto + (t.fecha ? ' (solo este día)' : ''));
+function pTituloSemana(dias) {
+  const lun = PDFS.lunes, sab = sumarDias(lun, 5);
+  return `Semana del lunes ${ddmm(lun)} al sábado ${ddmmaaaa(sab)}` + (dias.length < 6 ? ` · hasta hoy (${fechaCorta(dias[dias.length - 1])})` : '');
+}
+function pGenerado() {
+  const d = new Date();
+  return `Generado el ${fechaLarga(fISO(d)).toLowerCase()} a las ${horaDe(d)} por ${(usuarioActual && usuarioActual.nombre) || '?'}`;
+}
+const pNombreArchivo = () => `${ddmm(PDFS.lunes).replace('/', '-')} al ${ddmmaaaa(sumarDias(PDFS.lunes, 5)).replace(/\//g, '-')}`;
+// Hoja A4: márgenes, letra, salto de página y, al final, el pie con la página
+function hojaPDF(JsPDF) {
+  const doc = new JsPDF({ unit: 'pt', format: 'a4', orientation: 'p' });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 42;
+  const P = { doc, W, H, M, ancho: W - 2 * M, y: M, abajo: H - M - 16 };
+  P.letra = (tam, estilo = 'normal', color = [20, 20, 20]) => { doc.setFont('helvetica', estilo); doc.setFontSize(tam); doc.setTextColor(...color); };
+  P.cabe = alto => P.y + alto <= P.abajo;
+  P.pagina = () => { doc.addPage(); P.y = M; };
+  P.pie = texto => {
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      doc.setPage(i); P.letra(8.5, 'normal', [120, 120, 120]);
+      doc.text(pdfTexto(texto), M, H - 24);
+      doc.text(`Página ${i} de ${n}`, W - M, H - 24, { align: 'right' });
+    }
+  };
+  P.titulo = (txt, sub, sub2) => {
+    P.letra(20, 'bold'); doc.text(pdfTexto(txt), M, P.y + 18);
+    P.letra(11.5, 'normal', [70, 70, 70]); doc.text(pdfTexto(sub), M, P.y + 36);
+    P.y += 44;
+    if (sub2) { P.letra(9.5, 'normal', [120, 120, 120]); doc.text(pdfTexto(sub2), M, P.y + 6); P.y += 12; }
+    P.y += 10;
+  };
+  // El encabezado de un día ("LUNES 07/12"), con una línea abajo y, a la derecha, si hay, un texto
+  P.dia = (f, derecha, sigue) => {
+    P.letra(13, 'bold');
+    doc.text(pdfTexto(`${NOMBRE_DIA[diaSemana(f)].toUpperCase()} ${ddmm(f)}${sigue ? ' (sigue)' : ''}`), M, P.y + 13);
+    if (derecha) { P.letra(10.5, 'normal', [90, 90, 90]); doc.text(pdfTexto(derecha), W - M, P.y + 13, { align: 'right' }); }
+    doc.setDrawColor(190, 190, 190); doc.setLineWidth(0.8); doc.line(M, P.y + 18, W - M, P.y + 18);
+    P.y += 27;
+  };
+  P.turno = (turno, sigue) => { P.letra(11.5, 'bold'); doc.text(`${nombreTurno(turno)}${sigue ? ' (sigue)' : ''}:`, M + 4, P.y + 11.5); P.y += 18; };
+  return P;
+}
+// Los tildes de esos días (de a 1000, que es lo que Supabase devuelve por vez): { fecha: { serie: tilde } }
+async function pTraerHechas(desde, hasta) {
+  const porDia = {};
+  if (desde > sabadoDe(T.hoy)) return porDia;   // tan adelante, nada puede estar tildado
+  let desdeFila = 0;
+  while (true) {
+    const parte = await api(`tareas_hechas?agencia_id=eq.${agq()}&fecha=gte.${desde}&fecha=lte.${hasta}&select=*&order=fecha.asc,serie.asc&limit=1000&offset=${desdeFila}`);
+    (parte || []).forEach(x => { (porDia[x.fecha] || (porDia[x.fecha] = {}))[x.serie] = x; });
+    if (!parte || parte.length < 1000) break;
+    desdeFila += 1000;
+  }
+  return porDia;
+}
+// Un renglón por tarea (con lo que tiene a la derecha, si hay): si no entra en la hoja, sigue en otra, repitiendo el día y el turno
+function pRenglon(P, f, turno, derecha, dibujar, lineasIzq, lineasDer) {
+  const lh = 14.5, alto = Math.max(lineasIzq.length, (lineasDer || []).length || 1) * lh;
+  if (!P.cabe(alto + 4)) { P.pagina(); P.dia(f, derecha, true); P.turno(turno, true); }
+  dibujar(P.y, lh);
+  P.y += alto + 4;
+}
+async function pdfLista() {
+  if (PDFS.generando || !T.cargado) return;
+  PDFS.generando = true; pPintar();
+  try {
+    const JsPDF = await cargarJsPDF();
+    await recargarTareas();
+    const dias = pDiasElegidos();
+    const P = hojaPDF(JsPDF), { doc } = P;
+    P.titulo('TAREAS', pTituloSemana(dias));
+    const xT = P.M + 26, anchoT = P.ancho - 26;
+    dias.forEach(f => {
+      const lista = tareasDelDia(f);
+      // Los renglones de cada turno, ya partidos (para saber cuánto ocupan)
+      P.letra(11, 'normal');
+      const turnos = TURNOS.map(([turno]) => ({ turno, filas: lista.filter(t => t.turno === turno).map(t => ({ t, lineas: doc.splitTextToSize(pTextoTarea(t), anchoT) })) }))
+        .filter(x => x.filas.length);
+      const primera = x => x.filas[0].lineas.length * 14.5 + 4;
+      // Que el día (y cada turno) no quede solo al final de la hoja: va con su primera tarea
+      if (!P.cabe(27 + (turnos.length ? 18 + primera(turnos[0]) : 24))) P.pagina();
+      P.dia(f, '');
+      if (!lista.length) { P.letra(11, 'italic', [120, 120, 120]); doc.text('No hay tareas.', P.M + 4, P.y + 11); P.y += 24; return; }
+      turnos.forEach(({ turno, filas }, n) => {
+        if (n > 0 && !P.cabe(18 + primera({ filas }))) { P.pagina(); P.dia(f, '', true); }
+        P.turno(turno);
+        filas.forEach(({ lineas }) => {
+          pRenglon(P, f, turno, '', (y, lh) => {
+            if (PDFS.cuadros) { doc.setDrawColor(60, 60, 60); doc.setLineWidth(0.9); doc.rect(P.M + 8, y + 1.5, 10, 10); }
+            else { doc.setFillColor(60, 60, 60); doc.circle(P.M + 13, y + 7, 1.8, 'F'); }
+            P.letra(11, 'normal');
+            doc.text(lineas, xT, y + 10.5, { lineHeightFactor: lh / 11 });
+          }, lineas);
+        });
+        P.y += 4;
+      });
+      P.y += 10;
+    });
+    P.pie(`Tareas · ${pGenerado()}`);
+    doc.save(`Tareas semana ${pNombreArchivo()}.pdf`);
+    showToast('✅ PDF de la lista de tareas listo');
+  } catch (e) {
+    console.error(e);
+    showToast('❌ No se pudo generar el PDF: ' + textoError(e), 'err');
+  }
+  PDFS.generando = false; pPintar();
+}
+// La marca de cada tarea en el control: ✓ verde (hecha), ✗ roja (no se hizo) o un círculo gris (pendiente)
+function pMarca(P, estado, x, y) {
+  const { doc } = P;
+  if (estado === 'hecha' || estado === 'adelantada') { doc.setDrawColor(22, 128, 61); doc.setLineWidth(1.7); doc.line(x, y + 6.5, x + 3.5, y + 10); doc.line(x + 3.5, y + 10, x + 10, y + 2); }
+  else if (estado === 'falto') { doc.setDrawColor(200, 30, 30); doc.setLineWidth(1.7); doc.line(x + 1, y + 2, x + 9, y + 10); doc.line(x + 9, y + 2, x + 1, y + 10); }
+  else { doc.setDrawColor(150, 150, 150); doc.setLineWidth(1); doc.circle(x + 5, y + 6, 4, 'S'); }
+}
+async function pdfControl() {
+  if (PDFS.generando || !T.cargado || !puedeEditar) return;
+  PDFS.generando = true; pPintar();
+  try {
+    const JsPDF = await cargarJsPDF();
+    await recargarTareas();
+    const dias = pDiasElegidos();
+    const hechas = await pTraerHechas(dias[0], dias[dias.length - 1]);
+    // Cada tarea de cada día: hecha (ese día), adelantada (tildada antes), no se hizo (día que pasó) o pendiente (hoy o después)
+    const det = dias.map(f => {
+      const hs = hechas[f] || {};
+      return { f, filas: tareasDelDia(f).map(t => {
+        const x = hs[t.serie];
+        return { t, x, estado: x ? (diaDe(x.hecha_en) < f ? 'adelantada' : 'hecha') : f < T.hoy ? 'falto' : 'pendiente' };
+      }) };
+    });
+    const cuenta = (filas, ...est) => filas.filter(r => est.includes(r.estado)).length;
+    const todas = det.flatMap(d => d.filas);
+    const nHechas = cuenta(todas, 'hecha', 'adelantada'), nFalto = cuenta(todas, 'falto'), nPend = cuenta(todas, 'pendiente');
+    const personas = {};
+    todas.forEach(r => { if (!r.x) return; const k = r.x.hecha_por || '?'; const p = personas[k] || (personas[k] = { n: 0, adel: 0 }); p.n++; if (r.estado === 'adelantada') p.adel++; });
+    const P = hojaPDF(JsPDF), { doc } = P;
+    const verde = [22, 128, 61], rojo = [200, 30, 30], gris = [120, 120, 120], negro = [20, 20, 20];
+    P.titulo('CONTROL DE TAREAS', pTituloSemana(dias), pGenerado());
+    // Resumen
+    P.letra(13, 'bold'); doc.text('RESUMEN', P.M, P.y + 13);
+    doc.setDrawColor(190, 190, 190); doc.setLineWidth(0.8); doc.line(P.M, P.y + 18, P.W - P.M, P.y + 18); P.y += 30;
+    let x = P.M + 4;
+    const pedazo = (txt, estilo, color) => { P.letra(11.5, estilo, color); doc.text(pdfTexto(txt), x, P.y + 11); x += doc.getTextWidth(pdfTexto(txt)) + 16; };
+    pedazo(`Hechas: ${nHechas} de ${todas.length}`, 'bold', negro);
+    pedazo(`Faltaron: ${nFalto}`, 'bold', nFalto ? rojo : negro);
+    if (nPend) pedazo(`Pendientes: ${nPend}`, 'bold', gris);
+    P.y += 22;
+    const c1 = P.M + 4, c2 = P.M + 150, c3 = P.M + 260;
+    det.forEach(d => {
+      const n = cuenta(d.filas, 'hecha', 'adelantada'), fa = cuenta(d.filas, 'falto'), pe = cuenta(d.filas, 'pendiente');
+      P.letra(10.5, 'normal', negro); doc.text(pdfTexto(`${NOMBRE_DIA[diaSemana(d.f)]} ${ddmm(d.f)}`), c1, P.y + 10);
+      doc.text(d.filas.length ? `${n} de ${d.filas.length} hechas` : 'sin tareas', c2, P.y + 10);
+      const nota = !d.filas.length ? '' : fa ? `faltaron ${fa}` : pe ? `pendientes ${pe}` : 'todo hecho';
+      if (nota) { P.letra(10.5, 'normal', fa ? rojo : pe ? gris : verde); doc.text(nota + (fa && pe ? ` · pendientes ${pe}` : ''), c3, P.y + 10); }
+      P.y += 15;
+    });
+    P.y += 8;
+    P.letra(11.5, 'bold'); doc.text('Quién tildó', P.M + 4, P.y + 11); P.y += 18;
+    const lista = Object.entries(personas).sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]));
+    if (!lista.length) { P.letra(10.5, 'italic', gris); doc.text('Nadie tildó tareas en estos días.', c1, P.y + 10); P.y += 15; }
+    lista.forEach(([quien, v]) => {
+      if (!P.cabe(15)) P.pagina();
+      P.letra(10.5, 'normal', negro); doc.text(pdfTexto(quien), c1, P.y + 10);
+      doc.text(`${v.n} ${v.n === 1 ? 'tarea' : 'tareas'}`, c2, P.y + 10);
+      if (v.adel) { P.letra(10.5, 'normal', gris); doc.text(`(${v.adel} ${v.adel === 1 ? 'adelantada' : 'adelantadas'})`, c3, P.y + 10); }
+      P.y += 15;
+    });
+    P.y += 18;
+    // El detalle de cada día
+    const xT = P.M + 26, anchoT = P.ancho * 0.6 - 26, xE = P.M + P.ancho * 0.62, anchoE = P.ancho * 0.38;
+    det.forEach(d => {
+      const f = d.f, n = cuenta(d.filas, 'hecha', 'adelantada');
+      const derecha = d.filas.length ? `${n} de ${d.filas.length} hechas` : '';
+      // Cada renglón ya partido: a la izquierda la tarea, a la derecha quién y cuándo (o qué pasó)
+      P.letra(10.5, 'normal');
+      const turnos = TURNOS.map(([turno]) => ({ turno, filas: d.filas.filter(r => r.t.turno === turno).map(r => {
+        const quien = r.x ? pdfTexto(`${r.x.hecha_por || '?'} · ${horaDe(r.x.hecha_en)}`) : '';
+        const der = r.estado === 'hecha' ? [quien] : r.estado === 'adelantada' ? [pdfTexto(`Adelantada el ${fechaCorta(diaDe(r.x.hecha_en))}`), quien]
+          : r.estado === 'falto' ? ['No se hizo'] : [f === T.hoy ? 'Pendiente (hoy)' : 'Pendiente'];
+        return { r, izq: doc.splitTextToSize(pTextoTarea(r.t), anchoT), derL: der.flatMap(t => doc.splitTextToSize(t, anchoE)) };
+      }) })).filter(x => x.filas.length);
+      const primera = x => Math.max(x.filas[0].izq.length, x.filas[0].derL.length) * 14.5 + 4;
+      // Que el día (y cada turno) no quede solo al final de la hoja: va con su primera tarea
+      if (!P.cabe(27 + (turnos.length ? 18 + primera(turnos[0]) : 24))) P.pagina();
+      P.dia(f, derecha);
+      if (!d.filas.length) { P.letra(11, 'italic', gris); doc.text('No hay tareas.', P.M + 4, P.y + 11); P.y += 24; return; }
+      turnos.forEach(({ turno, filas }, k) => {
+        if (k > 0 && !P.cabe(18 + primera({ filas }))) { P.pagina(); P.dia(f, derecha, true); }
+        P.turno(turno);
+        filas.forEach(({ r, izq, derL }) => {
+          pRenglon(P, f, turno, derecha, (y, lh) => {
+            pMarca(P, r.estado, P.M + 8, y);
+            P.letra(10.5, 'normal', negro);
+            doc.text(izq, xT, y + 10.5, { lineHeightFactor: lh / 10.5 });
+            P.letra(10.5, r.estado === 'falto' ? 'bold' : 'normal', r.estado === 'falto' ? rojo : r.estado === 'pendiente' ? gris : negro);
+            doc.text(derL, xE, y + 10.5, { lineHeightFactor: lh / 10.5 });
+          }, izq, derL);
+        });
+        P.y += 4;
+      });
+      P.y += 10;
+    });
+    P.pie(`Control de tareas · ${pGenerado()}`);
+    doc.save(`Control de tareas semana ${pNombreArchivo()}.pdf`);
+    showToast('✅ PDF del control de la semana listo');
+  } catch (e) {
+    console.error(e);
+    showToast('❌ No se pudo generar el PDF: ' + textoError(e), 'err');
+  }
+  PDFS.generando = false; pPintar();
+}
 
 // =====================
 // VENTANA PARA CONFIRMAR
