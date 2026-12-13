@@ -110,6 +110,8 @@
   .tarea.hecha .caja{background:var(--ok);border-color:var(--ok);color:#06140d;}
   .tarea.falto .caja{border-color:rgba(230,57,70,.6);color:var(--red);}
   .tarea.futura .caja{border-style:dashed;}
+  .tarea.futura.tildable .caja{border-color:var(--ok);}
+  .adelantada{color:var(--ok);font-weight:600;}
   .t-cuerpo{flex:1;min-width:0;}
   .t-texto{font-size:15px;line-height:1.45;word-wrap:break-word;}
   .tarea.hecha .t-texto{color:#a9afbb;}
@@ -340,6 +342,9 @@ const esFecha = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && !Number.isNaN(fParse
 const horaCorta = h => (h ? String(h).slice(0, 5) : '');                       // "20:15:00" → "20:15"
 const minutosDe = h => { const p = String(h).split(':').map(Number); return p[0] * 60 + p[1]; };
 const horaDe = ts => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const diaDe = ts => fISO(new Date(ts));                                          // el día en que se tildó
+// Hasta qué día se puede adelantar: el sábado de esta semana (si hoy es sábado, nada; si es domingo, el próximo)
+const sabadoDe = f => sumarDias(f, (13 - diaSemana(f)) % 7);
 const unirY = l => (l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
 // "Lun a Sáb", "Todos los días", "Lun, Mié y Vie"
 function diasTexto(dias) {
@@ -541,7 +546,7 @@ const T = {
   vista: 'hoy',
   ocupado: false,
   filtro: 'todos',      // en la lista: 'todos', 0..6 (un día) o 'fecha'
-  form: null,           // formulario abierto: { id (null = nueva), texto, turno, hora, tipo: 'semana'|'fecha', dias, fecha }
+  form: null,           // formulario abierto: { id (null = nueva), texto, turno, hora, tipo: 'semana'|'fecha', dias, fecha, adelantable }
   ultimaCarga: 0
 };
 const hoyLocal = () => fISO(new Date());
@@ -594,10 +599,10 @@ async function recargarTareas() {
   const tar = await api(`tareas?agencia_id=eq.${agq()}&select=*&order=orden.asc,id.asc`);
   if (ses === T.sesion) T.tareas = tar || [];
 }
-// Los tildes de un día (una consulta por día; los días que todavía no llegaron no tienen tildes)
+// Los tildes de un día (una consulta por día; después del sábado de esta semana no puede haber: nada se adelanta tanto)
 async function cargarHechasDe(f, forzar = false) {
   if (!forzar && (T.hechas[f] || T.hechasCargando[f])) return;
-  if (f > T.hoy) { T.hechas[f] = []; return; }
+  if (f > sabadoDe(T.hoy)) { T.hechas[f] = []; return; }
   const ses = T.sesion;
   T.hechasCargando[f] = true;
   try {
@@ -624,6 +629,8 @@ function vale(t, f) {
 }
 function tareasDelDia(f) { return T.tareas.filter(t => vale(t, f)).sort(porOrden); }
 function hechaDe(serie, f) { return (T.hechas[f] || []).find(h => h.serie === serie) || null; }
+// ¿Se puede tildar ese día? Hoy, todas; los días que vienen hasta el sábado, las que se pueden adelantar
+function sePuedeTildar(t, f) { return f === T.hoy || (f > T.hoy && f <= sabadoDe(T.hoy) && !!t.adelantable); }
 // Las tareas que están en la lista (de hoy en adelante)
 function enLista(t) { return t.fecha ? t.fecha >= T.hoy : (!t.hasta || t.hasta >= T.hoy); }
 
@@ -682,7 +689,7 @@ function pintarDia() {
   const pct = Math.round(n * 100 / lista.length);
   $('d-progreso').innerHTML = `<div class="progreso"><div class="barra-prog"><div style="width:${pct}%"></div></div>
     <div class="prog-num">${n} de ${lista.length}</div></div>
-    <div class="ayuda" style="margin-bottom:10px;">${n === lista.length ? '🎉 ¡Están todas hechas!' : esHoy ? 'Tocá una tarea cuando la termines: queda tildada con tu nombre y la hora.' : pasado ? `Faltaron ${lista.length - n}.` : 'Este día todavía no llegó: las tareas se tildan el mismo día.'}</div>`;
+    <div class="ayuda" style="margin-bottom:10px;">${n === lista.length ? '🎉 ¡Están todas hechas!' : esHoy ? 'Tocá una tarea cuando la termines: queda tildada con tu nombre y la hora.' : pasado ? `Faltaron ${lista.length - n}.` : textoFuturo(f, lista)}</div>`;
   $('d-aviso').innerHTML = pasado ? '<div class="aviso aviso-oro">Es un día que ya pasó: se ve lo que se hizo, pero ya no se puede tildar.</div>' : '';
   const ahora = new Date(), minAhora = ahora.getHours() * 60 + ahora.getMinutes();
   let h = '';
@@ -695,12 +702,20 @@ function pintarDia() {
   });
   cont.innerHTML = h;
 }
+// Un día que todavía no llegó: qué se puede hacer
+function textoFuturo(f, lista) {
+  if (f > sabadoDe(T.hoy)) return `Este día todavía no llegó. Las tareas marcadas ⏩ se pueden adelantar hasta el ${fechaCorta(sabadoDe(T.hoy))}${T.hoy === sabadoDe(T.hoy) ? ' (hoy es sábado: desde mañana, las de la semana que viene)' : ''}.`;
+  return lista.some(t => t.adelantable)
+    ? 'Este día todavía no llegó. Si sobra tiempo, se pueden adelantar las marcadas ⏩ (las demás se tildan el mismo día).'
+    : 'Este día todavía no llegó: las tareas se tildan el mismo día (ninguna de este día se puede adelantar).';
+}
 function filaDia(t, f, esHoy, pasado, minAhora) {
   const hh = hechaDe(t.serie, f);
+  const tildable = sePuedeTildar(t, f);
   const clases = ['tarea'];
   if (hh) clases.push('hecha'); else if (pasado) clases.push('falto');
   if (!esHoy && !pasado) clases.push('futura');
-  if (esHoy) clases.push('tildable');
+  if (tildable || (hh && f > T.hoy)) clases.push('tildable');
   const info = [];
   if (t.hora) {
     const hora = horaCorta(t.hora);
@@ -712,51 +727,68 @@ function filaDia(t, f, esHoy, pasado, minAhora) {
     } else info.push(`<span class="etiq">🕗 ${hora}</span>`);
   }
   if (t.fecha) info.push('<span class="etiq etiq-oro">📅 Solo este día</span>');
-  if (hh) info.push(`<span class="quien">✔ ${esc(hh.hecha_por || '?')} · ${horaDe(hh.hecha_en)}</span>`);
-  else if (pasado) info.push('<span class="falto-txt">✗ No se hizo</span>');
-  const click = esHoy ? ` onclick="tocarTarea(${t.serie})" role="button" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();tocarTarea(${t.serie});}"` : '';
+  if (!esHoy && !pasado && t.adelantable && !hh) info.push('<span class="etiq etiq-verde">⏩ Se puede adelantar</span>');
+  if (hh) {
+    const d = diaDe(hh.hecha_en);
+    info.push(d < f ? `<span class="adelantada">⏩ Adelantada el ${esc(fechaCorta(d))} · ${esc(hh.hecha_por || '?')} · ${horaDe(hh.hecha_en)}</span>`
+                    : `<span class="quien">✔ ${esc(hh.hecha_por || '?')} · ${horaDe(hh.hecha_en)}</span>`);
+  } else if (pasado) info.push('<span class="falto-txt">✗ No se hizo</span>');
+  const click = !pasado ? ` onclick="tocarTarea(${t.serie})" role="button" tabindex="0" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();tocarTarea(${t.serie});}"` : '';
   return `<div class="${clases.join(' ')}" id="t-${t.serie}"${click}>
     <div class="caja">${hh ? '✓' : pasado ? '✗' : ''}</div>
     <div class="t-cuerpo"><div class="t-texto">${esc(t.texto)}</div>${info.length ? `<div class="t-info">${info.join('')}</div>` : ''}</div>
   </div>`;
 }
 
-// Tocar una tarea de hoy: si no está tildada, se tilda; si está tildada, se pregunta si se destilda
+// Tocar una tarea: si no está tildada, se tilda (hoy; o se adelanta, si se puede); si está tildada, se pregunta si se destilda
 async function tocarTarea(serie) {
   const f = T.dia;
-  if (T.ocupado || f !== T.hoy || f !== hoyLocal() || !T.hechas[f]) { if (f !== hoyLocal()) revisarDia(); return; }
+  if (T.hoy !== hoyLocal()) { revisarDia(); return; }
+  if (T.ocupado || f < T.hoy || !T.hechas[f]) return;
   const t = tareasDelDia(f).find(x => x.serie === serie);
   if (!t) return;
   const hh = hechaDe(serie, f);
-  if (hh) return destildar(t, hh);
+  if (hh) return destildar(t, hh, f);
+  if (f > T.hoy) {
+    if (!t.adelantable) { showToast('Esta tarea no se puede adelantar: se tilda el mismo día.', 'err'); return; }
+    if (f > sabadoDe(T.hoy)) { showToast(`Se puede adelantar hasta el ${fechaCorta(sabadoDe(T.hoy))}.`, 'err'); return; }
+  }
   T.ocupado = true;
   try {
     const filas = await apiCambiar('tareas_hechas', 'POST', [{ agencia_id: AG(), serie, fecha: f }]);
     T.hechas[f] = T.hechas[f].filter(x => x.serie !== serie).concat(filas[0]);
+    if (f > T.hoy) showToast(`⏩ Adelantada: queda hecha para el ${fechaCorta(f)}`);
   } catch (e) {
     if (e.code === '23505') {   // otro la tildó recién
       showToast('Esa tarea ya la había tildado otra persona. Actualicé la lista.', 'err');
       await cargarHechasDe(f, true);
+    } else if (f > T.hoy && (e.code === '42501' || e.status === 403)) {
+      showToast('No se pudo adelantar: puede que la hayan cambiado y ya no se pueda adelantar. Tocá 🔄 Actualizar.', 'err');
     } else errorGuardar(e);
   }
   T.ocupado = false;
   pintarDia();
 }
-async function destildar(t, hh) {
+async function destildar(t, hh, f) {
   const propia = hh.user_id === usuarioActual.user_id;
-  if (!propia && !puedeEditar) {
-    showToast(`La tildó ${hh.hecha_por || 'otra persona'} a las ${horaDe(hh.hecha_en)}. Solo la puede destildar esa persona (o alguien con "Tareas: editar").`, 'err');
+  const adelantada = f > T.hoy;   // de un día que todavía no llegó: solo la destilda quien la marcó
+  if (adelantada ? !propia : (!propia && !puedeEditar)) {
+    showToast(adelantada
+      ? `La adelantó ${hh.hecha_por || 'otra persona'} el ${fechaCorta(diaDe(hh.hecha_en))}. Solo la puede destildar esa persona.`
+      : `La tildó ${hh.hecha_por || 'otra persona'} a las ${horaDe(hh.hecha_en)}. Solo la puede destildar esa persona (o alguien con "Tareas: editar").`, 'err');
     return;
   }
-  const ok = await dialogo({ titulo: 'Destildar la tarea', texto: `${t.texto}\n\nLa tildó ${propia ? 'usted' : (hh.hecha_por || '?')} a las ${horaDe(hh.hecha_en)}. ¿La destildo? (vuelve a quedar sin hacer)`, aceptar: 'Destildar', peligro: true });
+  const cuando = adelantada ? `La adelantó ${propia ? 'usted' : (hh.hecha_por || '?')} el ${fechaCorta(diaDe(hh.hecha_en))} a las ${horaDe(hh.hecha_en)}, para el ${fechaCorta(f)}.`
+    : `La tildó ${propia ? 'usted' : (hh.hecha_por || '?')} a las ${horaDe(hh.hecha_en)}.`;
+  const ok = await dialogo({ titulo: 'Destildar la tarea', texto: `${t.texto}\n\n${cuando} ¿La destildo? (vuelve a quedar sin hacer)`, aceptar: 'Destildar', peligro: true });
   if (!ok) return;
-  if (T.ocupado || T.dia !== T.hoy) return;
+  if (T.ocupado || T.dia !== f || T.hoy !== hoyLocal() || f < T.hoy) return;
   T.ocupado = true;
   try {
-    await apiCambiar(`tareas_hechas?agencia_id=eq.${agq()}&serie=eq.${t.serie}&fecha=eq.${T.hoy}`, 'DELETE', undefined);
-    T.hechas[T.hoy] = T.hechas[T.hoy].filter(x => x.serie !== t.serie);
+    await apiCambiar(`tareas_hechas?agencia_id=eq.${agq()}&serie=eq.${t.serie}&fecha=eq.${f}`, 'DELETE', undefined);
+    T.hechas[f] = T.hechas[f].filter(x => x.serie !== t.serie);
   } catch (e) {
-    if (e.code === 'sin-filas') { showToast('No se destildó: ya no estaba tildada o la tildó otra persona. Actualicé la lista.', 'err'); await cargarHechasDe(T.hoy, true); }
+    if (e.code === 'sin-filas') { showToast('No se destildó: ya no estaba tildada o la tildó otra persona. Actualicé la lista.', 'err'); await cargarHechasDe(f, true); }
     else errorGuardar(e);
   }
   T.ocupado = false;
@@ -770,6 +802,8 @@ function revisarDia() {
   if (hoy !== T.hoy) {
     const mirabaHoy = T.dia === T.hoy;
     T.hoy = hoy;
+    // Los días que vienen se vuelven a traer al mirarlos (con el día nuevo, cambia hasta cuándo se puede adelantar)
+    Object.keys(T.hechas).forEach(f => { if (f > hoy) delete T.hechas[f]; });
     if (mirabaHoy) T.dia = hoy;
     cargarHechasDe(hoy, true);
     pintar();
@@ -827,6 +861,7 @@ function filaLista(t, antes, despues) {
   info.push(t.fecha ? `<span class="etiq etiq-oro">📅 ${esc(fechaCorta(t.fecha))}${t.fecha === T.hoy ? ' (hoy)' : ''}</span>` : `<span class="etiq">${esc(diasTexto(t.dias))}</span>`);
   if (t.fecha) info.push(`<span class="etiq">${nombreTurno(t.turno)}</span>`);
   if (t.hora) info.push(`<span class="etiq">🕗 ${horaCorta(t.hora)}</span>`);
+  if (t.adelantable) info.push('<span class="etiq etiq-verde">⏩ Se puede adelantar</span>');
   let acc = '';
   if (puedeEditar) {
     if (!t.fecha) acc += `<button class="btn-ico" title="Subir" ${antes ? '' : 'disabled'} onclick="mover(${t.id}, ${antes ? antes.id : 0})">▲</button>
@@ -843,11 +878,11 @@ function abrirFormulario(id) {
   if (!puedeEditar || T.ocupado) return;
   if (id === null) {
     const dia = T.filtro !== 'todos' && T.filtro !== 'fecha' ? [Number(T.filtro)] : [];
-    T.form = { id: null, texto: '', turno: 'manana', hora: '', tipo: T.filtro === 'fecha' ? 'fecha' : 'semana', dias: dia, fecha: '' };
+    T.form = { id: null, texto: '', turno: 'manana', hora: '', tipo: T.filtro === 'fecha' ? 'fecha' : 'semana', dias: dia, fecha: '', adelantable: false };
   } else {
     const t = T.tareas.find(x => x.id === id);
     if (!t) return;
-    T.form = { id, texto: t.texto, turno: t.turno, hora: horaCorta(t.hora), tipo: t.fecha ? 'fecha' : 'semana', dias: (t.dias || []).map(Number), fecha: t.fecha || '' };
+    T.form = { id, texto: t.texto, turno: t.turno, hora: horaCorta(t.hora), tipo: t.fecha ? 'fecha' : 'semana', dias: (t.dias || []).map(Number), fecha: t.fecha || '', adelantable: !!t.adelantable };
   }
   pintarLista();
   const el = $('f-texto');
@@ -883,6 +918,8 @@ function formulario() {
       <input type="time" class="form-input" id="f-hora" value="${esc(f.hora)}" oninput="fCampo('hora', this.value)" onchange="fCampo('hora', this.value)">
       <button class="btn-txt" type="button" onclick="fCampo('hora', '');$('f-hora').value=''">Sin hora</button>
       <span class="ayuda">Opcional. Si tiene hora, se marca cuando se acerca y cuando ya pasó.</span></div>
+    <div class="form-fila"><label class="chk"><input type="checkbox" id="f-adelantable" ${f.adelantable ? 'checked' : ''} onchange="fCampo('adelantable', this.checked)"> ⏩ Se puede adelantar</label>
+      <span class="ayuda">Si sobra tiempo, se puede tildar antes de su día (hasta el sábado de esa semana). Marcala solo si no depende de ese día (por ejemplo, de un sorteo).</span></div>
     <div class="form-fila"><button class="btn btn-primary btn-chico" onclick="guardarTarea()">💾 Guardar</button>
       <button class="btn btn-ghost btn-chico" onclick="cerrarFormulario()">Cancelar</button></div>`;
   if (vieja) h += '<div class="ayuda" style="margin-top:10px;">Si le cambiás los días, los nuevos valen desde hoy; en el historial, los días anteriores quedan como estaban.</div>';
@@ -908,12 +945,12 @@ async function guardarTarea() {
   const nueva = f.id === null;
   T.ocupado = true;
   try {
-    const r = await api('rpc/tareas_guardar', { method: 'POST', body: { p_agencia: AG(), p_id: f.id, p_texto: texto, p_turno: f.turno === 'tarde' ? 'tarde' : 'manana', p_hora: hora || null, p_dias: dias, p_fecha: fecha } });
+    const r = await api('rpc/tareas_guardar', { method: 'POST', body: { p_agencia: AG(), p_id: f.id, p_texto: texto, p_turno: f.turno === 'tarde' ? 'tarde' : 'manana', p_hora: hora || null, p_dias: dias, p_fecha: fecha, p_adelantable: !!f.adelantable } });
     if (!Array.isArray(r) || !r.length) throw Object.assign(new Error('No se guardó'), { code: 'sin-filas' });
     T.form = null;
     try { await recargarTareas(); } catch (e) { console.error(e); T.tareas = T.tareas.filter(x => x.id !== r[0].id).concat(r[0]); }
     showToast(nueva ? '✅ Tarea agregada' : '✅ Tarea cambiada');
-    registrarActividad('Tareas', `${nueva ? 'Agregó' : 'Cambió'} la tarea: ${texto} (${fecha ? 'el ' + fechaCorta(fecha) : diasTexto(dias)}, ${nombreTurno(f.turno).toLowerCase()}${hora ? ', ' + hora : ''})`);
+    registrarActividad('Tareas', `${nueva ? 'Agregó' : 'Cambió'} la tarea: ${texto} (${fecha ? 'el ' + fechaCorta(fecha) : diasTexto(dias)}, ${nombreTurno(f.turno).toLowerCase()}${hora ? ', ' + hora : ''}${f.adelantable ? ', se puede adelantar' : ''})`);
   } catch (e) { errorGuardar(e); }
   T.ocupado = false;
   pintarLista();
@@ -1029,7 +1066,7 @@ function pintarHistorial() {
     filas.forEach(t => {
       const x = hs[t.serie];
       h += x
-        ? `<div class="h-fila ok"><span class="marca">✔</span><span>${esc(t.texto)} <small>· ${nombreTurno(t.turno)} · ${esc(x.hecha_por || '?')} a las ${horaDe(x.hecha_en)}</small></span></div>`
+        ? `<div class="h-fila ok"><span class="marca">✔</span><span>${esc(t.texto)} <small>· ${nombreTurno(t.turno)} · ${diaDe(x.hecha_en) < f ? `adelantada el ${esc(fechaCorta(diaDe(x.hecha_en)))} · ` : ''}${esc(x.hecha_por || '?')} a las ${horaDe(x.hecha_en)}</small></span></div>`
         : `<div class="h-fila no"><span class="marca">✗</span><span>${esc(t.texto)} <small>· ${nombreTurno(t.turno)}${t.hora ? ' · ' + horaCorta(t.hora) : ''} · no se hizo</small></span></div>`;
     });
     h += '</div>';
