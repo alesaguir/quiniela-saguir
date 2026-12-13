@@ -2037,7 +2037,8 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('modal
 const QPROV = [['provincia', 'Bs. As.'], ['ciudad', 'Ciudad'], ['chaquena', 'Chaqueña'], ['corrientes', 'Corrientes'], ['cordoba', 'Córdoba']];
 const QSORTEOS = [['previa', 'Previa'], ['primera', 'Primera'], ['matutina', 'Matutina'], ['vespertina', 'Vespertina'], ['nocturna', 'Nocturna']];
 const Q = {
-  base: null,            // { pagos, espera }: la tabla de pagos y cuándo se puede controlar (admin → Super Admin → 🧾 Pagos Quiniela)
+  base: null,            // { pagos, espera, minimoCent }: la tabla de pagos, cuándo se puede controlar y la apuesta mínima
+                         // por quiniela (admin → Super Admin → 🧾 Pagos Quiniela)
   dia: null,             // los números del día elegido (ver qLeerDia)
   error: null,
   cargando: false,
@@ -2084,7 +2085,7 @@ async function qActualizar() {
   try {
     r = await Promise.all([
       api('quiniela_pagos?select=*&order=id.asc'),
-      api('quiniela_config?select=espera&id=eq.1'),
+      api('quiniela_config?select=*&id=eq.1'),   // (con * anda igual si todavía no se corrió migracion_quiniela_minimo.sql)
       qLeerDia(fecha)
     ]);
   } catch (e) { console.error(e); error = e; }
@@ -2093,7 +2094,8 @@ async function qActualizar() {
   if (error) { Q.error = error; Q.dia = null; }
   else {
     Q.error = null;
-    Q.base = { pagos: r[0] || [], espera: r[1] && r[1][0] && r[1][0].espera === 'quiniela' ? 'quiniela' : 'todas' };
+    const cfg = r[1] && r[1][0];
+    Q.base = { pagos: r[0] || [], espera: cfg && cfg.espera === 'quiniela' ? 'quiniela' : 'todas', minimoCent: qMinimoCent(cfg) };
     Q.dia = r[2];
     if (!Q.sorteoElegido) Q.sorteo = qSorteoPorDefecto();
   }
@@ -2210,6 +2212,13 @@ function qVeces(pago) {
 const qLimpiarNum = v => String(v == null ? '' : v).replace(/[\s*]/g, '');   // "**24" (como el ticket) → "24"
 // Importe como en el ticket ("5,000.00") o como se escribe acá ("5.000", "5000", "5000,50") → centavos;
 // null si está vacío; NaN si está mal escrito
+// La apuesta mínima por quiniela, en centavos ($ 100 si todavía no se corrió migracion_quiniela_minimo.sql)
+const Q_MINIMO_DE_ENTRADA = 10000;
+function qMinimoCent(cfg) {
+  if (!cfg || cfg.minimo_apuesta === undefined || cfg.minimo_apuesta === null) return Q_MINIMO_DE_ENTRADA;
+  const c = Math.round(Number(cfg.minimo_apuesta) * 100);
+  return Number.isFinite(c) && c >= 0 ? c : Q_MINIMO_DE_ENTRADA;
+}
 function qLeerImporte(txt) {
   const t = String(txt == null ? '' : txt).replace(/[\s$]/g, '');
   if (!t) return null;
@@ -2238,6 +2247,12 @@ function qLeerRenglon(r) {
   if (imp === null) return { ok: false, error: 'Falta el importe (el de la derecha del ticket).' };
   if (Number.isNaN(imp) || imp <= 0) return { ok: false, error: 'El importe no está bien escrito (por ejemplo 5000 o 5.000).' };
   if (imp > 1e10) return { ok: false, error: 'El importe es demasiado grande.' };
+  // La apuesta mínima es por quiniela: el importe del renglón se reparte entre las quinielas marcadas
+  // (sin ninguna marcada, como si fuera una). Si no llega, el renglón no se calcula.
+  const minQ = Q.base ? Q.base.minimoCent : Q_MINIMO_DE_ENTRADA, nQ = Math.max(Q.quinielas.size, 1);
+  if (minQ > 0 && imp < minQ * nQ) return { ok: false, error: nQ > 1
+    ? `Importe muy bajo: ${fmtPesos(Math.floor(imp / nQ) / 100)} en cada quiniela; el mínimo es ${fmtPesos(minQ / 100)} por quiniela (con ${nQ} quinielas, el renglón tiene que ser de ${fmtPesos(minQ * nQ / 100)} o más).`
+    : `Importe muy bajo: el mínimo es ${fmtPesos(minQ / 100)} por quiniela.` };
   const cifras = red ? 2 : a.length;
   const pago = qPago(r.tipo, cifras, u1, u2, Q.sorteo);
   const jugada = red ? `redoblona ${a} ${qUbic(u1)} y ${b} ${qUbic(u2)}` : `${a} ${qUbic(u1)}`;
