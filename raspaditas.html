@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script>
+// Permisos al día (ver al final de la página): al sacar a alguien, sale sin preguntar "¿salir sin guardar?"
+window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.stopImmediatePropagation(); });
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f0b429">
+<link rel="manifest" href="/quiniela-saguir/manifest.json">
+<link rel="icon" type="image/png" href="/quiniela-saguir/icon-192.png">
+<link rel="apple-touch-icon" href="/quiniela-saguir/icon-192.png">
+<title>Raspaditas — Quiniela Saguir</title>
+<!-- Letras de la página (las mismas del Control, de Fijas y de Tareas) -->
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0c10; --surface:#111318; --surface2:#191c23;
+    --border:#22262f; --gold:#f0b429; --red:#e63946;
+    --green:#2ec4b6; --ok:#3ecf8e; --text:#e8eaf0; --muted:#6b7280; --radius:12px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+  .login-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:16px;}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:100%;max-width:380px;}
+  .login-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:2px;color:var(--gold);margin-bottom:6px;}
+  .login-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+  .form-group{margin-bottom:16px;}
+  .form-label{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-bottom:6px;}
+  .form-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:all 0.2s;}
+  .form-input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,180,41,0.1);}
+  .form-input:disabled{opacity:.6;}
+  .form-input.mal{border-color:var(--red);}
+
+  .btn{padding:12px 20px;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  .btn-primary{background:var(--gold);color:#000;}
+  .btn-primary:hover:not(:disabled){background:#ffd166;}
+  .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+  .btn-ghost:hover:not(:disabled){border-color:var(--gold);}
+  .btn-chico{padding:7px 12px;font-size:12.5px;border-radius:9px;}
+  .btn-ancho{width:100%;}
+  .error-msg{color:var(--red);font-size:13px;margin-top:8px;display:none;}
+
+  .app{display:none;flex-direction:column;min-height:100vh;}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;flex-wrap:wrap;row-gap:10px;}
+  .topbar-logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--gold);}
+  .topbar-logo span{color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;row-gap:10px;}
+  .user-chip{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);}
+  .content{padding:24px;max-width:1000px;margin:0 auto;width:100%;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:18px;}
+  .card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);flex-wrap:wrap;gap:8px;}
+  .card-title{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:1px;}
+  .card-title small{font-family:'DM Sans',sans-serif;font-size:12px;letter-spacing:0;color:var(--muted);font-weight:500;}
+  .card-body{padding:18px;}
+  .ayuda{color:var(--muted);font-size:12.5px;line-height:1.5;}
+  .botones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+
+  .toast{position:fixed;bottom:24px;right:24px;padding:14px 20px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 8px 32px rgba(0,0,0,0.4);transform:translateY(80px);opacity:0;transition:all 0.35s cubic-bezier(0.16,1,0.3,1);z-index:9999;border:1px solid;max-width:380px;pointer-events:none;}
+  .toast.show{transform:translateY(0);opacity:1;}
+  .toast-ok{background:var(--surface);border-color:var(--green);color:var(--green);}
+  .toast-err{background:var(--surface);border-color:var(--red);color:var(--red);}
+  .loading{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:spin 0.7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .access-denied{text-align:center;padding:60px 20px;color:var(--muted);line-height:1.6;}
+  .access-denied h2{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;color:var(--text);margin-bottom:10px;}
+
+  /* Pestañas */
+  .pestanas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .pestana{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:9px 16px;font:600 13.5px 'DM Sans',sans-serif;cursor:pointer;}
+  .pestana.activa{background:var(--gold);color:#000;border-color:var(--gold);}
+
+  /* La planilla (como el Excel): cantidad, valor, subtotal, descuento y total */
+  .planilla{width:100%;}
+  .pl-fila{display:grid;grid-template-columns:110px minmax(130px,1.3fr) 1fr 1fr 1fr 34px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05);}
+  .pl-cab{font-size:10.5px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;font-weight:600;line-height:1.3;padding:0 0 8px;}
+  .pl-cab div{text-align:right;}
+  .pl-cab div:nth-child(1),.pl-cab div:nth-child(2){text-align:left;}
+  .pl-fila .form-input{padding:10px 11px;font-size:16px;font-weight:600;}
+  .pl-num{text-align:right;font-variant-numeric:tabular-nums;font-size:15px;white-space:nowrap;}
+  .pl-num .et{display:none;}
+  .pl-desc{color:#ff8f99;}
+  .pl-desc.sin{color:var(--muted);font-size:12.5px;white-space:normal;}
+  .pl-tot{font-weight:700;}
+  .pl-msg{grid-column:1 / -1;font-size:12.5px;color:var(--red);margin-top:-2px;}
+  .pl-msg:empty{display:none;}
+  .btn-ico{background:transparent;border:1px solid transparent;color:var(--muted);border-radius:7px;padding:5px 7px;cursor:pointer;font-size:14px;line-height:1;}
+  .btn-ico:hover:not(:disabled){border-color:var(--border);color:var(--text);}
+  .btn-ico:disabled{opacity:.25;cursor:default;}
+
+  .resultado{margin-top:16px;border:1px solid rgba(240,180,41,.45);background:rgba(240,180,41,.05);border-radius:14px;padding:16px 18px;display:flex;flex-wrap:wrap;gap:14px 30px;align-items:flex-end;justify-content:space-between;}
+  .res-par{display:flex;flex-direction:column;gap:2px;}
+  .res-et{font-size:11px;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;font-weight:600;}
+  .res-val{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .res-val.desc{color:#ff8f99;}
+  .res-pagar .res-et{color:var(--gold);}
+  .res-pagar .res-val{font-family:'Bebas Neue',sans-serif;font-size:52px;letter-spacing:1px;line-height:1;color:var(--gold);font-weight:400;}
+  .datos-form{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;margin-bottom:14px;}
+  .datos-form label{display:flex;flex-direction:column;gap:6px;}
+  .datos-form input[type=date]{width:auto;padding:9px 11px;}
+  .dato-fijo{font-size:17px;font-weight:700;padding:8px 0;}
+  .totales{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg);}
+  .aviso{font-size:12.5px;line-height:1.5;border-radius:9px;padding:9px 12px;margin:12px 0;}
+  .aviso-oro{color:var(--gold);background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);}
+  .aviso-rojo{color:var(--red);background:rgba(230,57,70,0.08);border:1px solid rgba(230,57,70,0.35);}
+  .aviso:empty{display:none;}
+  .cfg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;max-width:560px;}
+
+  /* Ventana de preguntar */
+  .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:460px;max-height:92vh;overflow:auto;}
+  .modal-titulo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1px;margin-bottom:8px;}
+  .modal-texto{font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;white-space:pre-line;}
+  .modal-botones{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .btn-danger{background:rgba(230,57,70,0.15);color:var(--red);border:1px solid rgba(230,57,70,0.3);}
+
+  @media (max-width: 700px) {
+    .topbar{padding:12px 16px;}
+    .topbar-logo{font-size:18px;flex:1 1 100%;}
+    .topbar-right{width:100%;justify-content:flex-start;}
+    .content{padding:12px;}
+    .card-body{padding:14px;}
+    /* En el celular, cada renglón en 2 líneas: lo que se escribe arriba y las cuentas abajo */
+    /* (de los títulos quedan solo los de lo que se escribe) */
+    .pl-fila.pl-cab{padding:0 0 2px;border-bottom:none;font-size:10px;grid-template-areas:"cant valor quitar";}
+    .pl-cab div:nth-child(n+3){display:none;}
+    .pl-fila{grid-template-columns:92px minmax(0,1fr) 34px;grid-template-areas:"cant valor quitar" "sub sub sub" "desc desc desc" "tot tot tot" "msg msg msg";gap:6px 8px;padding:10px 0;}
+    .pl-fila > :nth-child(1){grid-area:cant;}
+    .pl-fila > :nth-child(2){grid-area:valor;}
+    .pl-fila > :nth-child(3){grid-area:sub;}
+    .pl-fila > :nth-child(4){grid-area:desc;}
+    .pl-fila > :nth-child(5){grid-area:tot;}
+    .pl-fila > :nth-child(6){grid-area:quitar;}
+    .pl-fila > :nth-child(7){grid-area:msg;}
+    .pl-num{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;}
+    .pl-num .et{display:inline;color:var(--muted);font-size:12.5px;font-weight:500;}
+    .res-pagar .res-val{font-size:44px;}
+    .cfg-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+
+<body>
+
+<div class="login-wrap" id="login-wrap">
+  <div class="login-box">
+    <div class="login-title">Raspaditas</div>
+    <div class="login-sub">Quiniela Agencia N° 670 · Premios con el descuento y formulario para Lotería</div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="inp-user" type="email" placeholder="tu@email.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="form-input" id="inp-pass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div class="error-msg" id="login-error">Usuario o contraseña incorrectos</div>
+    <br>
+    <button class="btn btn-primary btn-ancho" onclick="login()" id="btn-login">Ingresar</button>
+    <div style="text-align:center;margin-top:16px;">
+      <a href="admin.html" style="font-size:12.5px;color:var(--muted);text-decoration:underline;">← Volver al panel principal</a>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-logo">Quiniela<span>Saguir</span> — Raspaditas</div>
+    <div class="topbar-right">
+      <a href="admin.html" class="btn btn-ghost" style="padding:7px 14px;font-size:13px;">← Panel principal</a>
+      <span class="user-chip" id="chip-user">—</span>
+      <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="sin-permiso" style="display:none;" class="access-denied">
+      <h2>Sin acceso a esta sección</h2>
+      <div>Tu usuario no tiene el permiso de Raspaditas. Pedile al Superadmin que te lo active en el panel principal.</div>
+    </div>
+    <div id="falta-sql" style="display:none;" class="access-denied">
+      <h2>Falta preparar la base de datos</h2>
+      <div>Corré una sola vez el archivo <b>migracion_raspaditas.sql</b> en Supabase → SQL Editor, y después volvé a entrar a esta página.</div>
+    </div>
+    <div id="error-carga" style="display:none;" class="access-denied">
+      <h2>No se pudo traer la configuración</h2>
+      <div id="error-carga-texto"></div>
+      <button class="btn btn-ghost" style="margin-top:16px;" onclick="initApp()">🔄 Volver a intentar</button>
+    </div>
+    <div id="cargando" style="display:none;" class="access-denied">Cargando…</div>
+
+    <div id="contenido" style="display:none;">
+      <div class="pestanas">
+        <button class="pestana activa" data-vista="calcular" onclick="elegirVista('calcular')">🧮 Calcular un premio</button>
+        <button class="pestana" data-vista="formulario" onclick="elegirVista('formulario')">📄 Formulario para Lotería</button>
+        <button class="pestana" data-vista="config" id="pestana-config" style="display:none;" onclick="elegirVista('config')">⚙️ Configuración</button>
+      </div>
+
+      <!-- CALCULAR (al pagar) -->
+      <div id="vista-calcular">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🧮 Calcular un premio <small id="c-regla"></small></div>
+          </div>
+          <div class="card-body">
+            <div class="planilla" id="c-planilla"></div>
+            <div class="botones" style="margin-top:12px;">
+              <button class="btn btn-ghost btn-chico" id="c-otro" onclick="agregarFila('c')">➕ Otro valor de premio</button>
+              <button class="btn btn-ghost btn-chico" id="c-nuevo" onclick="nuevoCliente()">🧹 Nuevo cliente</button>
+            </div>
+            <div class="resultado" id="c-resultado">
+              <div class="res-par"><span class="res-et">Premio</span><span class="res-val" id="c-premio">$ 0,00</span></div>
+              <div class="res-par"><span class="res-et" id="c-desc-et">Descuento</span><span class="res-val desc" id="c-desc">$ 0,00</span></div>
+              <div class="res-par res-pagar"><span class="res-et">A pagar al cliente</span><span class="res-val" id="c-pagar">$ 0,00</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FORMULARIO PARA LOTERÍA -->
+      <div id="vista-formulario" style="display:none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📄 Formulario para Lotería Chaqueña <small>Declaración jurada · Planilla de premios pagados · Raspadita</small></div>
+          </div>
+          <div class="card-body">
+            <div class="datos-form">
+              <label><span class="form-label">Fecha</span><input class="form-input" type="date" id="f-fecha"></label>
+              <label><span class="form-label">Zona</span><span class="dato-fijo" id="f-zona">—</span></label>
+              <label><span class="form-label">Agencia</span><span class="dato-fijo" id="f-agencia">—</span></label>
+            </div>
+            <div class="ayuda" style="margin:-6px 0 12px;" id="f-ayuda"></div>
+            <div class="planilla" id="f-planilla"></div>
+            <div class="botones" style="margin-top:12px;">
+              <button class="btn btn-ghost btn-chico" id="f-otro" onclick="agregarFila('f')">➕ Otro renglón</button>
+            </div>
+            <div class="totales" id="f-totales"></div>
+            <div class="aviso aviso-oro" id="f-hojas"></div>
+            <div class="aviso aviso-rojo" id="f-errores"></div>
+            <div class="botones" style="margin-top:6px;">
+              <button class="btn btn-primary" id="f-pdf" onclick="armarPDF()">📄 Armar el PDF</button>
+              <button class="btn btn-ghost btn-chico" id="f-limpiar" onclick="empezarDeNuevo()">🧹 Empezar de nuevo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONFIGURACIÓN (solo el Superadmin) -->
+      <div id="vista-config" style="display:none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">⚙️ Configuración <small>solo la cambia el Superadmin</small></div>
+          </div>
+          <div class="card-body">
+            <div class="cfg-grid">
+              <label><span class="form-label">Descuento Ley N° 4929 (%)</span><input class="form-input" id="cfg-porcentaje" inputmode="decimal"></label>
+              <label><span class="form-label">Mínimo por cupón ($)</span><input class="form-input" id="cfg-minimo" inputmode="decimal"></label>
+              <label><span class="form-label">Zona (en el formulario)</span><input class="form-input" id="cfg-zona" maxlength="20"></label>
+              <label><span class="form-label">Agencia (en el formulario)</span><input class="form-input" id="cfg-agencia" maxlength="20"></label>
+            </div>
+            <div class="ayuda" style="margin-top:12px;">Los cupones de un valor igual o menor al mínimo no tienen descuento y no van en el formulario.</div>
+            <div class="botones" style="margin-top:14px;">
+              <button class="btn btn-primary btn-chico" id="cfg-guardar" onclick="guardarConfig()">💾 Guardar</button>
+            </div>
+            <div class="ayuda" style="margin-top:12px;" id="cfg-ultima"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ventana de preguntar (sí / no) -->
+<div class="modal-fondo" id="modal">
+  <div class="modal">
+    <div class="modal-titulo" id="modal-titulo"></div>
+    <div class="modal-texto" id="modal-texto"></div>
+    <div class="modal-botones">
+      <button class="btn btn-ghost btn-chico" id="modal-cancelar">Cancelar</button>
+      <button class="btn btn-primary btn-chico" id="modal-aceptar">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
+
+let usuarioActual = null;
+let puedeEditar = false;    // cambiar la configuración: solo el Superadmin
+
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function showToast(msg, tipo = 'ok') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${tipo} show`;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => t.classList.remove('show'), tipo === 'err' ? 5500 : 3200);
+}
+const AG = () => usuarioActual.agencia_id;
+const agq = () => encodeURIComponent(AG());
+const dos = n => String(n).padStart(2, '0');
+function hoyISO() { const d = new Date(); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`; }
+
+// =====================
+// PLATA: todo en centavos (números enteros), para que las cuentas den exacto
+// =====================
+// Lo que se escribe: "10000", "10.000", "10.000,50", "1333,33" o "1333.33" → centavos (BigInt); vacío → '';
+// algo que no es un importe → null; más de $ 100.000.000 → -1n
+const TOPE = 10000000000n;   // $ 100.000.000,00
+function leerPesos(txt) {
+  let t = String(txt == null ? '' : txt).replace(/\$/g, '').replace(/\s/g, '');
+  if (!t) return '';
+  let ent, dec = '';
+  let m;
+  if ((m = t.match(/^(\d{1,3}(?:\.\d{3})+)(?:,(\d{1,2}))?$/))) { ent = m[1].replace(/\./g, ''); dec = m[2] || ''; }
+  else if ((m = t.match(/^(\d+)(?:,(\d{1,2}))?$/))) { ent = m[1]; dec = m[2] || ''; }
+  else if ((m = t.match(/^(\d+)\.(\d{1,2})$/))) { ent = m[1]; dec = m[2]; }
+  else return null;
+  if (ent.length > 15) return -1n;
+  const c = BigInt(ent) * 100n + BigInt((dec + '00').slice(0, 2));
+  return c > TOPE ? -1n : c;
+}
+// Centavos → "$ 1.234,56" (en el PDF, sin el espacio: "$1.234,56", como en la planilla de Excel)
+function pesos(c, conEspacio = true) {
+  const neg = c < 0n, v = neg ? -c : c;
+  const ent = (v / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${neg ? '-' : ''}$${conEspacio ? ' ' : ''}${ent},${dos(Number(v % 100n))}`;
+}
+// Porcentaje: "27,9" o "27.9" → milésimas de punto (27900); null si no es válido (de 0 a 100, hasta 3 decimales)
+function leerPorcentaje(txt) {
+  const t = String(txt == null ? '' : txt).replace(/\s/g, '').replace('%', '');
+  const m = t.match(/^(\d{1,3})(?:[.,](\d{1,3}))?$/);
+  if (!m) return null;
+  const v = Number(m[1]) * 1000 + Number(((m[2] || '') + '000').slice(0, 3));
+  return v > 100000 ? null : v;
+}
+const textoPorcentaje = mil => (mil / 1000).toLocaleString('es-AR', { maximumFractionDigits: 3 }) + '%';
+// La cuenta de un renglón, como la planilla de Excel:
+//   subtotal = cantidad × valor;  descuento = subtotal × % (solo si cada cupón vale más que el mínimo);  total = subtotal − descuento
+// Los centavos no se redondean: el descuento se deja al centavo (si da más decimales, al centavo más cercano, como lo muestra el Excel).
+function cuenta(cantTxt, valorTxt) {
+  const ct = String(cantTxt == null ? '' : cantTxt).trim(), vt = String(valorTxt == null ? '' : valorTxt).trim();
+  if (!ct && !vt) return { estado: 'vacio' };
+  if (!/^\d{1,4}$/.test(ct) || Number(ct) < 1) return { estado: 'error', donde: 'cant', msg: 'La cantidad de cupones tiene que ser un número entero, de 1 a 9999' };
+  const valor = leerPesos(vt);
+  if (valor === '') return { estado: 'error', donde: 'valor', msg: 'Falta el valor del premio' };
+  if (valor === null) return { estado: 'error', donde: 'valor', msg: 'El valor del premio no es un importe válido (por ejemplo: 10000 o 10.000,50)' };
+  if (valor === -1n) return { estado: 'error', donde: 'valor', msg: 'El valor del premio es muy grande (hasta $ 100.000.000)' };
+  if (valor <= 0n) return { estado: 'error', donde: 'valor', msg: 'El valor del premio tiene que ser mayor que $ 0' };
+  const cant = BigInt(ct), sub = cant * valor;
+  const conDescuento = valor > R.minimo;
+  const desc = conDescuento ? (2n * sub * BigInt(R.milesimas) + 100000n) / 200000n : 0n;
+  return { estado: 'ok', cant, valor, sub, desc, total: sub - desc, conDescuento };
+}
+
+// =====================
+// INGRESO Y SESIÓN
+// =====================
+async function login() {
+  const email = $('inp-user').value.trim();
+  const pass = $('inp-pass').value;
+  const btn = $('btn-login');
+  btn.innerHTML = '<div class="loading"></div> Ingresando...';
+  btn.disabled = true;
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.access_token) { mostrarErrorLogin('Usuario o contraseña incorrectos'); return; }
+
+    // select=* : si todavía no se corrió el SQL, el permiso nuevo no existe y no se rompe el ingreso
+    const rolRes = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${data.user.id}&select=*`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${data.access_token}` } }
+    );
+    const rolData = await rolRes.json();
+    if (!Array.isArray(rolData) || rolData.length === 0 || !rolData[0].activo) { mostrarErrorLogin('Usuario sin acceso al sistema.'); return; }
+
+    const r = rolData[0];
+    usuarioActual = {
+      user_id: data.user.id,
+      nombre: r.nombre,
+      rol: r.rol,
+      agencia_id: r.agencia_id || '670-00',
+      puede_usar_raspaditas: r.puede_usar_raspaditas === true,
+      email,
+      token: data.access_token,
+      refreshToken: data.refresh_token
+    };
+    iniciarRenovacionSesion();
+    $('login-wrap').style.display = 'none';
+    $('app').style.display = 'flex';
+    $('chip-user').textContent = usuarioActual.nombre + (usuarioActual.rol === 'superadmin' ? ' ⬟' : '');
+
+    // Si la base todavía no tiene el permiso de Raspaditas, falta correr el archivo
+    if (!('puede_usar_raspaditas' in r)) { mostrarSolo('falta-sql'); return; }
+    // El Superadmin entra siempre (y es el único que cambia la configuración). Los de nivel 2, con el permiso.
+    const esSuper = usuarioActual.rol === 'superadmin';
+    puedeEditar = esSuper;
+    const puedeUsar = esSuper || (usuarioActual.rol === 'admin' && usuarioActual.puede_usar_raspaditas);
+    $('pestana-config').style.display = puedeEditar ? '' : 'none';
+    mostrarSolo(puedeUsar ? 'cargando' : 'sin-permiso');
+    if (puedeUsar) await initApp();
+  } catch (e) {
+    console.error(e);
+    mostrarErrorLogin('Ocurrió un error de conexión.');
+  }
+  btn.innerHTML = 'Ingresar';
+  btn.disabled = false;
+}
+function mostrarErrorLogin(msg) {
+  const err = $('login-error');
+  err.textContent = msg;
+  err.style.display = 'block';
+  $('btn-login').innerHTML = 'Ingresar';
+  $('btn-login').disabled = false;
+}
+let renovacionSesionTimer = null;
+function iniciarRenovacionSesion() {
+  if (renovacionSesionTimer) clearInterval(renovacionSesionTimer);
+  renovacionSesionTimer = setInterval(renovarSesion, 20 * 60 * 1000);
+}
+function detenerRenovacionSesion() {
+  if (renovacionSesionTimer) { clearInterval(renovacionSesionTimer); renovacionSesionTimer = null; }
+}
+async function renovarSesion() {
+  if (!usuarioActual || !usuarioActual.refreshToken) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: usuarioActual.refreshToken })
+    });
+    const data = await res.json();
+    if (res.ok && data.access_token && usuarioActual) {
+      usuarioActual.token = data.access_token;
+      usuarioActual.refreshToken = data.refresh_token || usuarioActual.refreshToken;
+    }
+  } catch (e) { console.error('Error de red al renovar la sesión', e); }
+}
+async function fetchConRenovacion(url, opciones) {
+  let res = await fetch(url, opciones);
+  if (res.status === 401 && usuarioActual?.refreshToken) {
+    await renovarSesion();
+    res = await fetch(url, { ...opciones, headers: { ...(opciones.headers || {}), 'Authorization': `Bearer ${usuarioActual.token}` } });
+  }
+  return res;
+}
+async function logout() {
+  if (formularioConDatos() && !(await dialogo({ titulo: 'Salir', texto: 'Hay renglones cargados en el formulario para Lotería. Si salís, se pierden.', aceptar: 'Salir igual', peligro: true }))) return;
+  detenerRenovacionSesion();
+  if (usuarioActual && usuarioActual.token) {
+    await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
+    }).catch(() => {});
+  }
+  usuarioActual = null; puedeEditar = false;
+  // Se olvida todo (no se guarda nada)
+  R.sesion++; R.cargado = false; R.vista = 'calcular';
+  R.filas = { c: [{ cant: '1', valor: '' }], f: [{ cant: '', valor: '' }] };
+  R.fecha = null;
+  mostrarVista('calcular');
+  $('login-wrap').style.display = 'flex';
+  $('app').style.display = 'none';
+  $('inp-pass').value = ''; $('inp-user').value = '';
+  $('login-error').style.display = 'none';
+}
+
+// Llamada a la base. Si falla, tira un error con el mensaje de Supabase.
+async function api(ruta, { method = 'GET', body, prefer } = {}) {
+  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (prefer) headers['Prefer'] = prefer;
+  const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const txt = await res.text();
+  let data = null;
+  if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+  if (!res.ok) {
+    const err = new Error((data && (data.message || data.hint)) || `Error ${res.status}`);
+    err.status = res.status;
+    err.code = data && data.code;
+    throw err;
+  }
+  return data;
+}
+function textoError(e) {
+  if (!e) return 'error desconocido';
+  if (e.code === 'sin-filas') return 'no tenés permiso para cambiar esto (solo el Superadmin)';
+  if (e.code === '42501' || e.status === 403) return 'no tenés permiso para cambiar esto (solo el Superadmin)';
+  if (e.code === '23514') return 'algún dato no es válido';
+  if (e instanceof TypeError) return 'sin conexión';
+  return e.message || 'error desconocido';
+}
+function esFaltaSQL(e) { return !!e && (e.status === 404 || ['42P01', 'PGRST205', 'PGRST202', '42883', '42703'].includes(e.code)); }
+function mostrarSolo(id) {
+  ['sin-permiso', 'falta-sql', 'error-carga', 'cargando', 'contenido'].forEach(x => { $(x).style.display = x === id ? 'block' : 'none'; });
+}
+
+// =====================
+// DATOS: solo la configuración (no se guarda ningún premio)
+// =====================
+const R = {
+  sesion: 0,
+  cargado: false,
+  cfg: null,            // la fila de raspaditas_config
+  milesimas: 27900,     // el descuento, en milésimas de punto (27,9% = 27900)
+  minimo: 133333n,      // por cupón, en centavos
+  vista: 'calcular',
+  filas: { c: [{ cant: '1', valor: '' }], f: [{ cant: '', valor: '' }] },   // c: calcular · f: formulario
+  fecha: null,
+  ultimaConfig: 0,
+  generando: false
+};
+function aplicarConfig(cfg) {
+  R.cfg = cfg;
+  R.milesimas = Math.round(Number(cfg.porcentaje) * 1000);
+  R.minimo = BigInt(Math.round(Number(cfg.minimo) * 100));
+  R.ultimaConfig = Date.now();
+}
+// Trae la configuración. Devuelve true si cambió el descuento o el mínimo (las cuentas cambian).
+async function traerConfig() {
+  const ses = R.sesion;
+  const filas = await api(`raspaditas_config?agencia_id=eq.${agq()}&select=*`);
+  if (ses !== R.sesion) return false;
+  if (!Array.isArray(filas) || !filas.length) {
+    const e = new Error('No está la configuración de tu agencia: corré migracion_raspaditas.sql (o pedile al Superadmin que lo revise)');
+    e.code = 'sin-config';
+    throw e;
+  }
+  const antes = R.cfg ? `${R.milesimas}|${R.minimo}` : null;
+  aplicarConfig(filas[0]);
+  return antes !== null && antes !== `${R.milesimas}|${R.minimo}`;
+}
+async function initApp() {
+  mostrarSolo('cargando');
+  try {
+    await traerConfig();
+  } catch (e) {
+    console.error(e);
+    if (!usuarioActual) return;
+    if (esFaltaSQL(e)) { mostrarSolo('falta-sql'); return; }
+    $('error-carga-texto').textContent = textoError(e);
+    mostrarSolo('error-carga');
+    return;
+  }
+  if (!usuarioActual) return;
+  R.cargado = true;
+  if (!R.fecha) R.fecha = hoyISO();
+  mostrarSolo('contenido');
+  armarPlanilla('c');
+  armarPlanilla('f');
+  elegirVista(R.vista || 'calcular');
+}
+// Si el Superadmin cambia la configuración, las páginas abiertas la traen de nuevo al volver a ellas (después de 5 minutos)
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible' || !usuarioActual || !R.cargado || Date.now() - R.ultimaConfig < 5 * 60 * 1000) return;
+  try { if (await traerConfig()) { recalcular('c'); recalcular('f'); showToast('ℹ️ Cambió el descuento o el mínimo: las cuentas ya están con lo nuevo'); } pintarDatos(); }
+  catch (e) { console.error(e); }
+});
+
+// =====================
+// VISTAS
+// =====================
+function mostrarVista(v) {
+  ['calcular', 'formulario', 'config'].forEach(x => { $('vista-' + x).style.display = x === v ? 'block' : 'none'; });
+  document.querySelectorAll('.pestana').forEach(b => b.classList.toggle('activa', b.dataset.vista === v));
+}
+function elegirVista(v) {
+  if (v === 'config' && !puedeEditar) v = 'calcular';
+  R.vista = v;
+  mostrarVista(v);
+  pintarDatos();
+  if (v === 'config') pintarConfig();
+  if (v === 'calcular') setTimeout(() => { const i = document.querySelector('#c-planilla [data-campo="valor"]'); if (i) i.focus(); }, 30);
+}
+// Lo que depende de la configuración: la regla, la zona y la agencia
+function pintarDatos() {
+  if (!R.cfg) return;
+  const regla = `Descuento Ley N° 4929: ${textoPorcentaje(R.milesimas)} del premio, en los cupones de más de ${pesos(R.minimo)}`;
+  $('c-regla').textContent = '· ' + regla;
+  $('f-zona').textContent = R.cfg.zona;
+  $('f-agencia').textContent = R.cfg.agencia;
+  $('f-ayuda').textContent = `${regla}. Los cupones de ${pesos(R.minimo)} o menos no van en el formulario.`;
+  if ($('f-fecha').value !== R.fecha) $('f-fecha').value = R.fecha || hoyISO();
+}
+
+// =====================
+// LA PLANILLA (calcular y formulario): renglones con cantidad y valor; las cuentas se ven al escribir
+// =====================
+const CAB = ['Cantidad de cupones', 'Valor del premio en $', 'Subtotal', 'Descuento Ley N° 4929', 'Total', ''];
+function armarPlanilla(cual) {
+  const cont = $(cual + '-planilla');
+  const filas = R.filas[cual];
+  cont.innerHTML = `<div class="pl-fila pl-cab">${CAB.map(t => `<div>${esc(t)}</div>`).join('')}</div>` + filas.map((f, i) => `
+    <div class="pl-fila" data-fila="${i}">
+      <input class="form-input" data-campo="cant" inputmode="numeric" maxlength="4" placeholder="Cant." value="${esc(f.cant)}" aria-label="Cantidad de cupones"
+             oninput="escribir('${cual}', ${i}, 'cant', this.value)" onkeydown="teclaCampo(event, '${cual}', ${i}, 'cant')">
+      <input class="form-input" data-campo="valor" inputmode="decimal" maxlength="20" placeholder="Valor del premio" value="${esc(f.valor)}" aria-label="Valor del premio en pesos"
+             oninput="escribir('${cual}', ${i}, 'valor', this.value)" onkeydown="teclaCampo(event, '${cual}', ${i}, 'valor')">
+      <div class="pl-num" data-sal="sub"><span class="et">Subtotal</span><span></span></div>
+      <div class="pl-num pl-desc" data-sal="desc"><span class="et">Descuento</span><span></span></div>
+      <div class="pl-num pl-tot" data-sal="tot"><span class="et">Total</span><span></span></div>
+      <button class="btn-ico" title="Sacar este renglón" onclick="quitarFila('${cual}', ${i})" ${filas.length === 1 ? 'disabled' : ''}>🗑</button>
+      <div class="pl-msg" data-sal="msg"></div>
+    </div>`).join('');
+  recalcular(cual);
+}
+function escribir(cual, i, campo, valor) {
+  if (!R.filas[cual][i]) return;
+  R.filas[cual][i][campo] = valor;
+  recalcular(cual);
+}
+function teclaCampo(ev, cual, i, campo) {
+  if (ev.key !== 'Enter') return;
+  ev.preventDefault();
+  const filas = document.querySelectorAll(`#${cual}-planilla .pl-fila[data-fila]`);
+  if (campo === 'cant') { const v = filas[i] && filas[i].querySelector('[data-campo="valor"]'); if (v) v.focus(); return; }
+  // En el valor: al renglón de abajo (en el formulario, si es el último, agrega uno)
+  if (i + 1 < filas.length) { filas[i + 1].querySelector('[data-campo="cant"]').focus(); return; }
+  if (cual === 'f') agregarFila('f');
+}
+function agregarFila(cual) {
+  R.filas[cual].push({ cant: cual === 'c' ? '1' : '', valor: '' });
+  armarPlanilla(cual);
+  const filas = document.querySelectorAll(`#${cual}-planilla .pl-fila[data-fila]`);
+  const ult = filas[filas.length - 1];
+  if (ult) ult.querySelector(cual === 'c' ? '[data-campo="valor"]' : '[data-campo="cant"]').focus();
+}
+function quitarFila(cual, i) {
+  if (R.filas[cual].length <= 1) return;
+  R.filas[cual].splice(i, 1);
+  armarPlanilla(cual);
+}
+// Las cuentas de cada renglón y los totales (sin volver a armar los cuadros donde se escribe)
+function recalcular(cual) {
+  if (!R.cfg) return;
+  const filasDom = document.querySelectorAll(`#${cual}-planilla .pl-fila[data-fila]`);
+  let premio = 0n, desc = 0n, total = 0n, cupones = 0n, renglones = 0, errores = 0;
+  const msgs = [];
+  R.filas[cual].forEach((f, i) => {
+    const el = filasDom[i];
+    if (!el) return;
+    const c = cuenta(f.cant, f.valor);
+    const poner = (sal, txt) => { el.querySelector(`[data-sal="${sal}"] span:last-child`).textContent = txt; };
+    el.querySelector('[data-campo="cant"]').classList.toggle('mal', c.estado === 'error' && c.donde === 'cant' && f.cant.trim() !== '');
+    el.querySelector('[data-campo="valor"]').classList.toggle('mal', c.estado === 'error' && c.donde === 'valor' && f.valor.trim() !== '');
+    let msg = '';
+    const dEl = el.querySelector('[data-sal="desc"]');
+    dEl.classList.remove('sin');
+    if (c.estado === 'ok') {
+      poner('sub', pesos(c.sub));
+      if (c.conDescuento) poner('desc', pesos(c.desc));
+      else { poner('desc', `Sin descuento (${pesos(R.minimo)} o menos)`); dEl.classList.add('sin'); }
+      poner('tot', pesos(c.total));
+      if (cual === 'f' && !c.conDescuento) { msg = `No va en el formulario: el cupón es de ${pesos(R.minimo)} o menos (no tiene descuento)`; errores++; }
+      premio += c.sub; desc += c.desc; total += c.total; cupones += c.cant; renglones++;
+    } else {
+      poner('sub', ''); poner('desc', ''); poner('tot', '');
+      // En la calculadora, mientras no se escribió el valor no se avisa nada (está esperando el premio).
+      // En el formulario, un renglón empezado y sin terminar se avisa (no se puede armar el PDF así).
+      if (c.estado === 'error' && (cual === 'f' || c.donde === 'cant' || String(f.valor).trim() !== '')) { msg = c.msg; errores++; }
+    }
+    el.querySelector('[data-sal="msg"]').textContent = msg;
+    if (msg) msgs.push(`Renglón ${i + 1}: ${msg}`);
+  });
+  if (cual === 'c') {
+    $('c-premio').textContent = pesos(premio);
+    $('c-desc').textContent = pesos(desc);
+    $('c-desc-et').textContent = `Descuento (${textoPorcentaje(R.milesimas)})`;
+    $('c-pagar').textContent = pesos(total);
+  } else {
+    pintarTotalesFormulario({ premio, desc, total, cupones, renglones, errores, msgs });
+  }
+}
+function pintarTotalesFormulario(t) {
+  $('f-totales').innerHTML = `
+    <div class="res-par"><span class="res-et">Cupones</span><span class="res-val">${t.cupones.toString()}</span></div>
+    <div class="res-par"><span class="res-et">Subtotal</span><span class="res-val">${pesos(t.premio)}</span></div>
+    <div class="res-par"><span class="res-et">Descuento</span><span class="res-val desc">${pesos(t.desc)}</span></div>
+    <div class="res-par"><span class="res-et">Total pagado</span><span class="res-val">${pesos(t.total)}</span></div>`;
+  const hojas = Math.ceil(t.renglones / RENGLONES);
+  $('f-hojas').textContent = t.renglones
+    ? `${t.renglones} ${t.renglones === 1 ? 'renglón' : 'renglones'} → ${hojas} ${hojas === 1 ? 'hoja A4' : 'hojas A4'} (cada formulario tiene ${RENGLONES} renglones; cada hoja trae 3 copias iguales: Lotería, la agencia y la filial; el cuarto lugar queda en blanco).`
+    : '';
+  $('f-errores').textContent = t.msgs.length ? 'Antes de armar el PDF, corregí: ' + t.msgs.join(' · ') : '';
+  $('f-pdf').disabled = !t.renglones || t.errores > 0 || R.generando;
+}
+function nuevoCliente() {
+  R.filas.c = [{ cant: '1', valor: '' }];
+  armarPlanilla('c');
+  const i = document.querySelector('#c-planilla [data-campo="valor"]');
+  if (i) i.focus();
+}
+function formularioConDatos() { return R.filas.f.some(f => String(f.cant).trim() || String(f.valor).trim()); }
+async function empezarDeNuevo() {
+  if (formularioConDatos() && !(await dialogo({ titulo: 'Empezar de nuevo', texto: 'Se borran todos los renglones del formulario.', aceptar: 'Borrar todo', peligro: true }))) return;
+  R.filas.f = [{ cant: '', valor: '' }];
+  R.fecha = hoyISO();
+  $('f-fecha').value = R.fecha;
+  armarPlanilla('f');
+}
+// No se guarda nada: si se cierra la página con renglones en el formulario, se pregunta antes
+window.addEventListener('beforeunload', ev => { if (usuarioActual && formularioConDatos()) { ev.preventDefault(); ev.returnValue = ''; } });
+
+// =====================
+// EL PDF: el formulario de Lotería Chaqueña (Raspadita), en hoja A4, 3 copias iguales y el cuarto lugar en blanco.
+// El dibujo del formulario es el que mandó Lotería (escaneado a 300 puntos por pulgada), del mismo tamaño;
+// encima se escriben la fecha, la zona, la agencia y los renglones.
+// =====================
+const RENGLONES = 7;
+const FORMULARIO_PNG = 'data:image/png;base64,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';
+const PX = 72 / 300;                                   // de puntos del escaneo (300 por pulgada) a puntos del PDF
+const F = {
+  ancho: 982, alto: 1357,                              // un formulario (con sus bordes)
+  copias: [[0, 0], [995, 0], [0, 1366]],               // arriba a la izquierda, arriba a la derecha y abajo a la izquierda
+  bloque: [1977, 2723],                                // las 4 posiciones juntas (como en la hoja de Lotería)
+  fecha: [136, 364], zona: [457, 566], agencia: [713, 946], lineaDatos: 433,
+  columnas: [[10, 156], [158, 362], [365, 565], [568, 768], [771, 970]],
+  renglones: [[559, 641], [644, 727], [730, 813], [816, 899], [902, 984], [987, 1069], [1072, 1154]]
+};
+function cargarJsPDF() {
+  if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  if (!cargarJsPDF.promesa) cargarJsPDF.promesa = new Promise((bien, mal) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = () => (window.jspdf && window.jspdf.jsPDF ? bien(window.jspdf.jsPDF) : mal(new Error('el generador de PDF no cargó bien')));
+    s.onerror = () => { cargarJsPDF.promesa = null; s.remove(); mal(new Error('no se pudo cargar el generador de PDF (revisá internet)')); };
+    document.head.appendChild(s);
+  });
+  return cargarJsPDF.promesa;
+}
+const ddmmaaaa = f => f.split('-').reverse().join('/');
+async function armarPDF() {
+  if (R.generando) return;
+  // Renglones listos (los vacíos no van)
+  const filas = R.filas.f.map(f => cuenta(f.cant, f.valor)).filter(c => c.estado !== 'vacio');
+  if (!filas.length) { showToast('❌ Cargá al menos un renglón', 'err'); return; }
+  if (filas.some(c => c.estado !== 'ok' || !c.conDescuento)) { showToast('❌ Hay renglones para corregir (están en rojo)', 'err'); recalcular('f'); return; }
+  const fecha = $('f-fecha').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha || '')) { showToast('❌ Poné la fecha', 'err'); $('f-fecha').focus(); return; }
+  R.generando = true;
+  $('f-pdf').disabled = true;
+  showToast('⏳ Armando el PDF…');
+  try {
+    // La configuración de ahora (por si el Superadmin la cambió mientras tanto)
+    if (await traerConfig()) {
+      recalcular('c'); recalcular('f'); pintarDatos();
+      showToast('⚠️ El Superadmin cambió el descuento o el mínimo: las cuentas se actualizaron. Revisalas y volvé a tocar "Armar el PDF".', 'err');
+      return;
+    }
+    pintarDatos();
+    const ok = R.filas.f.map(f => cuenta(f.cant, f.valor)).filter(c => c.estado !== 'vacio');
+    const JsPDF = await cargarJsPDF();
+    const doc = new JsPDF({ unit: 'pt', format: 'a4', orientation: 'p' });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    const X0 = (W - F.bloque[0] * PX) / 2, Y0 = (H - F.bloque[1] * PX) / 2;
+    // Un texto que entra en su lugar (si es largo, con letra más chica)
+    const escribirEn = (txt, x0, x1, base, { tam = 8.5, alinear = 'left', negrita = false } = {}) => {
+      doc.setFont('helvetica', negrita ? 'bold' : 'normal');
+      let t = tam;
+      doc.setFontSize(t);
+      const ancho = (x1 - x0) - 4;
+      while (t > 4 && doc.getTextWidth(txt) > ancho) { t -= 0.25; doc.setFontSize(t); }
+      const x = alinear === 'right' ? x1 - 2.5 : alinear === 'center' ? (x0 + x1) / 2 : x0;
+      doc.text(txt, x, base, { align: alinear });
+    };
+    const hojas = [];
+    for (let i = 0; i < ok.length; i += RENGLONES) hojas.push(ok.slice(i, i + RENGLONES));
+    hojas.forEach((renglones, h) => {
+      if (h > 0) doc.addPage();
+      F.copias.forEach(([dx, dy]) => {
+        const ox = X0 + dx * PX, oy = Y0 + dy * PX;
+        const px = v => ox + v * PX, py = v => oy + v * PX;
+        doc.addImage(FORMULARIO_PNG, 'PNG', ox, oy, F.ancho * PX, F.alto * PX, 'formulario-raspadita', 'FAST');
+        doc.setTextColor(0, 0, 0);
+        escribirEn(ddmmaaaa(fecha), px(F.fecha[0]), px(F.fecha[1]), py(F.lineaDatos), { tam: 9 });
+        escribirEn(String(R.cfg.zona), px(F.zona[0]), px(F.zona[1]), py(F.lineaDatos), { tam: 9 });
+        escribirEn(String(R.cfg.agencia), px(F.agencia[0]), px(F.agencia[1]), py(F.lineaDatos), { tam: 9 });
+        renglones.forEach((c, k) => {
+          const [y0, y1] = F.renglones[k], base = py((y0 + y1) / 2) + 3;
+          const col = j => [px(F.columnas[j][0]), px(F.columnas[j][1])];
+          escribirEn(c.cant.toString(), ...col(0), base, { alinear: 'center' });
+          escribirEn(pesos(c.valor, false), ...col(1), base, { alinear: 'right' });
+          escribirEn(pesos(c.sub, false), ...col(2), base, { alinear: 'right' });
+          escribirEn(pesos(c.desc, false), ...col(3), base, { alinear: 'right' });
+          escribirEn(pesos(c.total, false), ...col(4), base, { alinear: 'right' });
+        });
+      });
+    });
+    doc.save(`Raspaditas - formulario ${ddmmaaaa(fecha).replace(/\//g, '-')}.pdf`);
+    showToast(`✅ PDF listo: ${hojas.length} ${hojas.length === 1 ? 'hoja' : 'hojas'} A4 con 3 copias cada una`);
+  } catch (e) {
+    console.error(e);
+    showToast('❌ No se pudo armar el PDF: ' + (e.code === 'sin-config' ? e.message : textoError(e)), 'err');
+  } finally {
+    R.generando = false;
+    recalcular('f');
+  }
+}
+
+// =====================
+// ⚙️ CONFIGURACIÓN (solo el Superadmin)
+// =====================
+function pintarConfig() {
+  if (!R.cfg) return;
+  $('cfg-porcentaje').value = (R.milesimas / 1000).toLocaleString('es-AR', { maximumFractionDigits: 3 });
+  $('cfg-minimo').value = pesos(R.minimo).replace('$ ', '');
+  $('cfg-zona').value = R.cfg.zona;
+  $('cfg-agencia').value = R.cfg.agencia;
+  const d = R.cfg.actualizado_en ? new Date(R.cfg.actualizado_en) : null;
+  $('cfg-ultima').textContent = d && R.cfg.actualizado_por
+    ? `Último cambio: ${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()} a las ${dos(d.getHours())}:${dos(d.getMinutes())}, por ${R.cfg.actualizado_por}.` : '';
+}
+async function guardarConfig() {
+  if (!puedeEditar) return;
+  const mil = leerPorcentaje($('cfg-porcentaje').value);
+  const minimo = leerPesos($('cfg-minimo').value);
+  const zona = $('cfg-zona').value.replace(/\s+/g, ' ').trim(), agencia = $('cfg-agencia').value.replace(/\s+/g, ' ').trim();
+  if (mil === null) { showToast('❌ El descuento tiene que ser un porcentaje de 0 a 100 (por ejemplo: 27,9)', 'err'); $('cfg-porcentaje').focus(); return; }
+  if (minimo === null || minimo === '' || minimo === -1n) { showToast('❌ El mínimo tiene que ser un importe de hasta $ 100.000.000 (por ejemplo: 1.333,33)', 'err'); $('cfg-minimo').focus(); return; }
+  if (!zona || zona.length > 20) { showToast('❌ Poné la zona (hasta 20 letras)', 'err'); $('cfg-zona').focus(); return; }
+  if (!agencia || agencia.length > 20) { showToast('❌ Poné la agencia (hasta 20 letras)', 'err'); $('cfg-agencia').focus(); return; }
+  const cuerpo = { porcentaje: (mil / 1000).toFixed(3), minimo: (Number(minimo) / 100).toFixed(2), zona, agencia };
+  const btn = $('cfg-guardar');
+  btn.disabled = true;
+  try {
+    const filas = await api(`raspaditas_config?agencia_id=eq.${agq()}`, { method: 'PATCH', body: cuerpo, prefer: 'return=representation' });
+    if (!Array.isArray(filas) || !filas.length) { const e = new Error('No se guardó'); e.code = 'sin-filas'; throw e; }
+    aplicarConfig(filas[0]);
+    recalcular('c'); recalcular('f'); pintarDatos(); pintarConfig();
+    showToast(`✅ Guardado: descuento ${textoPorcentaje(R.milesimas)}, mínimo ${pesos(R.minimo)}, zona ${R.cfg.zona}, agencia ${R.cfg.agencia}`);
+  } catch (e) {
+    console.error(e);
+    showToast('❌ No se pudo guardar: ' + textoError(e), 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// =====================
+// VENTANA DE PREGUNTAR
+// =====================
+function dialogo({ titulo, texto, aceptar = 'Aceptar', peligro = false }) {
+  return new Promise(resolver => {
+    const fondo = $('modal'), ok = $('modal-aceptar'), no = $('modal-cancelar');
+    $('modal-titulo').textContent = titulo || '';
+    $('modal-texto').textContent = texto || '';
+    ok.textContent = aceptar;
+    ok.className = 'btn btn-chico ' + (peligro ? 'btn-danger' : 'btn-primary');
+    fondo.style.display = 'flex';
+    const cerrar = r => {
+      fondo.style.display = 'none';
+      ok.onclick = no.onclick = fondo.onclick = null;
+      document.removeEventListener('keydown', teclas);
+      resolver(r);
+    };
+    const teclas = ev => { if (ev.key === 'Escape') cerrar(false); };
+    ok.onclick = () => cerrar(true);
+    no.onclick = () => cerrar(false);
+    fondo.onclick = ev => { if (ev.target === fondo) cerrar(false); };
+    document.addEventListener('keydown', teclas);
+    setTimeout(() => ok.focus(), 30);
+  });
+}
+// La fecha del formulario
+['input', 'change'].forEach(t => $('f-fecha').addEventListener(t, ev => { R.fecha = ev.target.value; }));
+</script>
+<script>
+// Lo de esta página para "Permisos al día" (más abajo)
+const VIGIA = {
+  pagina: 'Raspaditas',
+  columnas: 'activo,rol,agencia_id,puede_usar_raspaditas',
+  ahora: r => ({ entra: r.rol === 'superadmin' || (r.rol === 'admin' && r.puede_usar_raspaditas === true), rol: r.rol, agencia: r.agencia_id || '670-00' }),
+  antes: () => ({ rol: usuarioActual.rol, agencia: usuarioActual.agencia_id })
+};
+// =====================
+// PERMISOS AL DÍA — Cada minuto (solo con la página a la vista; si no, apenas se vuelve a ella) se revisa
+// el usuario en la base:
+//  · si lo suspendieron → se avisa y sale (al panel principal);
+//  · si le sacaron el permiso de esta página → se avisa y va al panel principal;
+//  · si le sacaron una parte (por ejemplo, "editar") o le cambiaron el nivel o la agencia → se avisa y
+//    vuelve a entrar, para que quede con los permisos nuevos;
+//  · si no cambió nada (o le dieron más permisos) → no pasa nada: no se pierde lo que se está cargando.
+// En la misma consulta viene si el Superadmin pidió actualizar las páginas (después de subir código nuevo:
+// admin → Super Admin → 🎨 Visual): abajo aparece un aviso con un botón, y a los minutos que eligió se
+// actualiza sola. También en la pantalla de ingreso.
+// Es una consulta chiquita (solo las columnas que hacen falta). Lo de esta página está en VIGIA (arriba).
+// =====================
+(function () {
+  const CADA_MS = 60 * 1000;
+  const SEGUNDOS_PARA_SALIR = 10;
+  let columnas = VIGIA.columnas, ultima = 0, revisando = false, saliendo = false;
+  let conRpc = true;                    // revisar_sesion (migracion_actualizar_paginas.sql); si falta, como antes
+  let avisoVersion = null;              // el aviso de "hay una versión nueva", si ya apareció
+  const cargadaEn = Date.now();         // cuándo se abrió esta página (con el reloj de esta compu)
+  // ¿Esta página salió de la copia guardada en la compu, sin ir a buscarla a GitHub? (GitHub deja que la compu
+  // la guarde hasta 10 minutos.) Si el Superadmin pidió actualizar en ese rato, puede ser la versión vieja.
+  // Se mira cuando la página terminó de cargar (antes, el navegador todavía no tiene esos datos).
+  let deLaCopia = false;
+  let alAbrir = false;                  // la revisión de apenas se abre (solo si salió de la copia guardada)
+  // El usuario del token (para las páginas que no lo guardan aparte)
+  const usuarioDelToken = t => {
+    try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; }
+  };
+  async function revisar() {
+    if (revisando || saliendo) return;
+    const conSesion = typeof usuarioActual !== 'undefined' && !!usuarioActual && !!usuarioActual.token;
+    if (!conSesion && !conRpc) return;   // en el ingreso, solo se revisa la versión (y eso necesita el SQL)
+    revisando = true;
+    ultima = Date.now();
+    const primera = alAbrir;   // solo la primerísima revisión (aunque falle) cuenta como "apenas se abrió"
+    alAbrir = false;
+    try {
+      let r;
+      if (conRpc) {
+        // Una sola consulta: la hora de la base, si se pidió actualizar y (con sesión) los permisos
+        const pedir = conSesion && typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+        const res = await pedir(`${SUPABASE_URL}/rest/v1/rpc/revisar_sesion`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${conSesion ? usuarioActual.token : SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_columnas: VIGIA.columnas.split(',') })
+        });
+        if (res.status === 404) conRpc = false;   // falta migracion_actualizar_paginas.sql: como antes (abajo)
+        else {
+          if (!res.ok) return;   // sin conexión o la sesión venció: se prueba en el próximo minuto
+          const j = await res.json();
+          if (saliendo) return;
+          revisarVersion(j, primera);
+          if (!conSesion || typeof usuarioActual === 'undefined' || !usuarioActual) return;
+          r = j && j.usuario;
+        }
+      }
+      if (!conRpc) {
+        if (!conSesion) return;
+        const id = usuarioActual.user_id || usuarioDelToken(usuarioActual.token);
+        if (!id) return;
+        const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+        const res = await pedir(`${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${encodeURIComponent(id)}&select=${columnas}`,
+          { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
+        // Si falta alguna columna (un SQL todavía sin correr), la próxima vez se pide todo
+        if (res.status === 400 && columnas !== '*') { columnas = '*'; return; }
+        if (!res.ok) return;
+        const filas = await res.json();
+        if (saliendo || !usuarioActual) return;
+        r = Array.isArray(filas) ? filas[0] : null;
+      }
+      if (!r || r.activo !== true) { salir('suspendido'); return; }
+      const ahora = VIGIA.ahora(r), antes = VIGIA.antes();
+      if (!ahora.entra) { salir('sin-permiso'); return; }
+      const cambio = Object.keys(antes).some(k => (typeof antes[k] === 'boolean' ? antes[k] && !ahora[k] : antes[k] !== ahora[k]));
+      if (cambio) { salir('cambio'); return; }
+      if (VIGIA.alDia) VIGIA.alDia(r);   // por ejemplo, el panel principal muestra u oculta sus botones
+    } catch (e) {
+      // sin conexión: se prueba en el próximo minuto
+    } finally {
+      revisando = false;
+    }
+  }
+  // ¿El Superadmin pidió actualizar las páginas después de que se abrió esta? (con la hora de la base:
+  // no importa si el reloj de esta compu está adelantado o atrasado)
+  function revisarVersion(j, primera) {
+    if (!j || !j.pedido_en || avisoVersion) return;
+    const pedido = Date.parse(j.pedido_en), ahoraBase = Date.parse(j.ahora);
+    if (!Number.isFinite(pedido) || !Number.isFinite(ahoraBase)) return;
+    const abiertaEn = cargadaEn + (ahoraBase - Date.now());   // cuándo se abrió, en hora de la base
+    const minutos = Math.min(60, Math.max(1, Math.round(Number(j.espera_min)) || 5));
+    if (pedido > abiertaEn + 2000) { mostrarAvisoVersion(minutos); return; }
+    // Abierta poco después del pedido, pero con la copia guardada: puede ser la vieja
+    if (deLaCopia && pedido > abiertaEn - 11 * 60 * 1000) {
+      const clave = 'vigia-actualizada:' + location.pathname;
+      let ya = null;
+      try { ya = sessionStorage.getItem(clave); } catch (e) { ya = null; }
+      if (ya === String(j.pedido_en)) return;   // esta página ya se actualizó por este pedido (por si la compu insiste con la copia)
+      try { sessionStorage.setItem(clave, String(j.pedido_en)); } catch (e) { /* nada */ }
+      if (primera) { avisoVersion = true; actualizarPagina(true); }   // recién abierta: todavía no se cargó nada
+      else mostrarAvisoVersion(minutos);
+    }
+  }
+  function mostrarAvisoVersion(minutos) {
+    const vence = Date.now() + minutos * 60 * 1000;
+    const barra = document.createElement('div');
+    barra.id = 'vigia-version';
+    barra.setAttribute('role', 'status');
+    barra.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147482000;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;'
+      + 'background:#13161b;border:1px solid #f0b429;border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.55);'
+      + 'font:500 14px "DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:center;';
+    barra.innerHTML = '<span>🔄 <b>Hay una versión nueva del sistema.</b> Guardá lo que estés haciendo y tocá Actualizar. Se actualiza sola en <b id="vigia-version-cuenta"></b>.</span>'
+      + '<button id="vigia-version-boton" style="background:#f0b429;color:#000;border:0;border-radius:9px;padding:8px 16px;font:700 13.5px \'DM Sans\',system-ui,sans-serif;cursor:pointer;">Actualizar ahora</button>';
+    document.body.appendChild(barra);
+    const cuenta = () => {
+      const s = Math.max(0, Math.ceil((vence - Date.now()) / 1000));
+      document.getElementById('vigia-version-cuenta').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      return s;
+    };
+    cuenta();
+    avisoVersion = setInterval(() => { if (cuenta() <= 0) { clearInterval(avisoVersion); actualizarPagina(true); } }, 1000);
+    document.getElementById('vigia-version-boton').onclick = () => actualizarPagina(false);
+  }
+  // Vuelve a cargar la página trayendo el archivo nuevo (sin usar la copia guardada en la compu).
+  // Sola (se cumplió el tiempo): sin preguntar "¿salir sin guardar?". Con el botón: si hay algo sin
+  // guardar, la página pregunta como siempre.
+  async function actualizarPagina(sola) {
+    if (sola) window.vigiaSaliendo = true;
+    try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) { /* igual se recarga */ }
+    location.reload();
+  }
+  function salir(motivo) {
+    saliendo = true;
+    window.vigiaSaliendo = true;   // así no se pregunta "¿salir sin guardar?" (ver el principio de la página)
+    const destino = motivo === 'cambio' ? null : 'admin.html';   // null: volver a entrar a esta misma página
+    const textos = {
+      'suspendido': ['Tu usuario fue suspendido', 'El Superadmin suspendió tu usuario y se cerró la sesión. Si creés que es un error, hablá con él.', 'Aceptar'],
+      'sin-permiso': [`Ya no tenés permiso para ${VIGIA.pagina}`, 'El Superadmin te sacó ese permiso. Te llevo al panel principal.', 'Ir al panel principal'],
+      'cambio': ['Cambiaron tus permisos', `El Superadmin cambió lo que podés hacer en ${VIGIA.pagina}. Volvé a entrar para seguir con los permisos nuevos.`, 'Volver a entrar']
+    }[motivo];
+    // Se deja de ver todo lo de la página (lo que estaba cargado ya no se muestra)
+    Array.from(document.body.children).forEach(el => { el.style.display = 'none'; });
+    const caja = document.createElement('div');
+    caja.id = 'vigia-aviso';
+    caja.setAttribute('role', 'alertdialog');
+    caja.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0c0f;font-family:"DM Sans",system-ui,sans-serif;';
+    caja.innerHTML = `<div style="max-width:440px;width:100%;background:#13161b;border:1px solid #f0b429;border-radius:16px;padding:26px 24px;text-align:center;color:#e8eaf0;">
+      <div style="font-size:38px;line-height:1;margin-bottom:10px;">${motivo === 'cambio' ? '🔄' : '🔒'}</div>
+      <div id="vigia-titulo" style="font-weight:700;font-size:19px;margin-bottom:10px;"></div>
+      <div id="vigia-texto" style="font-size:14.5px;line-height:1.55;color:#c9ccd3;margin-bottom:18px;"></div>
+      <button id="vigia-boton" style="background:#f0b429;color:#000;border:0;border-radius:10px;padding:11px 22px;font:700 14.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;"></button>
+      <div id="vigia-cuenta" style="font-size:12.5px;color:#8a909b;margin-top:12px;"></div>
+    </div>`;
+    document.body.appendChild(caja);
+    caja.style.display = 'flex';
+    document.getElementById('vigia-titulo').textContent = textos[0];
+    document.getElementById('vigia-texto').textContent = textos[1];
+    document.getElementById('vigia-boton').textContent = textos[2];
+    const ir = () => {
+      try { if (typeof detenerRenovacionSesion === 'function') detenerRenovacionSesion(); } catch (e) { /* nada */ }
+      if (destino) location.href = destino; else location.reload();
+    };
+    document.getElementById('vigia-boton').onclick = ir;
+    let quedan = SEGUNDOS_PARA_SALIR;
+    const cuenta = () => { document.getElementById('vigia-cuenta').textContent = `(en ${quedan} segundos, solo)`; };
+    cuenta();
+    const t = setInterval(() => { quedan--; if (quedan <= 0) { clearInterval(t); ir(); } else cuenta(); }, 1000);
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') revisar(); }, CADA_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - ultima >= CADA_MS) revisar();
+  });
+  window.revisarPermisosAhora = revisar;   // (para probarlo sin esperar el minuto)
+  function alCargar() {
+    try {
+      const n = performance.getEntriesByType('navigation')[0];
+      deLaCopia = !!n && n.responseEnd > 0 && n.transferSize === 0 && n.decodedBodySize > 0;
+    } catch (e) { deLaCopia = false; }
+    if (deLaCopia) { alAbrir = true; revisar(); }   // salió de la copia guardada: se revisa ya (una consulta chiquita)
+  }
+  if (document.readyState === 'complete') alCargar(); else window.addEventListener('load', alCargar, { once: true });
+})();
+</script>
+</body>
+</html>
