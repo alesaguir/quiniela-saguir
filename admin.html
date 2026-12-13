@@ -1335,6 +1335,8 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           </div>
           <div style="font-weight:700;font-size:14px;margin-bottom:8px;">¿Cuándo se puede controlar un ticket?</div>
           <div id="pq-espera" style="display:flex;flex-direction:column;gap:8px;font-size:13px;margin-bottom:18px;"><span style="color:var(--muted);">Cargando…</span></div>
+          <div style="font-weight:700;font-size:14px;margin-bottom:8px;">Apuesta mínima por quiniela</div>
+          <div id="pq-minimo" style="font-size:13px;margin-bottom:18px;"><span style="color:var(--muted);">Cargando…</span></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
             <button class="btn btn-primary" style="width:auto;padding:9px 18px;font-size:13px;" onclick="pqNuevo('cifras')" id="btn-pq-nuevo">➕ Agregar renglón</button>
             <button class="btn btn-primary" style="width:auto;padding:9px 18px;font-size:13px;" onclick="pqNuevo('redoblona')" id="btn-pq-nueva-red">➕ Agregar redoblona</button>
@@ -7171,7 +7173,7 @@ async function juegoBorrar(id) {
 // Cada renglón: cuánto paga una jugada por cada $1, como "paga" dividido "divide" (la cuenta se hace exacta).
 // tipo 'cifras': un número de 1 a 4 cifras "a los N" (N = 1: a la cabeza). tipo 'redoblona': dos números de 2 cifras,
 // el 1.º a los N y el 2.º a los N2. Con sorteo vacío vale para todos; con un sorteo, solo para ese (y manda sobre el otro).
-const PQ = { lista: [], espera: 'todas', cargado: false, form: null, ocupado: false };
+const PQ = { lista: [], espera: 'todas', minimo: null, conMinimo: false, cargado: false, form: null, ocupado: false };
 const PQ_SORTEOS = [['', 'Todos los sorteos'], ['previa', 'Previa'], ['primera', 'Primera'], ['matutina', 'Matutina'], ['vespertina', 'Vespertina'], ['nocturna', 'Nocturna']];
 const pqNombreSorteo = v => (PQ_SORTEOS.find(([k]) => k === (v || '')) || ['', v])[1];
 const pqUbic = u => (Number(u) === 1 ? 'a la cabeza' : `a los ${u}`);
@@ -7213,18 +7215,60 @@ async function pqCargar() {
     const [lista, cfg] = await Promise.all([juegosApi('quiniela_pagos?select=*&order=id.asc'), juegosApi('quiniela_config?select=*&id=eq.1')]);
     PQ.lista = lista || [];
     PQ.espera = cfg && cfg[0] && cfg[0].espera === 'quiniela' ? 'quiniela' : 'todas';
+    // La apuesta mínima (si ya se corrió migracion_quiniela_minimo.sql)
+    PQ.conMinimo = !!(cfg && cfg[0] && Object.prototype.hasOwnProperty.call(cfg[0], 'minimo_apuesta'));
+    PQ.minimo = PQ.conMinimo ? Number(cfg[0].minimo_apuesta) : null;
     PQ.cargado = true;
   } catch (e) {
     console.error(e);
     PQ.cargado = false;
     cont.innerHTML = `<div style="color:var(--red);font-size:13px;">No se pudo traer la tabla de pagos: ${escJ(pqError(e))}.</div>`;
     document.getElementById('pq-espera').innerHTML = '';
+    document.getElementById('pq-minimo').innerHTML = '';
     document.getElementById('pq-form').innerHTML = '';
     ['btn-pq-nuevo', 'btn-pq-nueva-red'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     return;
   }
   ['btn-pq-nuevo', 'btn-pq-nueva-red'].forEach(id => { document.getElementById(id).style.display = ''; });
+  pqPintarMinimo();
   pqPintar();
+}
+// ---- Apuesta mínima por quiniela (se pinta aparte, así no se borra lo que se está escribiendo) ----
+const pqPesos = v => '$ ' + Number(v).toLocaleString('es-AR', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+function pqPintarMinimo() {
+  const cont = document.getElementById('pq-minimo');
+  if (!PQ.conMinimo) {
+    cont.innerHTML = '<span style="color:var(--gold);">Falta correr <b>migracion_quiniela_minimo.sql</b> en Supabase → SQL Editor. Mientras tanto, el Control usa $ 100 por quiniela.</span>';
+    return;
+  }
+  const m = PQ.minimo;
+  cont.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <span>$</span><input class="form-input" id="pq-minimo-valor" inputmode="decimal" maxlength="14" value="${escJ(String(m).replace('.', ','))}" style="width:130px;" onkeydown="if(event.key==='Enter'){event.preventDefault();pqMinimo();}">
+      <span>por quiniela</span>
+      <button class="btn btn-primary" style="width:auto;padding:8px 16px;font-size:13px;" id="btn-pq-minimo" onclick="pqMinimo()">💾 Guardar</button>
+    </div>
+    <div style="color:var(--muted);margin-top:6px;line-height:1.5;">Cada renglón del ticket (y cada redoblona) se reparte entre las quinielas marcadas: si a alguna le toca menos que esto,
+      el Control marca ese renglón en rojo y no lo calcula. ${m > 0 ? `Por ejemplo, con ${pqPesos(m)} y las 5 quinielas, el renglón tiene que ser de ${pqPesos(m * 5)} o más.` : '<b>Ahora está en 0: no se controla.</b>'} Con 0 no se controla.</div>`;
+}
+async function pqMinimo() {
+  if (!PQ.cargado || PQ.ocupado || !PQ.conMinimo) return;
+  const el = document.getElementById('pq-minimo-valor');
+  const t = pqLeerNumero(el.value), v = t === null ? NaN : Number(t);
+  if (t === null || !/^\d+(\.\d{1,2})?$/.test(t) || !(v >= 0 && v <= 1000000)) {
+    showToast('⚠️ Escribí el mínimo en pesos, de 0 a 1.000.000 (por ejemplo 100 o 150,50)', 'err');
+    el.focus();
+    return;
+  }
+  PQ.ocupado = true;
+  try {
+    const res = await juegosApi('quiniela_config?id=eq.1', 'PATCH', { minimo_apuesta: t, actualizado_por: usuarioActual.nombre, actualizado_en: new Date().toISOString() });
+    if (!Array.isArray(res) || !res.length) throw Object.assign(new Error('No se guardó'), { code: '42501' });
+    PQ.minimo = Number(res[0].minimo_apuesta);
+    showToast(PQ.minimo > 0 ? `✅ Apuesta mínima: ${pqPesos(PQ.minimo)} por quiniela` : '✅ Sin apuesta mínima: el Control no la controla');
+    registrarActividad('Pagos Quiniela', `Apuesta mínima por quiniela: ${PQ.minimo > 0 ? pqPesos(PQ.minimo) : 'sin mínimo (0)'}`);
+  } catch (e) { console.error(e); showToast('❌ No se guardó: ' + pqError(e), 'err'); }
+  PQ.ocupado = false;
+  pqPintarMinimo();
 }
 function pqOrden(a, b) {
   const so = x => PQ_SORTEOS.findIndex(([k]) => k === (x.sorteo || ''));
