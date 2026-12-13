@@ -154,6 +154,17 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     .topbar{padding:12px 16px;}
     .content{padding:18px;}
   }
+  /* 🕵 Resumen y cambios (solo Superadmin) */
+  .resumen-bloque{padding:12px 18px;border-bottom:1px solid var(--border);}
+  .resumen-bloque:last-child{border-bottom:none;}
+  .resumen-sub{font-weight:700;color:var(--gold);margin-bottom:6px;font-size:13.5px;}
+  .resumen-cab{font-size:13px;margin-bottom:6px;line-height:1.5;}
+  .resumen-linea{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-size:13px;padding:3px 0;}
+  .resumen-linea > span:last-child{text-align:right;overflow-wrap:anywhere;}
+  .resumen-linea.total{border-top:1px dashed var(--border);margin-top:4px;padding-top:6px;font-weight:700;}
+  .resumen-gran-total{display:flex;justify-content:space-between;gap:14px;padding:14px 18px;font-weight:700;font-size:14px;background:var(--surface2);}
+  .resumen-neg{color:var(--red);}
+  .resumen-vacio{padding:16px 18px;font-size:13px;color:var(--muted);}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
@@ -199,6 +210,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
       <div class="tab" onclick="setTabReportes('subagencias', this)">Contactos de subagencias</div>
       <div class="tab" id="tab-config-juegos" onclick="setTabReportes('juegos', this)" style="display:none;">Configuración de juegos</div>
       <div class="tab" id="tab-diseno-imagen" onclick="setTabReportes('diseno', this)" style="display:none;">🎨 Diseño de imagen</div>
+      <div class="tab" id="tab-resumen" onclick="setTabReportes('resumen', this)" style="display:none;">🕵 Resumen y cambios</div>
     </div>
 
     <!-- PASO 1: solo estructura. El contenido real de cada pestaña se arma en los próximos pasos. -->
@@ -214,7 +226,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             </div>
             <input type="text" class="form-input" id="buscar-subagencia" placeholder="🔍 Filtrar subagencia" oninput="filtrarSubagencias()" style="padding:8px 10px;flex:1;min-width:160px;max-width:240px;">
             <button class="btn btn-primary" style="font-size:12.5px;padding:8px 12px;margin-left:auto;" id="btn-pdf-combinado" onclick="descargarPdfCombinado()">📄 Generar PDF</button>
-            <button class="btn btn-ghost" id="btn-borrar-todos" style="padding:8px 10px;color:var(--red);border-color:rgba(230,57,70,.4);" onclick="borrarTodosLosReportesDelDia()" title="Borrar todos los reportes guardados de esta fecha">🗑</button>
+            <button class="btn btn-ghost" id="btn-borrar-todos" style="display:none;padding:8px 10px;color:var(--red);border-color:rgba(230,57,70,.4);" onclick="borrarTodosLosReportesDelDia()" title="Borrar todos los reportes guardados de esta fecha">🗑</button>
           </div>
 
           <div id="aviso-guardando-cambio" style="display:none;font-size:12.5px;color:var(--gold);margin-bottom:8px;">⏳ Guardando cambios pendientes...</div>
@@ -441,6 +453,30 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
       </div>
     </div>
 
+    <!-- 🕵 RESUMEN Y CAMBIOS: solo el Superadmin -->
+    <div id="panel-resumen" style="display:none;">
+      <div class="card">
+        <div class="card-body" style="padding:14px 18px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+            <label class="form-label" style="margin:0;">Día</label>
+            <button class="btn btn-ghost" onclick="moverDiaResumen(-1)" title="Día anterior" style="padding:7px 11px;font-size:13px;">◀</button>
+            <input type="date" class="form-input" id="fecha-resumen" onchange="cargarResumenYCambios()" style="padding:8px 10px;width:auto;">
+            <button class="btn btn-ghost" onclick="moverDiaResumen(1)" title="Día siguiente" style="padding:7px 11px;font-size:13px;">▶</button>
+            <button class="btn btn-ghost" onclick="cargarResumenYCambios()" style="padding:7px 12px;font-size:13px;">🔄 Actualizar</button>
+          </div>
+          <div class="hint" style="margin-top:8px;">Solo lo ve el Superadmin. Los cambios y borrados los anota la base sola, con el usuario con el que entró cada uno, y se guardan 1 año.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">↩ A favor y conceptos en negativo</div><span class="hint" id="resumen-favor-sub"></span></div>
+        <div id="resumen-favor"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><div class="card-title">🕵 Cambios y borrados hechos ese día</div><span class="hint" id="resumen-cambios-sub"></span></div>
+        <div id="resumen-cambios"></div>
+      </div>
+    </div>
+
     <div id="panel-diseno" style="display:none;">
       <div class="card">
         <div class="card-header"><div class="card-title">🎨 Diseño de la imagen del reporte</div></div>
@@ -523,6 +559,12 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 
 <script>
 const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+
+// Para mostrar en pantalla lo que escribió otro usuario: siempre como texto, nunca como código
+// (si alguien escribe algo como "<img ... onerror=...>", se ve tal cual y no se ejecuta)
+function escH(v) {
+  return String(v === null || v === undefined ? '' : v).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+}
 const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
 
 let usuarioActual = null;
@@ -604,6 +646,13 @@ async function login() {
     document.getElementById('app').style.display = 'flex';
     document.getElementById('chip-user').textContent = usuarioActual.nombre + (esSuperadmin ? ' ⬟' : '');
     document.getElementById('login-error').style.display = 'none';
+
+    // Solo el Superadmin: borrar los reportes de un día y "🕵 Resumen y cambios"
+    document.getElementById('btn-borrar-todos').style.display = esSuperadmin ? '' : 'none';
+    document.getElementById('tab-resumen').style.display = esSuperadmin ? 'block' : 'none';
+    if (!esSuperadmin && document.getElementById('panel-resumen').style.display !== 'none') {
+      setTabReportes('carga', document.querySelector('#tabs-reportes .tab'));
+    }
 
     if (esSuperadmin) {
       document.getElementById('tab-config-juegos').style.display = 'block';
@@ -711,6 +760,153 @@ async function consultarJson(url) {
   } catch(e) { console.error('Error de red', url, e); return null; }
 }
 
+// =====================
+// 🕵 RESUMEN Y CAMBIOS (solo Superadmin): lo "a favor" y los conceptos en negativo de cada día,
+// y los cambios y borrados de reportes que anotó la base (con el usuario real y la hora)
+// =====================
+const RESUMEN_TZ = 'America/Argentina/Buenos_Aires';
+const RESUMEN_CAMPOS = {
+  monto_reporte_loteria: 'Reporte Lotería', premios: 'Premios (otra subagencia)', a_favor: 'A favor del subagente',
+  a_favor_detalle: 'A favor del subagente', juegos: 'Bono / Raspaditas', conceptos_libres: 'Conceptos libres'
+};
+// Lo que se calcula solo o no es del reporte en sí: en un cambio se muestra como "Total"
+const RESUMEN_OCULTOS = ['id', 'creado_por', 'creado_en', 'subtotal', 'redondeo', 'monto_final', 'color', 'fecha', 'agencia_id'];
+let resumenPedido = 0;
+
+function resumenFechaLarga(f) { const p = String(f || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : String(f || ''); }
+function resumenSumarDias(fecha, dias) {
+  const d = new Date(fecha + 'T12:00:00');
+  d.setDate(d.getDate() + dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function resumenHora(ts) {
+  try { return new Date(ts).toLocaleTimeString('es-AR', { timeZone: RESUMEN_TZ, hour: '2-digit', minute: '2-digit', hour12: false }); }
+  catch (e) { return ''; }
+}
+function resumenNum(v) { const n = Number(v); return isFinite(n) ? n : 0; }
+function resumenSubagencia(ag) {
+  const s = (subagenciasTodasCache || []).find(x => x.agencia_id === ag);
+  return s && s.nombre_titular ? `${ag} · ${s.nombre_titular}` : String(ag || '');
+}
+function resumenValor(campo, v) {
+  if (v === null || v === undefined) return '—';
+  if (campo === 'monto_reporte_loteria' || campo === 'a_favor') return formatARS(resumenNum(v));
+  if (Array.isArray(v)) {
+    if (!v.length) return 'nada';
+    if (campo === 'juegos') return v.map(j => {
+      const g = (juegosCache || []).find(x => x.clave === (j && j.clave));
+      return `${g ? g.nombre_visible : (j && j.clave)} × ${resumenNum(j && j.cantidad)} = ${formatARS(resumenNum(j && j.monto_calculado))}`;
+    }).join(' · ');
+    if (campo === 'conceptos_libres') return v.map(c => `${(c && c.concepto) || 'Concepto libre'}: ${formatARS(resumenNum(c && c.monto))}`).join(' · ');
+    return v.map(x => formatARS(resumenNum(x && x.monto))).join(' + ');
+  }
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+function resumenTotal(r) {
+  const m = resumenNum(r && r.monto_final);
+  if (m === 0) return 'Sin movimiento';
+  return `${r.color === 'rojo' ? 'Retirar de la agencia' : 'Traer a la agencia'} ${formatARS(m)}`;
+}
+
+function abrirResumen() {
+  const el = document.getElementById('fecha-resumen');
+  if (!el.value) el.value = document.getElementById('fecha-reporte').value || fechaLocalHoy();
+  cargarResumenYCambios();
+}
+function moverDiaResumen(d) {
+  const el = document.getElementById('fecha-resumen');
+  el.value = resumenSumarDias(el.value || fechaLocalHoy(), d);
+  cargarResumenYCambios();
+}
+
+async function cargarResumenYCambios() {
+  if (!usuarioActual || !usuarioActual.esSuperadmin) return;
+  const fecha = document.getElementById('fecha-resumen').value;
+  if (!fecha) return;
+  const yo = ++resumenPedido;
+  const cajaF = document.getElementById('resumen-favor'), cajaC = document.getElementById('resumen-cambios');
+  cajaF.innerHTML = cajaC.innerHTML = '<div class="resumen-vacio">Cargando…</div>';
+  document.getElementById('resumen-favor-sub').textContent = '';
+  document.getElementById('resumen-cambios-sub').textContent = '';
+  // El día, de 0 a 24 h de Argentina
+  const desde = encodeURIComponent(`${fecha}T00:00:00-03:00`), hasta = encodeURIComponent(`${resumenSumarDias(fecha, 1)}T00:00:00-03:00`);
+  const [reportes, cambios] = await Promise.all([
+    consultarJson(`${SUPABASE_URL}/rest/v1/reportes_diarios?fecha=eq.${fecha}&select=agencia_id,a_favor,a_favor_detalle,conceptos_libres&order=agencia_id.asc`),
+    consultarJson(`${SUPABASE_URL}/rest/v1/reportes_historial?hecho_en=gte.${desde}&hecho_en=lt.${hasta}&order=hecho_en.desc,id.desc&limit=1000`),
+    (subagenciasTodasCache && subagenciasTodasCache.length) ? null : cargarSubagenciasCompartidas().catch(() => null)
+  ]);
+  if (yo !== resumenPedido) return; // ya se pidió otro día
+  pintarResumenFavor(reportes, fecha);
+  pintarResumenCambios(cambios, fecha);
+}
+
+function pintarResumenFavor(reportes, fecha) {
+  const caja = document.getElementById('resumen-favor');
+  if (reportes === null) { caja.innerHTML = '<div class="resumen-vacio" style="color:var(--red);">No se pudo cargar. Tocá 🔄 Actualizar.</div>'; return; }
+  if (!reportes.length) { caja.innerHTML = `<div class="resumen-vacio">No hay reportes guardados del ${resumenFechaLarga(fecha)}.</div>`; return; }
+  let total = 0;
+  const bloques = [];
+  reportes.forEach(r => {
+    const lineas = [];
+    const detalle = Array.isArray(r.a_favor_detalle) ? r.a_favor_detalle : [];
+    if (detalle.length) detalle.forEach(f => { const v = Math.abs(resumenNum(f && f.monto)); if (v) lineas.push(['A favor del subagente', v]); });
+    else if (resumenNum(r.a_favor)) lineas.push(['A favor del subagente', Math.abs(resumenNum(r.a_favor))]);
+    (Array.isArray(r.conceptos_libres) ? r.conceptos_libres : []).forEach(c => {
+      const v = resumenNum(c && c.monto);
+      if (v < 0) lineas.push([`${(c && c.concepto) || 'Concepto libre'} (concepto libre)`, -v]);
+    });
+    if (!lineas.length) return;
+    const sub = lineas.reduce((a, l) => a + l[1], 0);
+    total += sub;
+    bloques.push(`<div class="resumen-bloque"><div class="resumen-sub">${escH(resumenSubagencia(r.agencia_id))}</div>` +
+      lineas.map(l => `<div class="resumen-linea"><span>${escH(l[0])}</span><span class="mono resumen-neg">− ${formatARS(l[1])}</span></div>`).join('') +
+      (lineas.length > 1 ? `<div class="resumen-linea total"><span>Total</span><span class="mono resumen-neg">− ${formatARS(sub)}</span></div>` : '') +
+      '</div>');
+  });
+  document.getElementById('resumen-favor-sub').textContent = `reportes del ${resumenFechaLarga(fecha)}`;
+  if (!bloques.length) { caja.innerHTML = `<div class="resumen-vacio">Ninguna subagencia tiene "a favor" ni conceptos en negativo el ${resumenFechaLarga(fecha)}.</div>`; return; }
+  caja.innerHTML = bloques.join('') +
+    `<div class="resumen-gran-total"><span>Total del día (${bloques.length} subagencia${bloques.length === 1 ? '' : 's'})</span><span class="mono resumen-neg">− ${formatARS(total)}</span></div>`;
+}
+
+function pintarResumenCambios(cambios, fecha) {
+  const caja = document.getElementById('resumen-cambios');
+  if (cambios === null) { caja.innerHTML = '<div class="resumen-vacio" style="color:var(--red);">No se pudo cargar. Tocá 🔄 Actualizar.</div>'; return; }
+  if (!cambios.length) { caja.innerHTML = `<div class="resumen-vacio">No hubo cambios ni borrados de reportes el ${resumenFechaLarga(fecha)}.</div>`; return; }
+  const nC = cambios.filter(h => h.accion !== 'borrado').length, nB = cambios.length - nC;
+  document.getElementById('resumen-cambios-sub').textContent =
+    [nC ? `${nC} cambio${nC === 1 ? '' : 's'}` : '', nB ? `${nB} borrado${nB === 1 ? '' : 's'}` : ''].filter(Boolean).join(' y ') +
+    (cambios.length >= 1000 ? ' (se muestran los últimos 1000)' : '');
+  caja.innerHTML = cambios.map(htmlCambioReporte).join('');
+}
+
+function htmlCambioReporte(h) {
+  const antes = (h.antes && typeof h.antes === 'object') ? h.antes : {};
+  const c = (h.cambios && typeof h.cambios === 'object') ? h.cambios : {};
+  const borrado = h.accion === 'borrado';
+  const cab = `<div class="resumen-cab"><span class="mono">${escH(resumenHora(h.hecho_en))}</span> · <b style="color:var(--gold);">${escH(h.usuario || 'Usuario sin nombre')}</b> ` +
+    `${borrado ? '<b class="resumen-neg">🗑 borró</b>' : '✏️ cambió'} el reporte del ${escH(resumenFechaLarga(h.fecha))} de <b>${escH(resumenSubagencia(h.agencia_id))}</b></div>`;
+  const filas = [];
+  const fila = (etiqueta, valor, total) => `<div class="resumen-linea${total ? ' total' : ''}"><span>${escH(etiqueta)}</span><span>${valor}</span></div>`;
+  if (borrado) {
+    // Cómo estaba el reporte borrado
+    if (resumenNum(antes.monto_reporte_loteria)) filas.push(fila(RESUMEN_CAMPOS.monto_reporte_loteria, escH(resumenValor('monto_reporte_loteria', antes.monto_reporte_loteria))));
+    ['premios', 'a_favor_detalle', 'juegos', 'conceptos_libres'].forEach(k => {
+      if (Array.isArray(antes[k]) && antes[k].length) filas.push(fila(RESUMEN_CAMPOS[k], escH(resumenValor(k, antes[k]))));
+    });
+    if (!(Array.isArray(antes.a_favor_detalle) && antes.a_favor_detalle.length) && resumenNum(antes.a_favor)) filas.push(fila(RESUMEN_CAMPOS.a_favor, escH(resumenValor('a_favor', antes.a_favor))));
+    filas.push(fila('Total', escH(resumenTotal(antes)), true));
+  } else {
+    // Solo lo que cambió: cómo estaba → cómo quedó
+    Object.keys(c).filter(k => !RESUMEN_OCULTOS.includes(k) && !(k === 'a_favor' && 'a_favor_detalle' in c)).forEach(k => {
+      filas.push(fila(RESUMEN_CAMPOS[k] || k, `${escH(resumenValor(k, antes[k]))} → <b>${escH(resumenValor(k, c[k]))}</b>`));
+    });
+    if ('monto_final' in c || 'color' in c) filas.push(fila('Total', `${escH(resumenTotal(antes))} → <b>${escH(resumenTotal({ ...antes, ...c }))}</b>`, true));
+  }
+  return `<div class="resumen-bloque">${cab}${filas.join('')}</div>`;
+}
+
 async function logout() {
   detenerRenovacionSesion();
   if (usuarioActual && usuarioActual.token) {
@@ -734,6 +930,8 @@ function setTabReportes(nombre, el) {
   document.getElementById('panel-subagencias').style.display = nombre === 'subagencias' ? 'block' : 'none';
   document.getElementById('panel-juegos').style.display = nombre === 'juegos' ? 'block' : 'none';
   document.getElementById('panel-diseno').style.display = nombre === 'diseno' ? 'block' : 'none';
+  document.getElementById('panel-resumen').style.display = nombre === 'resumen' ? 'block' : 'none';
+  if (nombre === 'resumen') abrirResumen();
 }
 
 // =====================
@@ -1189,7 +1387,7 @@ function addPremioLine(focus=true, valor='') {
     <div class="field-label">🏆 Premio</div>
     <div class="field-input-wrap">
       <span class="peso">$</span>
-      <input type="text" inputmode="decimal" class="amount premio-input" placeholder="0,00" value="${valor}" autocomplete="off">
+      <input type="text" inputmode="decimal" class="amount premio-input" placeholder="0,00" value="${escH(valor)}" autocomplete="off">
     </div>
     <button class="add-inline-btn" type="button" title="Agregar otro premio" tabindex="-1">+</button>
     <button class="remove-line" type="button" title="Quitar" tabindex="-1">×</button>
@@ -1218,7 +1416,7 @@ function addFavorLine(focus=true, valor='') {
     <div class="field-label">↩ A favor</div>
     <div class="field-input-wrap">
       <span class="peso">$</span>
-      <input type="text" inputmode="decimal" class="amount favor-input" placeholder="0,00" value="${valor}" autocomplete="off">
+      <input type="text" inputmode="decimal" class="amount favor-input" placeholder="0,00" value="${escH(valor)}" autocomplete="off">
     </div>
     <button class="add-inline-btn" type="button" title="Agregar otro saldo a favor" tabindex="-1">+</button>
     <button class="remove-line" type="button" title="Quitar" tabindex="-1">×</button>
@@ -1244,10 +1442,10 @@ function addFreeLine(concepto='', valor='') {
   const row = document.createElement('div');
   row.className = 'free-line';
   row.innerHTML = `
-    <input type="text" class="concept" placeholder="Concepto (ej: alquiler)" value="${concepto}" autocomplete="off">
+    <input type="text" class="concept" placeholder="Concepto (ej: alquiler)" value="${escH(concepto)}" autocomplete="off">
     <div class="field-input-wrap">
       <span class="peso">$</span>
-      <input type="text" inputmode="decimal" class="amount free-input" placeholder="0,00" value="${valor}" autocomplete="off">
+      <input type="text" inputmode="decimal" class="amount free-input" placeholder="0,00" value="${escH(valor)}" autocomplete="off">
     </div>
     <button class="remove-line" type="button" tabindex="-1">×</button>
   `;
@@ -1571,7 +1769,7 @@ function recalcularTicket() {
   const visibles = items.filter(i => i.amount !== 0);
   ticket.innerHTML = visibles.length ? visibles.map(i => `
     <div class="ticket-row">
-      <span class="t-label ${i.amount < 0 ? 'neg' : ''}">${i.label}</span>
+      <span class="t-label ${i.amount < 0 ? 'neg' : ''}">${escH(i.label)}</span>
       <span class="t-amount mono ${i.amount < 0 ? 'neg' : 'pos'}">${i.amount < 0 ? '−' : '+'} ${formatARS(Math.abs(i.amount))}</span>
     </div>
   `).join('') : '<div class="ticket-empty">Empezá a cargar para ver el detalle acá</div>';
@@ -1617,19 +1815,19 @@ function renderSubagenciasContactos() {
       ${editable ? `
         <div class="field-row">
           <div class="field-label">Titular</div>
-          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-nombre-${a.agencia_id}" value="${a.nombre_titular || ''}"></div>
+          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-nombre-${a.agencia_id}" value="${escH(a.nombre_titular || '')}"></div>
         </div>
         <div class="field-row">
           <div class="field-label">Ciudad</div>
-          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-ciudad-${a.agencia_id}" value="${a.ciudad || ''}"></div>
+          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-ciudad-${a.agencia_id}" value="${escH(a.ciudad || '')}"></div>
         </div>
         <div class="field-row">
           <div class="field-label">Domicilio</div>
-          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-domicilio-${a.agencia_id}" value="${a.domicilio || ''}"></div>
+          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-domicilio-${a.agencia_id}" value="${escH(a.domicilio || '')}"></div>
         </div>
         <div class="field-row">
           <div class="field-label">Teléfono</div>
-          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-telefono-${a.agencia_id}" value="${a.telefono || ''}"></div>
+          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-telefono-${a.agencia_id}" value="${escH(a.telefono || '')}"></div>
         </div>
         <button class="btn btn-ghost" style="font-size:12px;margin-top:6px;" onclick="guardarSubagencia('${a.agencia_id}')">💾 Guardar cambios</button>
       ` : `
@@ -1759,14 +1957,14 @@ function renderJuegosConfig() {
 
       <div class="field-row" style="margin-bottom:10px;">
         <div class="field-label">Nombre visible</div>
-        <div class="field-input-wrap"><input type="text" class="form-input" id="juego-nombre-${j.clave}" value="${j.nombre_visible}"></div>
+        <div class="field-input-wrap"><input type="text" class="form-input" id="juego-nombre-${j.clave}" value="${escH(j.nombre_visible)}"></div>
       </div>
 
       <div class="game-fields">
         ${campos.map(c => `
           <div>
             <span class="mini-label">${c.label}</span>
-            <input type="text" inputmode="decimal" class="form-input" id="juego-param-${j.clave}-${c.key}" value="${j.parametros[c.key] ?? ''}">
+            <input type="text" inputmode="decimal" class="form-input" id="juego-param-${j.clave}-${c.key}" value="${escH(j.parametros[c.key] ?? '')}">
           </div>
         `).join('')}
       </div>
@@ -2547,6 +2745,7 @@ function limpiarFormularioActualConfirmado() {
 // Borra PERMANENTEMENTE todos los reportes guardados en Supabase para la fecha elegida, de todas
 // las subagencias. Doble confirmación porque es una acción destructiva sobre datos ya guardados.
 async function borrarTodosLosReportesDelDia() {
+  if (!usuarioActual || !usuarioActual.esSuperadmin) return; // borrar reportes: solo el Superadmin
   const fecha = document.getElementById('fecha-reporte').value;
   const [y1,m1,d1] = fecha.split('-');
   const fechaLegible = `${d1}/${m1}/${y1}`;
