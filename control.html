@@ -101,6 +101,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .q-ren-n{font-family:'Bebas Neue',sans-serif;font-size:24px;color:var(--gold);min-width:26px;align-self:center;line-height:1;text-align:center;}
   .q-ren-n small{display:block;font:700 9px 'DM Sans',sans-serif;letter-spacing:.5px;text-transform:uppercase;}
   .q-quitar{margin-left:auto;padding:6px 10px !important;}
+  .q-bajada{padding:9px 10px !important;white-space:nowrap;}
   .q-ren-nota.mal{color:var(--red);}
   .q-ren-tipo{font-size:11px;font-weight:700;color:var(--gold);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px;}
   .q-linea{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;}
@@ -2329,6 +2330,7 @@ function qPintarTicket() {
         <div class="q-ren-fila">
           <div class="q-ren-n" title="Renglón ${i + 1}">${i + 1}${red ? '<small>Redoblona</small>' : ''}</div>
           <div><label for="q-n-${r.id}">${red ? '1.er número' : 'Número'}</label>${num('num', 'q-n-' + r.id, red ? '23' : '2324')}</div>
+          ${red || r.bajada ? '' : `<button class="btn btn-ghost btn-chico q-bajada" id="q-b-${r.id}" tabindex="-1" title="Bajada: agrega el mismo número a 3 y a 2 cifras, a la cabeza (tecla +)" onclick="qBajada(${r.id})">⬇ Bajada (+)</button>`}
           <div><label for="q-u-${r.id}">Ubicación</label>${ubic('ubic', 'q-u-' + r.id, red ? uR1 : uC)}</div>
           ${red ? `<div><label for="q-n2-${r.id}">2.º número</label>${num('num2', 'q-n2-' + r.id, '24')}</div>
           <div><label for="q-u2-${r.id}">Ubicación</label>${ubic('ubic2', 'q-u2-' + r.id, uR2)}</div>` : ''}
@@ -2396,16 +2398,60 @@ async function qNuevoTicket() {
   Q.renglones = []; Q.quinielas = new Set();
   qPintarTicket(); qPintarResultado(); programarVista();
 }
-// Enter: del número pasa a la ubicación; del importe, al renglón siguiente (si es el último, agrega uno).
-// La ubicación tiene lo suyo (qTeclaUbic, abajo).
+// Enter: del número pasa a la ubicación; del importe, al renglón siguiente (si es el último, agrega uno; si el
+// siguiente es de la bajada de este, a su importe). + en el número: la bajada. La ubicación tiene lo suyo (qTeclaUbic).
 function qTecla(ev, id, campo) {
+  if (ev.key === '+' && (campo === 'num' || campo === 'num2')) {
+    ev.preventDefault();   // el + no se escribe
+    const r = Q.renglones.find(x => x.id === id);
+    if (r && r.tipo === 'redoblona') { showToast('⚠️ La bajada es para los renglones de un número (no para la redoblona).', 'err'); return; }
+    qBajada(id);
+    return;
+  }
   if (ev.key !== 'Enter') return;
   ev.preventDefault();
   if (campo === 'num') { const el = $('q-u-' + id); if (el) el.focus(); return; }
   if (campo === 'num2') { const el = $('q-u2-' + id); if (el) el.focus(); return; }
   const i = Q.renglones.findIndex(x => x.id === id);
+  const r = Q.renglones[i], sig = Q.renglones[i + 1];
+  if (sig && sig.bajada && sig.grupo === r.grupo) { const el = $('q-i-' + sig.id); if (el) el.focus(); return; }
   if (i === Q.renglones.length - 1) qAgregar('cifras');
   else { const el = $('q-n-' + Q.renglones[i + 1].id); if (el) el.focus(); }
+}
+// Bajada (como en la máquina): del número de 4 cifras agrega abajo el de 3 y el de 2 cifras, los dos a la cabeza
+// (de uno de 3 cifras, el de 2). Después el cursor va al importe del primero, y con Enter pasa al importe de cada
+// uno. Si se aprieta otra vez (por ejemplo, después de corregir el número), corrige los que ya había bajado (con
+// sus importes) en vez de agregar otros.
+function qBajada(id) {
+  const i = Q.renglones.findIndex(x => x.id === id);
+  const r = Q.renglones[i];
+  if (!r || r.tipo !== 'cifras') return;
+  if (r.bajada) {   // es uno de los que bajó el de arriba: la bajada se hace (o se corrige) desde el número de arriba
+    showToast('⚠️ Este renglón es de la bajada del de arriba: para corregirla, apretá + en el número de arriba.', 'err');
+    const el = $('q-n-' + id); if (el) el.focus();
+    return;
+  }
+  const a = qLimpiarNum(r.num);
+  if (!/^\d{3,4}$/.test(a)) {
+    showToast('⚠️ La bajada es para números de 3 o 4 cifras: escribí el número y después apretá + (o Bajada).', 'err');
+    const el = $('q-n-' + id); if (el) el.focus();
+    return;
+  }
+  const lista = qUbicaciones('cifras', 'ubicacion'), cabeza = String(lista.includes(1) ? 1 : (lista[0] || 1));
+  const bajan = a.length === 4 ? ['*' + a.slice(1), '**' + a.slice(2)] : ['**' + a.slice(1)];   // como en el ticket
+  r.grupo = r.id;
+  let n = 0;   // los que ya había bajado este renglón (están justo abajo)
+  while (Q.renglones[i + 1 + n] && Q.renglones[i + 1 + n].bajada && Q.renglones[i + 1 + n].grupo === r.id) n++;
+  const ya = Q.renglones.slice(i + 1, i + 1 + n);
+  // cada uno sigue siendo el mismo renglón (con su importe) según cuántas cifras tiene: el de 3 con el de 3, el de 2 con el de 2
+  const nuevos = bajan.map(num => {
+    const k = ya.findIndex(x => qLimpiarNum(x.num).length === qLimpiarNum(num).length);
+    if (k >= 0) return Object.assign(ya.splice(k, 1)[0], { num });
+    return { id: Q.sig++, tipo: 'cifras', num, num2: '', importe: '', ubic: cabeza, ubic2: '', grupo: r.id, bajada: true };
+  });
+  Q.renglones.splice(i + 1, n, ...nuevos);
+  qPintarTicket(); qPintarResultado(); programarVista();
+  const el = $('q-i-' + id); if (el) el.focus();
 }
 // En la ubicación, todo con el teclado: Enter pasa al campo siguiente sin abrir la lista (en la redoblona, de la
 // 1.ª ubicación al 2.º número; si no, al importe); ↓ pone la ubicación siguiente y ↑ la anterior (en las puntas
