@@ -296,6 +296,12 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 
 <script>
 const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+
+// Para mostrar en pantalla lo que escribió otro usuario: siempre como texto, nunca como código
+// (si alguien escribe algo como "<img ... onerror=...>", se ve tal cual y no se ejecuta)
+function escH(v) {
+  return String(v === null || v === undefined ? '' : v).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+}
 const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
 
 let usuarioActual = null;
@@ -532,7 +538,7 @@ async function cargarSubagencias() {
 function opcionesSubagencia(seleccionado) {
   const tieneOficial = subagenciasCache.some(a => a.agencia_id === '670-00');
   const lista = tieneOficial ? subagenciasCache : [{ agencia_id:'670-00', nombre_titular:'Agencia Principal' }, ...subagenciasCache];
-  return lista.map(a => `<option value="${a.agencia_id}" ${a.agencia_id===seleccionado?'selected':''}>${a.agencia_id}${a.nombre_titular ? ' — '+a.nombre_titular : ''}</option>`).join('');
+  return lista.map(a => `<option value="${escH(a.agencia_id)}" ${a.agencia_id===seleccionado?'selected':''}>${escH(a.agencia_id)}${a.nombre_titular ? ' — '+escH(a.nombre_titular) : ''}</option>`).join('');
 }
 
 async function cargarConfig() {
@@ -602,15 +608,15 @@ function inputParaColumna(col, valor, filaIdx) {
       </div>`;
     }
     case 'numero_5':
-      return `<input type="text" inputmode="numeric" maxlength="5" placeholder="00000" value="${v}" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,5); actualizarFila(${filaIdx}, '${col.clave}', this.value)">`;
+      return `<input type="text" inputmode="numeric" maxlength="5" placeholder="00000" value="${escH(v)}" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,5); actualizarFila(${filaIdx}, '${col.clave}', this.value)">`;
     case 'secuencia': {
       const placeholder = '0'.repeat(formatoSecuencia.izq) + '/' + '0'.repeat(formatoSecuencia.der);
-      return `<input type="text" inputmode="numeric" placeholder="${placeholder}" value="${v}" oninput="formatearSecuencia(this, ${filaIdx}, '${col.clave}')">`;
+      return `<input type="text" inputmode="numeric" placeholder="${placeholder}" value="${escH(v)}" oninput="formatearSecuencia(this, ${filaIdx}, '${col.clave}')">`;
     }
     case 'moneda':
-      return `<input type="number" step="0.01" min="0" placeholder="0.00" value="${v}" oninput="actualizarFila(${filaIdx}, '${col.clave}', this.value); recalcularTotales();">`;
+      return `<input type="number" step="0.01" min="0" placeholder="0.00" value="${escH(v)}" oninput="actualizarFila(${filaIdx}, '${col.clave}', this.value); recalcularTotales();">`;
     default:
-      return `<input type="text" value="${v}" oninput="actualizarFila(${filaIdx}, '${col.clave}', this.value)">`;
+      return `<input type="text" value="${escH(v)}" oninput="actualizarFila(${filaIdx}, '${col.clave}', this.value)">`;
   }
 }
 
@@ -863,13 +869,13 @@ async function cargarHistorial() {
               ${r.es_poceada ? 'POCEADA' : 'QUINIELA'}
             </span>
           </div>
-          <div style="color:var(--muted);font-size:12px;">${r.creado_por_nombre || ''}</div>
+          <div style="color:var(--muted);font-size:12px;">${escH(r.creado_por_nombre || '')}</div>
         </div>
         <div style="flex:1;min-width:140px;color:var(--gold);font-weight:600;">${formatearMoneda(r.importe_total)}</div>
         <div style="display:flex;gap:6px;">
-          <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick='reimprimirLote(${JSON.stringify(r).replace(/'/g,"&#39;")})'>🖨 Reimprimir</button>
+          <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick='reimprimirLote(${escH(JSON.stringify(r))})'>🖨 Reimprimir</button>
           ${usuarioActual.rol === 'superadmin' ? `
-            <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick='editarLote(${JSON.stringify(r).replace(/'/g,"&#39;")})'>✏️ Editar</button>
+            <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick='editarLote(${escH(JSON.stringify(r))})'>✏️ Editar</button>
             <button class="btn btn-danger" style="font-size:12px;padding:6px 10px;" onclick="borrarLote(${r.id})">🗑</button>
           ` : ''}
         </div>
@@ -1056,7 +1062,7 @@ function construirTablaImpresion(columnas, filasPagina) {
       if (c.tipo === 'moneda') valor = formatearMoneda(valor);
       else if (c.tipo === 'subagencia') valor = valor.replace('670-', '');
       else if (c.tipo === 'quiniela') valor = abreviarQuinielaImpresion(valor);
-      return `<td${claseAncha}>${valor}</td>`;
+      return `<td${claseAncha}>${escH(valor)}</td>`;
     }).join('')}</tr>
   `).join('');
   return `
