@@ -465,6 +465,12 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 <script>
 const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
 
+// Para mostrar en pantalla lo que escribió otro usuario: siempre como texto, nunca como código
+// (si alguien escribe algo como "<img ... onerror=...>", se ve tal cual y no se ejecuta)
+function escH(v) {
+  return String(v === null || v === undefined ? '' : v).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+}
+
 // Fecha en formato AAAA-MM-DD usando el reloj LOCAL, no UTC. new Date().toISOString()
 // convierte a UTC primero, y como Argentina está 3 horas atrás, cualquier
 // hora desde las 21:00 en adelante ya cae en "mañana" en UTC — hace que la
@@ -927,8 +933,8 @@ async function cargarHistorialSemanal() {
     }
     cont.innerHTML = rows.map(r => `
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border);">
-        <div><b style="color:var(--text);">Hoja ${r.numero_hoja}</b> · vigencia ${formatearFechaSemanal(r.vigencia_desde)} al ${formatearFechaSemanal(r.vigencia_hasta)}</div>
-        <div style="color:var(--muted);">${new Date(r.impreso_en).toLocaleDateString('es-AR')} · ${r.impreso_por || ''}</div>
+        <div><b style="color:var(--text);">Hoja ${escH(r.numero_hoja)}</b> · vigencia ${formatearFechaSemanal(r.vigencia_desde)} al ${formatearFechaSemanal(r.vigencia_hasta)}</div>
+        <div style="color:var(--muted);">${new Date(r.impreso_en).toLocaleDateString('es-AR')} · ${escH(r.impreso_por || '')}</div>
       </div>
     `).join('');
   } catch(e) {
@@ -1162,7 +1168,9 @@ async function fetchResultados(provincia, sorteo) {
   if (desde) url += `&fecha=gte.${desde}`;
 
   const res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } });
-  return (await res.json()) || [];
+  // Solo números de verdad (cifras): cualquier otra cosa que alguien haya metido en la base se ignora
+  const datos = (await res.json()) || [];
+  return Array.isArray(datos) ? datos.filter(r => r && /^[0-9]{1,4}$/.test(String(r.numero))) : datos;
 }
 
 async function cargarEstadisticas() {
@@ -1421,7 +1429,8 @@ async function compararDia() {
 
   try {
     const res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` } });
-    const rows = await res.json() || [];
+    const datos = await res.json() || [];
+    const rows = Array.isArray(datos) ? datos.filter(r => r && /^[0-9]{1,4}$/.test(String(r.numero))) : datos;
     renderComparacion(rows, filtro.cifras, fecha, provincia);
   } catch(e) {
     console.error(e);
