@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script>
+// Permisos al día (ver al final de la página): al sacar a alguien, sale sin preguntar "¿salir sin guardar?"
+window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.stopImmediatePropagation(); });
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f0b429">
+<link rel="manifest" href="/quiniela-saguir/manifest.json">
+<link rel="icon" type="image/png" href="/quiniela-saguir/icon-192.png">
+<link rel="apple-touch-icon" href="/quiniela-saguir/icon-192.png">
+<title>Sueños y pálpitos — Quiniela Saguir</title>
+<!-- Letras de la página (las mismas del Control, de Fijas y de Tareas) -->
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0c10; --surface:#111318; --surface2:#191c23;
+    --border:#22262f; --gold:#f0b429; --red:#e63946;
+    --green:#2ec4b6; --ok:#3ecf8e; --text:#e8eaf0; --muted:#6b7280; --radius:12px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+  .login-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:16px;}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:100%;max-width:380px;}
+  .login-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:2px;color:var(--gold);margin-bottom:6px;}
+  .login-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+  .form-group{margin-bottom:16px;}
+  .form-label{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-bottom:6px;}
+  .form-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:all 0.2s;}
+  .form-input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,180,41,0.1);}
+  .form-input:disabled{opacity:.6;}
+  textarea.form-input{resize:vertical;min-height:64px;line-height:1.4;}
+
+  .btn{padding:12px 20px;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  .btn-primary{background:var(--gold);color:#000;}
+  .btn-primary:hover:not(:disabled){background:#ffd166;}
+  .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+  .btn-ghost:hover:not(:disabled){border-color:var(--gold);}
+  .btn-danger{background:rgba(230,57,70,0.15);color:var(--red);border:1px solid rgba(230,57,70,0.3);}
+  .btn-chico{padding:7px 12px;font-size:12.5px;border-radius:9px;}
+  .btn-ancho{width:100%;}
+  .error-msg{color:var(--red);font-size:13px;margin-top:8px;display:none;}
+
+  .app{display:none;flex-direction:column;min-height:100vh;}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;flex-wrap:wrap;row-gap:10px;}
+  .topbar-logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--gold);}
+  .topbar-logo span{color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;row-gap:10px;}
+  .user-chip{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);}
+  .content{padding:24px;max-width:1080px;margin:0 auto;width:100%;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:18px;}
+  .card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);flex-wrap:wrap;gap:8px;}
+  .card-title{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:1px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .card-title small{font-family:'DM Sans',sans-serif;font-size:12px;letter-spacing:0;color:var(--muted);font-weight:500;}
+  .card-body{padding:18px;}
+  .ayuda{color:var(--muted);font-size:12px;line-height:1.5;}
+  .botones{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+
+  .toast{position:fixed;bottom:24px;right:24px;padding:14px 20px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 8px 32px rgba(0,0,0,0.4);transform:translateY(80px);opacity:0;transition:all 0.35s cubic-bezier(0.16,1,0.3,1);z-index:9999;border:1px solid;max-width:380px;pointer-events:none;}
+  .toast.show{transform:translateY(0);opacity:1;}
+  .toast-ok{background:var(--surface);border-color:var(--green);color:var(--green);}
+  .toast-err{background:var(--surface);border-color:var(--red);color:var(--red);}
+  .loading{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:spin 0.7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .access-denied{text-align:center;padding:60px 20px;color:var(--muted);line-height:1.6;}
+  .access-denied h2{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;color:var(--text);margin-bottom:10px;}
+
+  /* Pestañas */
+  .barra-pestanas{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:16px;}
+  .pestanas{display:flex;flex-wrap:wrap;gap:8px;}
+  .pestana{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:9px 16px;font:600 13.5px 'DM Sans',sans-serif;cursor:pointer;}
+  .pestana.activa{background:var(--gold);color:#000;border-color:var(--gold);}
+  .pestana .cuenta{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:rgba(230,57,70,.9);color:#fff;font-size:11.5px;line-height:18px;}
+
+  .aviso{font-size:12.5px;line-height:1.5;border-radius:9px;padding:9px 12px;margin-bottom:12px;}
+  .aviso-oro{color:var(--gold);background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);}
+  .aviso-rojo{color:var(--red);background:rgba(230,57,70,0.08);border:1px solid rgba(230,57,70,0.35);}
+  .aviso-verde{color:var(--ok);background:rgba(62,207,142,0.08);border:1px solid rgba(62,207,142,0.35);}
+  .aviso:empty{display:none;}
+  .vacio{color:var(--muted);font-size:13.5px;padding:10px 2px;line-height:1.5;}
+  .btn-ico{background:transparent;border:1px solid transparent;color:var(--muted);border-radius:7px;padding:4px 7px;cursor:pointer;font-size:13.5px;line-height:1;}
+  .btn-ico:hover:not(:disabled){border-color:var(--border);color:var(--text);}
+  .btn-ico:disabled{opacity:.3;cursor:default;}
+
+  /* La etiqueta de cada lista (con su color) */
+  .tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap;line-height:1.45;letter-spacing:.1px;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;}
+  .tag.grande{font-size:13px;padding:3px 11px;}
+
+  /* Buscador */
+  .buscador{position:relative;margin-bottom:14px;}
+  .buscador input{font-size:20px;padding:15px 48px 15px 18px;border-radius:14px;}
+  .buscador input::-webkit-search-cancel-button{-webkit-appearance:none;display:none;}
+  .buscador .limpiar{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:4px 8px;display:none;}
+  .resumen{color:var(--muted);font-size:13px;margin:0 2px 10px;}
+  .resumen b{color:var(--text);}
+  .bloque-num{display:flex;align-items:baseline;gap:10px;margin:16px 2px 6px;}
+  .bloque-num:first-child{margin-top:2px;}
+  .bloque-num .grande{font-family:'Bebas Neue',sans-serif;font-size:40px;letter-spacing:1px;color:var(--gold);line-height:1;}
+  .bloque-num span{color:var(--muted);font-size:13px;}
+  .res{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:8px;}
+  .res-nums{display:flex;gap:6px;flex-wrap:wrap;flex:none;max-width:45%;}
+  .num{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:.5px;line-height:1;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:6px 9px 4px;min-width:46px;text-align:center;color:var(--gold);}
+  .num.on{background:var(--gold);border-color:var(--gold);color:#000;}
+  .res-txt{flex:1;min-width:0;font-size:17px;font-weight:600;line-height:1.35;word-wrap:break-word;}
+  .res-txt mark{background:rgba(240,180,41,.28);color:inherit;border-radius:3px;padding:0 1px;}
+  .res .tag{flex:none;}
+  .listas-chicas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+
+  /* Listas */
+  .l-fila{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.05);border-radius:8px;cursor:pointer;}
+  .l-fila:hover{background:rgba(255,255,255,.02);}
+  .l-fila.elegida{background:rgba(240,180,41,.06);}
+  .l-fila .l-cuerpo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;}
+  .l-fila .l-cant{color:var(--muted);font-size:12.5px;white-space:nowrap;}
+  .acciones{display:flex;gap:2px;flex-wrap:nowrap;align-items:center;flex:none;}
+  .columnas{column-width:250px;column-gap:26px;}
+  .ent{break-inside:avoid;display:flex;align-items:baseline;gap:10px;padding:5px 4px;border-bottom:1px solid rgba(255,255,255,.045);}
+  .ent-n{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:.5px;color:var(--gold);min-width:42px;flex:none;}
+  .ent-t{flex:1;min-width:0;font-size:14.5px;line-height:1.4;word-wrap:break-word;}
+  .ent .acciones{opacity:.75;}
+  .form-linea{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;}
+  .form-linea .form-input{width:auto;padding:9px 11px;}
+  .marco{border:1px solid rgba(240,180,41,.45);background:rgba(240,180,41,.04);border-radius:12px;padding:14px;margin:0 0 14px;}
+  .marco-tit{font-weight:700;font-size:14px;margin-bottom:6px;}
+  .pg-vista{margin-top:10px;font-size:13px;line-height:1.5;}
+  .pg-vista .columnas{column-width:200px;margin-top:8px;max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px;background:var(--bg);}
+
+  /* Revisar */
+  .rv-tit{font-weight:700;font-size:14px;margin:14px 0 6px;}
+  .rv-tit:first-child{margin-top:0;}
+  .rv-tit small{color:var(--muted);font-weight:500;}
+  .rv-item{display:flex;align-items:flex-start;gap:10px;padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.045);flex-wrap:wrap;}
+  .rv-item .ent-n{font-size:19px;}
+  .rv-item .rv-cuerpo{flex:1;min-width:200px;font-size:14px;line-height:1.5;}
+  .rv-opc{display:inline-flex;align-items:center;gap:2px;margin-right:12px;white-space:nowrap;}
+  .faltan{display:flex;flex-wrap:wrap;gap:5px;}
+  .faltan span{font-family:'Bebas Neue',sans-serif;font-size:17px;border:1px dashed rgba(230,57,70,.55);color:var(--red);border-radius:7px;padding:2px 7px 1px;}
+
+  /* Ventanas */
+  .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:460px;max-height:92vh;overflow:auto;}
+  .modal-titulo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1px;margin-bottom:8px;}
+  .modal-texto{font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;white-space:pre-line;}
+  .modal-botones{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .colores{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;}
+  .color-op{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;}
+  .color-op.elegido{border-color:#fff;box-shadow:0 0 0 2px var(--bg) inset;}
+  .colores input[type=color]{width:46px;height:34px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);cursor:pointer;padding:2px;}
+
+  @media (max-width: 640px) {
+    .topbar{padding:12px 16px;}
+    .topbar-logo{font-size:18px;flex:1 1 100%;}
+    .topbar-right{width:100%;justify-content:flex-start;}
+    .content{padding:12px;}
+    .card-body{padding:14px;}
+    .buscador input{font-size:18px;padding:13px 44px 13px 14px;}
+    .res{flex-wrap:wrap;gap:8px 10px;padding:10px;}
+    .res-nums{max-width:100%;}
+    .res-txt{flex:1 1 150px;font-size:16px;}
+    .num{font-size:22px;min-width:42px;}
+    .columnas{column-width:auto;column-count:1;}
+    .form-linea .form-input{flex:1 1 120px;}
+  }
+</style>
+</head>
+
+<body>
+
+<div class="login-wrap" id="login-wrap">
+  <div class="login-box">
+    <div class="login-title">Sueños y pálpitos</div>
+    <div class="login-sub">Quiniela Agencia N° 670 · Qué número es cada sueño</div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="inp-user" type="email" placeholder="tu@email.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="form-input" id="inp-pass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div class="error-msg" id="login-error">Usuario o contraseña incorrectos</div>
+    <br>
+    <button class="btn btn-primary btn-ancho" onclick="login()" id="btn-login">Ingresar</button>
+    <div style="text-align:center;margin-top:16px;">
+      <a href="admin.html" style="font-size:12.5px;color:var(--muted);text-decoration:underline;">← Volver al panel principal</a>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-logo">Quiniela<span>Saguir</span> — Sueños y pálpitos</div>
+    <div class="topbar-right">
+      <a href="admin.html" class="btn btn-ghost" style="padding:7px 14px;font-size:13px;">← Panel principal</a>
+      <span class="user-chip" id="chip-user">—</span>
+      <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="sin-permiso" style="display:none;" class="access-denied">
+      <h2>Sin acceso a esta sección</h2>
+      <div>Tu usuario no tiene el permiso de Sueños y pálpitos. Pedile al Superadmin que te lo active en el panel principal.</div>
+    </div>
+    <div id="falta-sql" style="display:none;" class="access-denied">
+      <h2>Falta preparar la base de datos</h2>
+      <div>Corré una sola vez el archivo <b>migracion_suenos.sql</b> en Supabase → SQL Editor, y después volvé a entrar a esta página.</div>
+    </div>
+    <div id="error-carga" style="display:none;" class="access-denied">
+      <h2>No se pudieron traer las listas</h2>
+      <div id="error-carga-texto"></div>
+      <button class="btn btn-ghost" style="margin-top:16px;" onclick="initApp()">🔄 Volver a intentar</button>
+    </div>
+    <div id="cargando" style="display:none;" class="access-denied">Cargando…</div>
+
+    <div id="contenido" style="display:none;">
+      <div class="barra-pestanas">
+        <div class="pestanas">
+          <button class="pestana activa" data-vista="buscar" onclick="elegirVista('buscar')">🔎 Buscar</button>
+          <button class="pestana" data-vista="listas" onclick="elegirVista('listas')">📚 Listas</button>
+          <button class="pestana" data-vista="revisar" id="pestana-revisar" style="display:none;" onclick="elegirVista('revisar')">🧐 Revisar</button>
+        </div>
+        <button class="btn btn-ghost btn-chico" id="btn-actualizar" onclick="actualizar()">🔄 Actualizar</button>
+      </div>
+
+      <!-- BUSCAR -->
+      <div id="vista-buscar">
+        <div class="buscador">
+          <input class="form-input" id="q" type="search" autocomplete="off" spellcheck="false"
+                 placeholder="Escribí una palabra o un número" oninput="alEscribir()"
+                 onkeydown="if(event.key==='Escape'){limpiarBusqueda();}">
+          <button class="limpiar" id="q-limpiar" title="Borrar" onclick="limpiarBusqueda()">✕</button>
+        </div>
+        <div id="b-resultado"></div>
+      </div>
+
+      <!-- LISTAS -->
+      <div id="vista-listas" style="display:none;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📚 Listas <small id="l-total"></small></div>
+            <div class="botones" id="l-botones"></div>
+          </div>
+          <div class="card-body" id="l-listas"></div>
+        </div>
+        <div id="l-detalle"></div>
+      </div>
+
+      <!-- REVISAR (solo el Superadmin) -->
+      <div id="vista-revisar" style="display:none;">
+        <div id="r-contenido"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ventana de preguntar (sí / no) -->
+<div class="modal-fondo" id="modal">
+  <div class="modal">
+    <div class="modal-titulo" id="modal-titulo"></div>
+    <div class="modal-texto" id="modal-texto"></div>
+    <div class="modal-botones">
+      <button class="btn btn-ghost btn-chico" id="modal-cancelar">Cancelar</button>
+      <button class="btn btn-primary btn-chico" id="modal-aceptar">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ventana de cargar datos (lista o entrada) -->
+<div class="modal-fondo" id="modal-form">
+  <div class="modal">
+    <div class="modal-titulo" id="mf-titulo"></div>
+    <div id="mf-cuerpo"></div>
+    <div class="error-msg" id="mf-error"></div>
+    <div class="modal-botones">
+      <button class="btn btn-ghost btn-chico" id="mf-cancelar">Cancelar</button>
+      <button class="btn btn-primary btn-chico" id="mf-aceptar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
+
+let usuarioActual = null;
+let puedeEditar = false;    // agregar, corregir y borrar: solo el Superadmin
+
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function showToast(msg, tipo = 'ok') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${tipo} show`;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => t.classList.remove('show'), tipo === 'err' ? 5500 : 3200);
+}
+const AG = () => usuarioActual.agencia_id;
+const agq = () => encodeURIComponent(AG());
+const plural = (n, uno, varios) => `${n.toLocaleString('es-AR')} ${n === 1 ? uno : varios}`;
+
+// =====================
+// TEXTOS: para buscar sin importar tildes, mayúsculas ni signos
+// =====================
+function sinAcentos(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+// "¡El Cocinero!" → "el cocinero"
+function normalizar(t) { return sinAcentos(t).toLowerCase().replace(/[^a-z0-9ñ]+/g, ' ').trim(); }
+const colTexto = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+// Un número de 1 a 4 cifras ("5" → "05", como en la Quiniela)
+const numeroOk = n => /^\d{1,4}$/.test(n);
+const formatoNumero = n => String(n).padStart(2, '0');
+// Orden de los números: 00, 01 … 99, 100 … (y "05" antes que "005")
+const porNumero = (a, b) => Number(a) - Number(b) || a.length - b.length;
+// Los números de una celda: "32", "05", "5.0", "38 25", "38, 25", "38 y 25", "38-25" (si no, null)
+function numerosDe(c) {
+  const t = String(c || '').trim();
+  let m = t.match(/^(\d{1,4})(?:[.,]0+)?$/);
+  if (m) return [formatoNumero(m[1])];
+  if (/^\d{1,4}(?:\s*(?:,|;|\/|-|–|y|\s)\s*\d{1,4})+$/i.test(t)) return t.match(/\d{1,4}/g).map(formatoNumero);
+  return null;
+}
+// Un significado: sin espacios de más (hasta 200 letras)
+const limpiarTexto = t => String(t || '').replace(/\s+/g, ' ').trim();
+// Letra de la etiqueta: negra en los colores claros y blanca en los oscuros
+function colorTexto(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return '#000';
+  const v = parseInt(m[1], 16), r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#111' : '#fff';
+}
+const colorOk = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#f0b429');
+function etiqueta(l, extra = '') {
+  const c = colorOk(l && l.color);
+  return `<span class="tag ${extra}" style="background:${c};color:${colorTexto(c)};" title="${esc(l ? l.nombre : '')}">${esc(l ? l.nombre : '?')}</span>`;
+}
+
+// =====================
+// INGRESO Y SESIÓN
+// =====================
+async function login() {
+  const email = $('inp-user').value.trim();
+  const pass = $('inp-pass').value;
+  const btn = $('btn-login');
+  btn.innerHTML = '<div class="loading"></div> Ingresando...';
+  btn.disabled = true;
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.access_token) { mostrarErrorLogin('Usuario o contraseña incorrectos'); return; }
+
+    // select=* : si todavía no se corrió el SQL, el permiso nuevo no existe y no se rompe el ingreso
+    const rolRes = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${data.user.id}&select=*`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${data.access_token}` } }
+    );
+    const rolData = await rolRes.json();
+    if (!Array.isArray(rolData) || rolData.length === 0 || !rolData[0].activo) { mostrarErrorLogin('Usuario sin acceso al sistema.'); return; }
+
+    const r = rolData[0];
+    usuarioActual = {
+      user_id: data.user.id,
+      nombre: r.nombre,
+      rol: r.rol,
+      agencia_id: r.agencia_id || '670-00',
+      puede_ver_suenos: r.puede_ver_suenos === true,
+      email,
+      token: data.access_token,
+      refreshToken: data.refresh_token
+    };
+    iniciarRenovacionSesion();
+    $('login-wrap').style.display = 'none';
+    $('app').style.display = 'flex';
+    $('chip-user').textContent = usuarioActual.nombre + (usuarioActual.rol === 'superadmin' ? ' ⬟' : '');
+
+    // Si la base todavía no tiene el permiso de Sueños, falta correr el archivo
+    if (!('puede_ver_suenos' in r)) { mostrarSolo('falta-sql'); return; }
+    // El Superadmin entra siempre (y es el único que cambia las listas). Los de nivel 2, con el permiso.
+    const esSuper = usuarioActual.rol === 'superadmin';
+    puedeEditar = esSuper;
+    const puedeVer = esSuper || (usuarioActual.rol === 'admin' && usuarioActual.puede_ver_suenos);
+    $('pestana-revisar').style.display = puedeEditar ? '' : 'none';
+    mostrarSolo(puedeVer ? 'cargando' : 'sin-permiso');
+    if (puedeVer) await initApp();
+  } catch (e) {
+    console.error(e);
+    mostrarErrorLogin('Ocurrió un error de conexión.');
+  }
+  btn.innerHTML = 'Ingresar';
+  btn.disabled = false;
+}
+function mostrarErrorLogin(msg) {
+  const err = $('login-error');
+  err.textContent = msg;
+  err.style.display = 'block';
+  $('btn-login').innerHTML = 'Ingresar';
+  $('btn-login').disabled = false;
+}
+let renovacionSesionTimer = null;
+function iniciarRenovacionSesion() {
+  if (renovacionSesionTimer) clearInterval(renovacionSesionTimer);
+  renovacionSesionTimer = setInterval(renovarSesion, 20 * 60 * 1000);
+}
+function detenerRenovacionSesion() {
+  if (renovacionSesionTimer) { clearInterval(renovacionSesionTimer); renovacionSesionTimer = null; }
+}
+async function renovarSesion() {
+  if (!usuarioActual || !usuarioActual.refreshToken) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: usuarioActual.refreshToken })
+    });
+    const data = await res.json();
+    if (res.ok && data.access_token && usuarioActual) {
+      usuarioActual.token = data.access_token;
+      usuarioActual.refreshToken = data.refresh_token || usuarioActual.refreshToken;
+    }
+  } catch (e) { console.error('Error de red al renovar la sesión', e); }
+}
+async function fetchConRenovacion(url, opciones) {
+  let res = await fetch(url, opciones);
+  if (res.status === 401 && usuarioActual?.refreshToken) {
+    await renovarSesion();
+    res = await fetch(url, { ...opciones, headers: { ...(opciones.headers || {}), 'Authorization': `Bearer ${usuarioActual.token}` } });
+  }
+  return res;
+}
+async function logout() {
+  detenerRenovacionSesion();
+  if (usuarioActual && usuarioActual.token) {
+    await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
+    }).catch(() => {});
+  }
+  usuarioActual = null; puedeEditar = false;
+  // Se olvida todo lo que se trajo (la copia guardada en la compu queda, para no volver a traerla)
+  S.sesion++; S.cargando = null; S.cargado = false; S.faltaSQL = false; S.error = null;
+  S.listas = []; S.entradas = new Map(); S.versiones = new Map(); S.grupos = []; S.porNumero = new Map();
+  S.listaSel = null; S.ocupado = false; S.pegar = null; S.filtroLista = ''; S.verTodo = false; S.vista = 'buscar';
+  S.borrador = { numero: '', texto: '' };
+  $('q').value = '';
+  mostrarVista('buscar');
+  $('login-wrap').style.display = 'flex';
+  $('app').style.display = 'none';
+  $('inp-pass').value = ''; $('inp-user').value = '';
+  $('login-error').style.display = 'none';
+}
+async function registrarActividad(accion, detalle) {
+  try {
+    const dispositivo = `${navigator.platform} — ${navigator.userAgent.split('(')[1]?.split(')')[0] || 'Desconocido'}`.substring(0, 100);
+    await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/actividad_log`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify([{ usuario: usuarioActual.nombre, accion, detalle: String(detalle).slice(0, 500), dispositivo }])
+    });
+  } catch (e) { console.error('No se pudo registrar actividad', e); }
+}
+
+// Llamada a la base. Si falla, tira un error con el mensaje de Supabase.
+async function api(ruta, { method = 'GET', body, prefer } = {}) {
+  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (prefer) headers['Prefer'] = prefer;
+  const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const txt = await res.text();
+  let data = null;
+  if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+  if (!res.ok) {
+    const err = new Error((data && (data.message || data.hint)) || `Error ${res.status}`);
+    err.status = res.status;
+    err.code = data && data.code;
+    throw err;
+  }
+  return data;
+}
+// Cambios: se pide que devuelva lo que cambió, para saber si de verdad se guardó
+async function apiCambiar(ruta, method, body) {
+  const filas = await api(ruta, { method, body, prefer: 'return=representation' });
+  if (!Array.isArray(filas) || filas.length === 0) {
+    const err = new Error('No se guardó');
+    err.code = 'sin-filas';
+    throw err;
+  }
+  return filas;
+}
+function textoError(e) {
+  if (!e) return 'error desconocido';
+  if (e.code === 'sin-filas') return 'no tenés permiso para cambiar esto (o ya no existe: tocá 🔄 Actualizar)';
+  if ((e.code === '42501' || e.status === 403) && e.message && !/row-level security/i.test(e.message)) return e.message;
+  if (e.code === '42501' || e.status === 403) return 'no tenés permiso para cambiar esto (solo el Superadmin)';
+  if (e.code === '23505') return 'ya hay una lista con ese nombre';
+  if (e.code === '23503') return 'esa lista ya no existe (tocá 🔄 Actualizar)';
+  if (e.code === '23514') return 'algún dato no es válido (el número va de 2 a 4 cifras y el significado, de 1 a 200 letras)';
+  if (e instanceof TypeError) return 'sin conexión';
+  return e.message || 'error desconocido';
+}
+function errorGuardar(e) { console.error(e); showToast('❌ No se pudo guardar: ' + textoError(e), 'err'); }
+function esFaltaSQL(e) { return !!e && (e.status === 404 || ['42P01', 'PGRST205', 'PGRST202', '42883', '42703'].includes(e.code)); }
+function mostrarSolo(id) {
+  ['sin-permiso', 'falta-sql', 'error-carga', 'cargando', 'contenido'].forEach(x => { $(x).style.display = x === id ? 'block' : 'none'; });
+}
+
+// =====================
+// DATOS
+// Las listas se guardan en esta compu (con la "versión" de cada una). Al entrar se pregunta solo la
+// versión de cada lista (una consulta chiquita): se traen de nuevo únicamente las que cambiaron.
+// =====================
+const S = {
+  sesion: 0,            // cambia al salir: lo que llegue después de salir no se usa
+  cargado: false,
+  cargando: null,
+  faltaSQL: false,
+  error: null,
+  listas: [],           // { id, nombre, color, orden, version }
+  entradas: new Map(),  // lista_id → [{ id, numero, significado }]
+  versiones: new Map(), // lista_id → versión de lo que hay en "entradas"
+  grupos: [],           // para buscar: un significado de una lista con todos sus números
+  porNumero: new Map(), // número → grupos que lo tienen
+  vista: 'buscar',
+  listaSel: null,       // la lista que se está mirando en 📚 Listas
+  filtroLista: '',
+  verTodo: false,
+  pegar: null,          // { texto } mientras se pega desde Google Sheets
+  borrador: { numero: '', texto: '' },   // lo escrito en "Agregar" (no se pierde si la lista se vuelve a dibujar)
+  ocupado: false,
+  ultimaSync: 0
+};
+const listaDe = id => S.listas.find(l => l.id === id) || null;
+const CLAVE_COPIA = () => `suenos-copia-v1:${AG()}`;
+function leerCopia() {
+  try {
+    const j = JSON.parse(localStorage.getItem(CLAVE_COPIA()) || 'null');
+    return j && j.listas && typeof j.listas === 'object' ? j : { listas: {} };
+  } catch (e) { return { listas: {} }; }
+}
+function guardarCopia() {
+  try {
+    const o = { listas: {} };
+    S.listas.forEach(l => {
+      const e = S.entradas.get(l.id), v = S.versiones.get(l.id);
+      if (e && Number.isInteger(v)) o.listas[l.id] = { v, e: e.map(x => [x.id, x.numero, x.significado]) };
+    });
+    localStorage.setItem(CLAVE_COPIA(), JSON.stringify(o));
+  } catch (e) { /* sin lugar en la compu: se trae de la base la próxima vez */ }
+}
+// Las entradas de esas listas, de a 1000 (hasta que no venga ninguna más)
+async function traerEntradas(ids) {
+  const todas = [];
+  let ultimo = 0;
+  for (let vuelta = 0; vuelta < 2000; vuelta++) {
+    const filas = await api(`suenos_entradas?agencia_id=eq.${agq()}&lista_id=in.(${ids.join(',')})&id=gt.${ultimo}` +
+      '&select=id,lista_id,numero,significado&order=id.asc&limit=1000');
+    if (!Array.isArray(filas) || filas.length === 0) break;
+    todas.push(...filas);
+    ultimo = filas[filas.length - 1].id;
+  }
+  return todas;
+}
+// Pone al día las listas. "propias": las versiones que tienen que tener las listas que se acaban de cambiar
+// desde acá (lo cambiado ya está en la página: si nadie más las tocó, no se vuelven a traer).
+async function sincronizar(propias = {}) {
+  const ses = S.sesion;
+  const listas = await api(`suenos_listas?agencia_id=eq.${agq()}&select=id,nombre,color,orden,version&order=orden.asc,id.asc`);
+  if (ses !== S.sesion) return false;
+  let copia = null;
+  const nuevas = new Map(), faltan = [];
+  for (const l of listas || []) {
+    const local = S.entradas.get(l.id), vLocal = S.versiones.get(l.id);
+    if (local && (vLocal === l.version || propias[l.id] === l.version)) { nuevas.set(l.id, local); continue; }
+    if (!copia) copia = leerCopia();
+    const c = copia.listas[l.id];
+    if (c && c.v === l.version && Array.isArray(c.e)) {
+      nuevas.set(l.id, c.e.map(x => ({ id: x[0], numero: x[1], significado: x[2] })));
+      continue;
+    }
+    faltan.push(l.id);
+  }
+  if (faltan.length) {
+    const traidas = await traerEntradas(faltan);
+    if (ses !== S.sesion) return false;
+    faltan.forEach(id => nuevas.set(id, []));
+    traidas.forEach(e => { const a = nuevas.get(e.lista_id); if (a) a.push({ id: e.id, numero: e.numero, significado: e.significado }); });
+  }
+  S.listas = listas || [];
+  S.entradas = nuevas;
+  S.versiones = new Map(S.listas.map(l => [l.id, l.version]));
+  if (S.listaSel && !listaDe(S.listaSel)) { S.listaSel = null; S.pegar = null; }
+  rearmarIndice();
+  guardarCopia();
+  S.ultimaSync = Date.now();
+  return true;
+}
+async function cargarTodo() {
+  const ses = S.sesion;
+  try {
+    await sincronizar();
+    if (ses !== S.sesion) return;
+    S.cargado = true; S.faltaSQL = false; S.error = null;
+  } catch (e) {
+    if (ses !== S.sesion) return;
+    console.error(e);
+    S.cargado = false;
+    if (esFaltaSQL(e)) { S.faltaSQL = true; S.error = null; } else { S.faltaSQL = false; S.error = e; }
+  }
+}
+function asegurarCarga() {
+  if (!S.cargando) S.cargando = cargarTodo().finally(() => { S.cargando = null; });
+  return S.cargando;
+}
+async function initApp() {
+  mostrarSolo('cargando');
+  await asegurarCarga();
+  if (!usuarioActual) return;
+  if (S.faltaSQL) { mostrarSolo('falta-sql'); return; }
+  if (S.error) { $('error-carga-texto').textContent = textoError(S.error); mostrarSolo('error-carga'); return; }
+  mostrarSolo('contenido');
+  elegirVista(S.vista || 'buscar');
+}
+// 🔄 Actualizar (y solo, al volver a la página después de un rato)
+async function actualizar(callado = false) {
+  if (S.ocupado || !S.cargado) return;
+  S.ocupado = true;
+  const btn = $('btn-actualizar');
+  btn.disabled = true;
+  try {
+    if (await sincronizar()) { pintar(); if (!callado) showToast('✅ Listas al día'); }
+  } catch (e) {
+    console.error(e);
+    if (!callado) showToast('❌ No se pudo actualizar: ' + textoError(e), 'err');
+  } finally {
+    S.ocupado = false;
+    btn.disabled = false;
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && usuarioActual && S.cargado && Date.now() - S.ultimaSync > 10 * 60 * 1000) actualizar(true);
+});
+
+// Para buscar: cada significado de cada lista, con todos sus números
+function rearmarIndice() {
+  const grupos = new Map();
+  S.listas.forEach((l, pos) => {
+    (S.entradas.get(l.id) || []).forEach(e => {
+      const n = normalizar(e.significado);
+      const k = l.id + '|' + n;
+      let g = grupos.get(k);
+      if (!g) { g = { lista: l, pos, norm: n, texto: e.significado, numeros: [] }; grupos.set(k, g); }
+      if (!g.numeros.includes(e.numero)) g.numeros.push(e.numero);
+    });
+  });
+  S.grupos = [...grupos.values()];
+  S.porNumero = new Map();
+  S.grupos.forEach(g => {
+    g.numeros.sort(porNumero);
+    g.numeros.forEach(n => { if (!S.porNumero.has(n)) S.porNumero.set(n, []); S.porNumero.get(n).push(g); });
+  });
+}
+const totalEntradas = () => S.listas.reduce((s, l) => s + (S.entradas.get(l.id) || []).length, 0);
+
+// =====================
+// VISTAS
+// =====================
+function mostrarVista(v) {
+  ['buscar', 'listas', 'revisar'].forEach(x => { $('vista-' + x).style.display = x === v ? 'block' : 'none'; });
+  document.querySelectorAll('.pestana').forEach(b => b.classList.toggle('activa', b.dataset.vista === v));
+}
+function elegirVista(v) {
+  if (v === 'revisar' && !puedeEditar) v = 'buscar';
+  S.vista = v;
+  mostrarVista(v);
+  pintar();
+  if (v === 'buscar') setTimeout(() => $('q').focus(), 30);
+}
+function pintar() {
+  if (!S.cargado) return;
+  pintarCuentaRevisar();
+  if (S.vista === 'buscar') pintarBusqueda();
+  else if (S.vista === 'listas') pintarListas();
+  else if (S.vista === 'revisar') pintarRevisar();
+}
+
+// =====================
+// 🔎 BUSCAR
+// =====================
+let pintarPendiente = 0;
+function alEscribir() {
+  // con muchísimas entradas, se busca una sola vez por cuadro (no en cada tecla si se escribe muy rápido)
+  if (pintarPendiente) return;
+  pintarPendiente = requestAnimationFrame(() => { pintarPendiente = 0; pintarBusqueda(); });
+}
+function limpiarBusqueda() { $('q').value = ''; pintarBusqueda(); $('q').focus(); }
+// Marca en el texto las palabras buscadas (sin importar tildes ni mayúsculas)
+function resaltar(texto, palabras) {
+  if (!palabras.length) return esc(texto);
+  const chars = Array.from(texto);
+  const base = chars.map(c => { const n = normalizar(c); return n.length === 1 ? n : (n ? n[0] : ' '); }).join('');
+  const marcas = new Array(chars.length).fill(false);
+  palabras.forEach(p => {
+    let i = base.indexOf(p);
+    while (i >= 0) { for (let k = i; k < i + p.length && k < marcas.length; k++) marcas[k] = true; i = base.indexOf(p, i + p.length); }
+  });
+  let h = '', abierto = false;
+  chars.forEach((c, i) => {
+    if (marcas[i] && !abierto) { h += '<mark>'; abierto = true; }
+    if (!marcas[i] && abierto) { h += '</mark>'; abierto = false; }
+    h += esc(c);
+  });
+  return h + (abierto ? '</mark>' : '');
+}
+function filaResultado(g, numerosBuscados, palabras) {
+  const nums = g.numeros.map(n => `<span class="num${numerosBuscados.includes(n) ? ' on' : ''}">${esc(n)}</span>`).join('');
+  return `<div class="res"><div class="res-nums">${nums}</div><div class="res-txt">${resaltar(g.texto, palabras)}</div>${etiqueta(g.lista)}</div>`;
+}
+const MAX_RESULTADOS = 150;
+function pintarBusqueda() {
+  const cont = $('b-resultado');
+  const q = $('q').value;
+  $('q-limpiar').style.display = q ? 'block' : 'none';
+  const partes = normalizar(q).split(' ').filter(Boolean);
+  if (!S.listas.length) {
+    cont.innerHTML = `<div class="vacio">Todavía no hay listas cargadas.${puedeEditar ? ' Creá una en la pestaña 📚 Listas.' : ''}</div>`;
+    return;
+  }
+  if (!partes.length) {
+    cont.innerHTML = `<div class="vacio">Escribí una palabra (por ejemplo, <b>víbora</b> o <b>dinero</b>) para ver su número, o un número
+      (por ejemplo, <b>32</b>) para ver todo lo que significa.<br>Hay ${plural(totalEntradas(), 'significado', 'significados')} en
+      ${plural(S.listas.length, 'lista', 'listas')}:</div>
+      <div class="listas-chicas">${S.listas.map(l => etiqueta(l, 'grande')).join('')}</div>`;
+    return;
+  }
+  const numeros = partes.filter(numeroOk).map(formatoNumero);
+  const palabras = partes.filter(p => !numeroOk(p));
+
+  // Solo números: todo lo que significa cada uno, en todas las listas
+  if (!palabras.length) {
+    const vistos = new Set();
+    let h = '';
+    numeros.forEach(n => {
+      if (vistos.has(n)) return;
+      vistos.add(n);
+      const gs = (S.porNumero.get(n) || []).slice().sort((a, b) => a.pos - b.pos || colTexto.compare(a.texto, b.texto));
+      const listas = new Set(gs.map(g => g.lista.id)).size;
+      h += `<div class="bloque-num"><span class="grande">${esc(n)}</span><span>${gs.length
+        ? `${plural(gs.length, 'significado', 'significados')} en ${plural(listas, 'lista', 'listas')}`
+        : 'No está en ninguna lista'}</span></div>`;
+      h += gs.map(g => filaResultado(g, [n], [])).join('');
+    });
+    cont.innerHTML = h;
+    return;
+  }
+
+  // Palabras (y, si hay, números): los significados que tienen todas las palabras
+  const frase = palabras.join(' ');
+  const encontrados = [];
+  for (const g of S.grupos) {
+    if (!palabras.every(p => g.norm.includes(p))) continue;
+    if (numeros.length && !numeros.every(n => g.numeros.includes(n))) continue;
+    const lugar = g.norm === frase ? 0 : g.norm.startsWith(frase) ? 1 : (' ' + g.norm).includes(' ' + frase) ? 2 : 3;
+    encontrados.push({ g, lugar });
+  }
+  encontrados.sort((a, b) => a.lugar - b.lugar || a.g.norm.length - b.g.norm.length || colTexto.compare(a.g.texto, b.g.texto) || a.g.pos - b.g.pos);
+  if (!encontrados.length) {
+    cont.innerHTML = `<div class="vacio">No hay nada con «${esc(q.trim())}». Probá con otra palabra o con menos letras.</div>`;
+    return;
+  }
+  const muestra = encontrados.slice(0, MAX_RESULTADOS);
+  cont.innerHTML = `<div class="resumen"><b>${plural(encontrados.length, 'significado', 'significados')}</b>${encontrados.length > MAX_RESULTADOS
+      ? ` (se ven los primeros ${MAX_RESULTADOS}: escribí más letras para achicar la búsqueda)` : ''}</div>`
+    + muestra.map(x => filaResultado(x.g, numeros, palabras)).join('');
+}
+
+// =====================
+// 📚 LISTAS
+// =====================
+const entradasOrdenadas = id => (S.entradas.get(id) || []).slice().sort((a, b) => porNumero(a.numero, b.numero) || colTexto.compare(a.significado, b.significado) || a.id - b.id);
+function elegirLista(id) {
+  if (S.listaSel !== id) { S.listaSel = id; S.filtroLista = ''; S.verTodo = false; S.pegar = null; S.borrador = { numero: '', texto: '' }; }
+  pintarListas();
+  const d = $('l-detalle');
+  if (d && d.scrollIntoView) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function pintarListas() {
+  $('l-total').textContent = S.listas.length ? `· ${plural(S.listas.length, 'lista', 'listas')}, ${plural(totalEntradas(), 'significado', 'significados')}` : '';
+  $('l-botones').innerHTML = puedeEditar ? `<button class="btn btn-primary btn-chico" id="btn-nueva-lista" onclick="formLista(null)">➕ Nueva lista</button>` : '';
+  const cont = $('l-listas');
+  if (!S.listas.length) {
+    cont.innerHTML = `<div class="vacio">Todavía no hay listas.${puedeEditar ? ' Tocá ➕ Nueva lista para crear la primera.' : ''}</div>`;
+  } else {
+    cont.innerHTML = (puedeEditar ? '<div class="ayuda" style="margin-bottom:8px;">Tocá una lista para ver sus números. Con ▲ ▼ cambiás el orden (así salen en el buscador).</div>'
+                                  : '<div class="ayuda" style="margin-bottom:8px;">Tocá una lista para ver todos sus números (y bajarla en PDF).</div>')
+      + S.listas.map((l, i) => `
+      <div class="l-fila${S.listaSel === l.id ? ' elegida' : ''}" data-lista="${l.id}" onclick="elegirLista(${l.id})">
+        <div class="l-cuerpo">${etiqueta(l, 'grande')}<span class="l-cant">${plural((S.entradas.get(l.id) || []).length, 'significado', 'significados')}</span></div>
+        ${puedeEditar ? `<div class="acciones" onclick="event.stopPropagation()">
+          <button class="btn-ico" title="Subir" ${i === 0 ? 'disabled' : ''} onclick="moverLista(${l.id}, -1)">▲</button>
+          <button class="btn-ico" title="Bajar" ${i === S.listas.length - 1 ? 'disabled' : ''} onclick="moverLista(${l.id}, 1)">▼</button>
+          <button class="btn-ico" title="Cambiar el nombre o el color" onclick="formLista(${l.id})">✏️</button>
+          <button class="btn-ico" title="Borrar la lista" onclick="borrarLista(${l.id})">🗑</button>
+        </div>` : ''}
+      </div>`).join('');
+  }
+  pintarDetalle();
+}
+function pintarDetalle() {
+  const cont = $('l-detalle');
+  const l = listaDe(S.listaSel);
+  if (!l) { cont.innerHTML = ''; return; }
+  const todas = S.entradas.get(l.id) || [];
+  cont.innerHTML = `
+    <div class="card" id="card-lista">
+      <div class="card-header">
+        <div class="card-title">${etiqueta(l, 'grande')} <small>${plural(todas.length, 'significado', 'significados')}</small></div>
+        <div class="botones">
+          ${puedeEditar ? `<button class="btn btn-ghost btn-chico" id="btn-pegar" onclick="abrirPegar()">📋 Pegar desde Google Sheets</button>` : ''}
+          <button class="btn btn-ghost btn-chico" id="btn-pdf" onclick="pdfLista(${l.id})" ${todas.length ? '' : 'disabled'}>📄 PDF</button>
+        </div>
+      </div>
+      <div class="card-body">
+        ${puedeEditar ? formAgregarHTML(l) : ''}
+        ${puedeEditar && S.pegar ? pegarHTML(l) : ''}
+        ${todas.length > 12 ? `<div class="form-linea"><input class="form-input" id="l-filtro" type="search" placeholder="Buscar en esta lista"
+            value="${esc(S.filtroLista)}" oninput="S.filtroLista=this.value;S.verTodo=false;pintarEntradas()" style="min-width:220px;"></div>` : ''}
+        <div id="l-entradas"></div>
+      </div>
+    </div>`;
+  pintarEntradas();
+  if (S.pegar) previaPegar();
+}
+// Solo la parte de las entradas (al filtrar no se vuelve a armar el cuadro donde se está escribiendo).
+// Se ven de a 600 (con un botón para ver el resto): con un libro de miles, la página no se pone lenta.
+const LIMITE_LISTA = 600;
+function pintarEntradas() {
+  const l = listaDe(S.listaSel);
+  const cont = $('l-entradas');
+  if (!l || !cont) return;
+  const todas = entradasOrdenadas(l.id);
+  // "Buscar en esta lista": el número (5 = 05), los que empiezan así o el significado que lo tiene
+  const f = normalizar(S.filtroLista);
+  const fNum = f && numeroOk(f) ? formatoNumero(f) : null;
+  const vistas = f ? todas.filter(e => e.numero === fNum || e.numero.startsWith(f) || normalizar(e.significado).includes(f)) : todas;
+  const total = vistas.length;
+  const muestra = S.verTodo ? vistas : vistas.slice(0, LIMITE_LISTA);
+  if (!total) {
+    cont.innerHTML = `<div class="vacio">${S.filtroLista ? 'No hay nada con eso en esta lista.' : 'Esta lista todavía no tiene números.' + (puedeEditar ? ' Agregalos arriba (uno por uno o pegando desde Google Sheets).' : '')}</div>`;
+    return;
+  }
+  cont.innerHTML = `<div class="columnas">${muestra.map(e => `
+      <div class="ent" data-id="${e.id}"><span class="ent-n">${esc(e.numero)}</span><span class="ent-t">${esc(e.significado)}</span>${puedeEditar ? `
+        <span class="acciones"><button class="btn-ico" title="Corregir" onclick="formEntrada(${e.id})">✏️</button><button class="btn-ico" title="Borrar" onclick="borrarEntrada(${e.id})">🗑</button></span>` : ''}</div>`).join('')}
+    </div>${muestra.length < total ? `<div style="margin-top:12px;"><button class="btn btn-ghost btn-chico" onclick="S.verTodo=true;pintarEntradas()">Ver las ${(total - muestra.length).toLocaleString('es-AR')} que faltan</button></div>` : ''}`;
+}
+
+// ---- Cambios (solo el Superadmin). Uno a la vez: mientras se guarda, no se puede tocar otro. ----
+// "hacer" guarda en la base, pone lo guardado en la página y devuelve cuántos cambios hizo en la base
+// (cada cambio sube en 1 la versión de la lista).
+async function cambiarEntradas(listaId, hacer) {
+  if (S.ocupado) { showToast('Esperá a que termine lo anterior…', 'err'); return false; }
+  S.ocupado = true;
+  const vAntes = S.versiones.get(listaId);
+  let hechas = 0, ok = false;
+  try {
+    hechas = await hacer();
+    ok = true;
+  } catch (e) {
+    errorGuardar(e);
+  }
+  // Al día con la base: si nadie más tocó esta lista, no hace falta traerla de nuevo
+  try {
+    const propias = {};
+    if (ok && Number.isInteger(vAntes) && vAntes >= 0 && S.versiones.get(listaId) !== -1) propias[listaId] = vAntes + hechas;
+    else S.versiones.set(listaId, -1);   // algo pudo quedar a medias: se trae de nuevo
+    await sincronizar(propias);
+  } catch (e) { console.error(e); S.versiones.set(listaId, -1); rearmarIndice(); }
+  S.ocupado = false;
+  pintar();
+  return ok;
+}
+function formAgregarHTML(l) {
+  return `<div class="form-linea" id="f-agregar">
+      <input class="form-input" id="a-numero" placeholder="Número" inputmode="numeric" style="width:120px;" title="Uno o más números: por ejemplo 32, o 38 25"
+             value="${esc(S.borrador.numero)}" oninput="S.borrador.numero=this.value" onkeydown="if(event.key==='Enter')$('a-texto').focus()">
+      <input class="form-input" id="a-texto" placeholder="Significado (por ejemplo: Dinero)" maxlength="200" style="flex:1 1 220px;"
+             value="${esc(S.borrador.texto)}" oninput="S.borrador.texto=this.value" onkeydown="if(event.key==='Enter')agregarEntrada()">
+      <button class="btn btn-primary btn-chico" id="btn-agregar" onclick="agregarEntrada()">➕ Agregar</button>
+    </div>
+    <div class="ayuda" style="margin:-8px 0 14px;">Si el significado tiene 2 números, ponelos los dos (por ejemplo: <b>38 25</b>).</div>`;
+}
+async function agregarEntrada() {
+  const l = listaDe(S.listaSel);
+  if (!l || !puedeEditar) return;
+  const nums = numerosDe($('a-numero').value);
+  const texto = limpiarTexto($('a-texto').value);
+  if (!nums) { showToast('❌ Poné el número (de 1 a 4 cifras; si son 2, por ejemplo: 38 25)', 'err'); $('a-numero').focus(); return; }
+  if (!texto) { showToast('❌ Poné el significado', 'err'); $('a-texto').focus(); return; }
+  if (texto.length > 200) { showToast('❌ El significado es muy largo (hasta 200 letras)', 'err'); return; }
+  const unicos = [...new Set(nums)];
+  const n = normalizar(texto);
+  const ya = (S.entradas.get(l.id) || []).filter(e => unicos.includes(e.numero) && normalizar(e.significado) === n);
+  if (ya.length && !(await dialogo({ titulo: 'Ya está en la lista', texto: `«${ya.map(e => e.numero).join(' y ')} ${texto}» ya está en ${l.nombre}. ¿La agregás igual (quedaría repetida)?`, aceptar: 'Agregar igual' }))) return;
+  const ok = await cambiarEntradas(l.id, async () => {
+    const filas = await apiCambiar('suenos_entradas', 'POST', unicos.map(numero => ({ agencia_id: AG(), lista_id: l.id, numero, significado: texto })));
+    const arr = S.entradas.get(l.id) || [];
+    filas.forEach(f => arr.push({ id: f.id, numero: f.numero, significado: f.significado }));
+    S.entradas.set(l.id, arr);
+    return 1;
+  });
+  if (ok) {
+    showToast(`✅ Agregado: ${unicos.join(' y ')} ${texto}`);
+    registrarActividad('Sueños', `Agregó en ${l.nombre}: ${unicos.join(' y ')} ${texto}`);
+    S.borrador = { numero: '', texto: '' };
+    const a = $('a-numero'), b = $('a-texto');
+    if (a && b) { a.value = ''; b.value = ''; a.focus(); }
+  }
+}
+function entradaPorId(id) {
+  for (const l of S.listas) { const e = (S.entradas.get(l.id) || []).find(x => x.id === id); if (e) return { e, l }; }
+  return null;
+}
+async function formEntrada(id) {
+  const x = entradaPorId(id);
+  if (!x || !puedeEditar) return;
+  const { e, l } = x;
+  const datos = await formulario({
+    titulo: 'Corregir',
+    html: `<div class="ayuda" style="margin-bottom:12px;">En ${etiqueta(l)}</div>
+      <div class="form-group"><label class="form-label">Número (de 2 a 4 cifras)</label>
+        <input class="form-input" id="mf-numero" inputmode="numeric" value="${esc(e.numero)}" maxlength="4" style="max-width:140px;"></div>
+      <div class="form-group"><label class="form-label">Significado</label>
+        <input class="form-input" id="mf-texto" maxlength="200" value="${esc(e.significado)}"></div>`,
+    foco: 'mf-texto',
+    leer: () => {
+      const nums = numerosDe($('mf-numero').value), texto = limpiarTexto($('mf-texto').value);
+      if (!nums || nums.length !== 1) return 'Poné un solo número, de 1 a 4 cifras';
+      if (!texto) return 'Poné el significado';
+      if (texto.length > 200) return 'El significado es muy largo (hasta 200 letras)';
+      return { numero: nums[0], significado: texto };
+    }
+  });
+  if (!datos) return;
+  if (datos.numero === e.numero && datos.significado === e.significado) return;
+  const antes = `${e.numero} ${e.significado}`;
+  const ok = await cambiarEntradas(l.id, async () => {
+    const filas = await apiCambiar(`suenos_entradas?id=eq.${e.id}&lista_id=eq.${l.id}`, 'PATCH', datos);
+    // (la de ahora: mientras estaba abierta la ventana, la lista se pudo volver a traer)
+    const ahora = entradaPorId(e.id);
+    if (ahora) { ahora.e.numero = filas[0].numero; ahora.e.significado = filas[0].significado; }
+    else S.versiones.set(l.id, -1);
+    return 1;
+  });
+  if (ok) {
+    showToast(`✅ Guardado: ${datos.numero} ${datos.significado}`);
+    registrarActividad('Sueños', `Corrigió en ${l.nombre}: «${antes}» → «${datos.numero} ${datos.significado}»`);
+  }
+}
+async function borrarEntrada(id) {
+  const x = entradaPorId(id);
+  if (!x || !puedeEditar) return;
+  const { e, l } = x;
+  if (!(await dialogo({ titulo: 'Borrar', texto: `¿Borrás «${e.numero} ${e.significado}» de ${l.nombre}?`, aceptar: 'Borrar', peligro: true }))) return;
+  const ok = await cambiarEntradas(l.id, async () => {
+    await apiCambiar(`suenos_entradas?id=eq.${e.id}&lista_id=eq.${l.id}`, 'DELETE');
+    S.entradas.set(l.id, (S.entradas.get(l.id) || []).filter(z => z.id !== e.id));
+    return 1;
+  });
+  if (ok) {
+    showToast(`🗑 Borrado: ${e.numero} ${e.significado}`);
+    registrarActividad('Sueños', `Borró de ${l.nombre}: ${e.numero} ${e.significado}`);
+  }
+}
+
+// ---- Listas: crear, nombre y color, orden, borrar ----
+const COLORES = ['#f0b429', '#ffd166', '#f4845f', '#e63946', '#ff8fab', '#b388eb', '#7b6cf6', '#4ea8de', '#2ec4b6', '#7bd389', '#a3b18a', '#ced4da'];
+async function formLista(id) {
+  if (!puedeEditar || S.ocupado) return;
+  const l = id ? listaDe(id) : null;
+  if (id && !l) return;
+  let color = l ? colorOk(l.color) : COLORES.find(c => !S.listas.some(x => x.color.toLowerCase() === c)) || COLORES[0];
+  const vista = () => {
+    const nombre = limpiarTexto($('mf-nombre').value) || 'Nombre de la lista';
+    $('mf-muestra').innerHTML = etiqueta({ nombre, color }, 'grande');
+    document.querySelectorAll('.color-op').forEach(b => b.classList.toggle('elegido', b.dataset.color === color.toLowerCase()));
+    $('mf-color').value = color;
+  };
+  window.__elegirColor = c => { color = colorOk(c).toLowerCase(); vista(); };
+  window.__vistaLista = vista;
+  const datos = await formulario({
+    titulo: l ? 'Nombre y color de la lista' : 'Nueva lista',
+    aceptar: l ? 'Guardar' : 'Crear la lista',
+    html: `<div class="form-group"><label class="form-label">Nombre (de dónde sale: los Sueños, otro libro, pálpitos…)</label>
+        <input class="form-input" id="mf-nombre" maxlength="60" value="${esc(l ? l.nombre : '')}" oninput="__vistaLista()"></div>
+      <div class="form-group"><label class="form-label">Color</label>
+        <div class="colores">${COLORES.map(c => `<button type="button" class="color-op" data-color="${c}" style="background:${c};" title="${c}" onclick="__elegirColor('${c}')"></button>`).join('')}
+          <input type="color" id="mf-color" title="Otro color" oninput="__elegirColor(this.value)"></div></div>
+      <div class="form-group"><label class="form-label">Así se ve</label><div id="mf-muestra"></div></div>`,
+    foco: 'mf-nombre',
+    alAbrir: vista,
+    leer: () => {
+      const nombre = limpiarTexto($('mf-nombre').value);
+      if (!nombre) return 'Poné el nombre de la lista';
+      if (nombre.length > 60) return 'El nombre es muy largo (hasta 60 letras)';
+      if (S.listas.some(x => x.id !== id && x.nombre.toLowerCase() === nombre.toLowerCase())) return 'Ya hay una lista con ese nombre';
+      return { nombre, color: colorOk(color) };
+    }
+  });
+  if (!datos) return;
+  S.ocupado = true;
+  try {
+    if (l) {
+      await apiCambiar(`suenos_listas?id=eq.${l.id}&agencia_id=eq.${agq()}`, 'PATCH', datos);
+      showToast('✅ Lista guardada');
+      if (datos.nombre !== l.nombre) registrarActividad('Sueños', `Cambió el nombre de la lista «${l.nombre}» a «${datos.nombre}»`);
+    } else {
+      const orden = S.listas.reduce((m, x) => Math.max(m, x.orden || 0), 0) + 1;
+      const filas = await apiCambiar('suenos_listas', 'POST', [{ agencia_id: AG(), nombre: datos.nombre, color: datos.color, orden }]);
+      S.listaSel = filas[0].id; S.filtroLista = ''; S.verTodo = false; S.pegar = null;
+      showToast(`✅ Lista creada: ${datos.nombre}. Ahora agregale los números.`);
+      registrarActividad('Sueños', `Creó la lista «${datos.nombre}»`);
+    }
+  } catch (e) { errorGuardar(e); }
+  try { await sincronizar(); } catch (e) { console.error(e); }
+  S.ocupado = false;
+  pintar();
+}
+async function moverLista(id, paso) {
+  if (!puedeEditar || S.ocupado) return;
+  const ids = S.listas.map(l => l.id), i = ids.indexOf(id), j = i + paso;
+  if (i < 0 || j < 0 || j >= ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  S.ocupado = true;
+  try {
+    await api('rpc/suenos_ordenar', { method: 'POST', body: { p_agencia: AG(), p_ids: ids } });
+  } catch (e) { errorGuardar(e); }
+  try { await sincronizar(); } catch (e) { console.error(e); }
+  S.ocupado = false;
+  pintar();
+}
+async function borrarLista(id) {
+  const l = listaDe(id);
+  if (!l || !puedeEditar || S.ocupado) return;
+  const n = (S.entradas.get(l.id) || []).length;
+  if (!(await dialogo({ titulo: 'Borrar la lista', texto: `Se borra la lista «${l.nombre}»${n ? ` con sus ${plural(n, 'significado', 'significados')}` : ''}.\nNo se puede deshacer.`, aceptar: 'Borrar la lista', peligro: true }))) return;
+  S.ocupado = true;
+  try {
+    await apiCambiar(`suenos_listas?id=eq.${l.id}&agencia_id=eq.${agq()}`, 'DELETE');
+    if (S.listaSel === l.id) { S.listaSel = null; S.pegar = null; }
+    showToast(`🗑 Lista borrada: ${l.nombre}`);
+    registrarActividad('Sueños', `Borró la lista «${l.nombre}» (${n} significados)`);
+  } catch (e) { errorGuardar(e); }
+  try { await sincronizar(); } catch (e) { console.error(e); }
+  S.ocupado = false;
+  pintar();
+}
+
+// ---- Pegar desde Google Sheets ----
+function abrirPegar() {
+  S.pegar = S.pegar ? null : { texto: '' };
+  pintarDetalle();
+  if (S.pegar) setTimeout(() => { const t = $('pg-texto'); if (t) t.focus(); }, 30);
+}
+function pegarHTML(l) {
+  return `<div class="marco" id="f-pegar">
+      <div class="marco-tit">📋 Pegar desde Google Sheets en ${esc(l.nombre)}</div>
+      <div class="ayuda">En Google Sheets marcá las celdas (con los números y los significados; pueden ser varias columnas de a pares,
+        como en tus planillas), copialas (Ctrl+C) y pegalas acá (Ctrl+V). Los títulos y encabezados se saltean solos.
+        También sirve un renglón por número, como «32 Dinero».</div>
+      <textarea class="form-input" id="pg-texto" style="min-height:120px;margin-top:10px;" placeholder="Pegá acá" oninput="S.pegar.texto=this.value;previaPegar()">${esc(S.pegar.texto)}</textarea>
+      <div class="pg-vista" id="pg-vista"></div>
+      <div class="botones" style="margin-top:12px;">
+        <button class="btn btn-primary btn-chico" id="btn-pegar-agregar" onclick="agregarPegado()" disabled>➕ Agregar</button>
+        <button class="btn btn-ghost btn-chico" onclick="abrirPegar()">Cancelar</button>
+      </div>
+    </div>`;
+}
+// Lee lo pegado: en cada renglón, cada número seguido de su significado (en la celda de al lado o en la misma)
+function leerPegado(texto) {
+  const pares = [], salteados = [];
+  String(texto || '').replace(/\r/g, '').split('\n').forEach(linea => {
+    if (!linea.trim()) return;
+    const celdas = linea.split('\t').map(c => c.trim());
+    let usados = 0;
+    for (let i = 0; i < celdas.length; i++) {
+      const c = celdas[i];
+      if (!c) continue;
+      const nums = numerosDe(c);
+      if (nums) {
+        let j = i + 1;
+        while (j < celdas.length && !celdas[j]) j++;
+        if (j < celdas.length && !numerosDe(celdas[j])) {
+          nums.forEach(numero => pares.push({ numero, significado: limpiarTexto(celdas[j]) }));
+          usados++;
+          i = j;
+        }
+        continue;
+      }
+      // "32 Dinero", "32 - Dinero", "32: Dinero", "32) Dinero"
+      const m = c.match(/^(\d{1,4})\s*[-–—:.)=]?\s+(.*[^\d\s].*)$/) || c.match(/^(\d{1,4})\s*[-–—:.)=]\s*(.*[^\d\s].*)$/);
+      if (m) { pares.push({ numero: formatoNumero(m[1]), significado: limpiarTexto(m[2]) }); usados++; }
+    }
+    if (!usados) salteados.push(limpiarTexto(linea.replace(/\t/g, ' ')));
+  });
+  return { pares, salteados };
+}
+// Qué se va a agregar: sin lo que ya está igual en la lista (o repetido en lo pegado) y sin lo muy largo
+function planPegado(l, texto) {
+  const { pares, salteados } = leerPegado(texto);
+  const ya = new Set((S.entradas.get(l.id) || []).map(e => e.numero + '|' + normalizar(e.significado)));
+  const nuevos = [], largos = [];
+  let iguales = 0;
+  pares.forEach(p => {
+    if (p.significado.length > 200) { largos.push(p); return; }
+    const k = p.numero + '|' + normalizar(p.significado);
+    if (ya.has(k)) { iguales++; return; }
+    ya.add(k);
+    nuevos.push(p);
+  });
+  return { pares, nuevos, iguales, largos, salteados };
+}
+function previaPegar() {
+  const l = listaDe(S.listaSel), cont = $('pg-vista'), btn = $('btn-pegar-agregar');
+  if (!l || !cont || !S.pegar) return;
+  const p = planPegado(l, S.pegar.texto);
+  if (!S.pegar.texto.trim()) { cont.innerHTML = ''; btn.disabled = true; btn.textContent = '➕ Agregar'; return; }
+  const partes = [];
+  partes.push(`<b>${plural(p.nuevos.length, 'significado nuevo', 'significados nuevos')}</b> para agregar a ${esc(l.nombre)}.`);
+  if (p.iguales) partes.push(`${plural(p.iguales, 'ya estaba igual', 'ya estaban iguales')} (en la lista o repetidos en lo pegado): no se vuelven a agregar.`);
+  if (p.largos.length) partes.push(`<span style="color:var(--red);">${plural(p.largos.length, 'tiene', 'tienen')} el significado muy largo (más de 200 letras): no se agregan.</span>`);
+  if (p.salteados.length) partes.push(`<span style="color:var(--muted);">Renglones salteados (sin número y significado): ${p.salteados.length} — ${p.salteados.slice(0, 3).map(s => '«' + esc(s.slice(0, 40)) + '»').join(', ')}${p.salteados.length > 3 ? '…' : ''}</span>`);
+  cont.innerHTML = partes.join('<br>') + (p.nuevos.length ? `<div class="columnas">${p.nuevos.slice(0, 400).map(x => `<div class="ent"><span class="ent-n">${esc(x.numero)}</span><span class="ent-t">${esc(x.significado)}</span></div>`).join('')}${p.nuevos.length > 400 ? `<div class="ayuda">… y ${p.nuevos.length - 400} más</div>` : ''}</div>` : '');
+  btn.disabled = !p.nuevos.length;
+  btn.textContent = p.nuevos.length ? `➕ Agregar ${plural(p.nuevos.length, 'significado', 'significados')}` : '➕ Agregar';
+}
+async function agregarPegado() {
+  const l = listaDe(S.listaSel);
+  if (!l || !puedeEditar || !S.pegar) return;
+  const p = planPegado(l, S.pegar.texto);
+  if (!p.nuevos.length) return;
+  const DE_A = 1000;
+  let agregados = 0;
+  const ok = await cambiarEntradas(l.id, async () => {
+    for (let i = 0; i < p.nuevos.length; i += DE_A) {
+      const filas = await apiCambiar('suenos_entradas', 'POST', p.nuevos.slice(i, i + DE_A).map(x => ({ agencia_id: AG(), lista_id: l.id, numero: x.numero, significado: x.significado })));
+      const arr = S.entradas.get(l.id) || [];
+      filas.forEach(f => arr.push({ id: f.id, numero: f.numero, significado: f.significado }));
+      S.entradas.set(l.id, arr);
+      agregados += filas.length;
+    }
+    return Math.ceil(p.nuevos.length / DE_A);
+  });
+  if (ok) {
+    S.pegar = null;
+    pintar();
+    showToast(`✅ Se agregaron ${plural(agregados, 'significado', 'significados')} a ${l.nombre}`);
+  } else if (agregados) showToast(`⚠️ Se agregaron ${agregados} de ${p.nuevos.length}; el resto no se pudo (volvé a pegar: lo que ya está no se repite)`, 'err');
+  if (agregados) registrarActividad('Sueños', `Pegó ${agregados} significados en ${l.nombre}`);
+}
+
+// ---- PDF de una lista (el generador de PDF se trae recién la primera vez que se usa) ----
+function cargarJsPDF() {
+  if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  if (!cargarJsPDF.promesa) cargarJsPDF.promesa = new Promise((bien, mal) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = () => (window.jspdf && window.jspdf.jsPDF ? bien(window.jspdf.jsPDF) : mal(new Error('el generador de PDF no cargó bien')));
+    s.onerror = () => { cargarJsPDF.promesa = null; s.remove(); mal(new Error('no se pudo cargar el generador de PDF (revisá internet)')); };
+    document.head.appendChild(s);
+  });
+  return cargarJsPDF.promesa;
+}
+// La letra del PDF tiene las letras del castellano (con tildes y ñ), pero no emojis ni algunos signos
+const pdfTexto = s => String(s == null ? '' : s)
+  .replace(/[​-‍⁠﻿]/g, '').replace(/[–—−]/g, '-').replace(/…/g, '...')
+  .replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/•/g, '·')
+  .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/[^\u0000-ÿ]/g, '').replace(/\s+/g, ' ').trim();
+// (el nombre del archivo, sin tildes ni ñ: algunos navegadores bajan "download" si las tiene)
+const pdfArchivo = s => sinAcentos(String(s)).replace(/[^\x20-\x7E]/g, '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+const dos = n => String(n).padStart(2, '0');
+let generandoPDF = false;
+async function pdfLista(id) {
+  const l = listaDe(id);
+  if (!l || generandoPDF) return;
+  generandoPDF = true;
+  const btn = $('btn-pdf');
+  if (btn) btn.disabled = true;
+  showToast('⏳ Armando el PDF…');
+  try {
+    const JsPDF = await cargarJsPDF();
+    const doc = new JsPDF({ unit: 'pt', format: 'a4', orientation: 'p' });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 36;
+    const entradas = entradasOrdenadas(l.id);
+    const hex = colorOk(l.color).slice(1), rgb = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const d = new Date();
+    const generado = `Generado el ${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()} a las ${dos(d.getHours())}:${dos(d.getMinutes())} por ${usuarioActual.nombre || '?'}`;
+    const COLS = 3, GAP = 16, anchoCol = (W - 2 * M - GAP * (COLS - 1)) / COLS, anchoNum = 30, TAM = 10, LH = 12.4;
+    let y0, col, y;
+    const cabecera = primera => {
+      doc.setFillColor(...rgb); doc.rect(M, M, 10, primera ? 30 : 16, 'F');
+      doc.setTextColor(20, 20, 20); doc.setFont('helvetica', 'bold'); doc.setFontSize(primera ? 19 : 12);
+      doc.text(doc.splitTextToSize(pdfTexto(l.nombre), W - 2 * M - 20)[0], M + 18, M + (primera ? 14 : 12));
+      if (primera) {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(90, 90, 90);
+        doc.text(pdfTexto(`Sueños y pálpitos · ${entradas.length} significados · Quiniela Saguir, Agencia N° 670`), M + 18, M + 30);
+      }
+      y0 = M + (primera ? 48 : 28);
+      doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.6); doc.line(M, y0 - 8, W - M, y0 - 8);
+      col = 0; y = y0;
+    };
+    const abajo = H - M - 18;
+    cabecera(true);
+    entradas.forEach(e => {
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(TAM);
+      const lineas = doc.splitTextToSize(pdfTexto(e.significado) || ' ', anchoCol - anchoNum - 4);
+      const alto = lineas.length * LH + 2;
+      if (y + alto > abajo) {
+        col++; y = y0;
+        if (col >= COLS) { doc.addPage(); cabecera(false); }
+      }
+      const x = M + col * (anchoCol + GAP);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(TAM + 1); doc.setTextColor(20, 20, 20);
+      doc.text(pdfTexto(e.numero), x, y + TAM);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(TAM); doc.setTextColor(40, 40, 40);
+      lineas.forEach((t, k) => doc.text(t, x + anchoNum, y + TAM + k * LH));
+      doc.setDrawColor(228, 228, 228); doc.setLineWidth(0.4); doc.line(x, y + alto + 1, x + anchoCol, y + alto + 1);
+      y += alto + 3;
+    });
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(120, 120, 120);
+      doc.text(pdfTexto(generado), M, H - 22);
+      doc.text(`Página ${i} de ${n}`, W - M, H - 22, { align: 'right' });
+    }
+    doc.save(`${pdfArchivo('Suenos - ' + l.nombre) || 'Suenos'}.pdf`);
+    showToast('✅ PDF listo');
+  } catch (e) {
+    console.error(e);
+    showToast('❌ No se pudo armar el PDF: ' + (e && e.message ? e.message : 'error'), 'err');
+  } finally {
+    generandoPDF = false;
+    const b = $('btn-pdf');
+    if (b) b.disabled = false;
+  }
+}
+
+// =====================
+// 🧐 REVISAR (solo el Superadmin): repetidas, un número con varios significados, un significado con varios
+// números y los números que faltan (en las listas de 2 cifras)
+// =====================
+function revisarLista(l) {
+  const es = S.entradas.get(l.id) || [];
+  const iguales = new Map(), porNum = new Map(), porSig = new Map();
+  es.forEach(e => {
+    const n = normalizar(e.significado);
+    const k = e.numero + '|' + n;
+    if (!iguales.has(k)) iguales.set(k, []);
+    iguales.get(k).push(e);
+    if (!porNum.has(e.numero)) porNum.set(e.numero, new Map());
+    if (!porNum.get(e.numero).has(n)) porNum.get(e.numero).set(n, e);
+    if (!porSig.has(n)) porSig.set(n, new Map());
+    if (!porSig.get(n).has(e.numero)) porSig.get(n).set(e.numero, e);
+  });
+  const repetidas = [...iguales.values()].filter(a => a.length > 1).map(a => a.slice().sort((x, y) => x.id - y.id))
+    .sort((a, b) => porNumero(a[0].numero, b[0].numero));
+  const numVarios = [...porNum.entries()].filter(([, m]) => m.size > 1).map(([numero, m]) => ({ numero, entradas: [...m.values()] }))
+    .sort((a, b) => porNumero(a.numero, b.numero));
+  const sigVarios = [...porSig.values()].filter(m => m.size > 1).map(m => [...m.values()].sort((a, b) => porNumero(a.numero, b.numero)))
+    .sort((a, b) => colTexto.compare(a[0].significado, b[0].significado));
+  let faltan = [];
+  if (es.length && es.every(e => e.numero.length === 2)) {
+    const hay = new Set(es.map(e => e.numero));
+    for (let i = 0; i < 100; i++) if (!hay.has(dos(i))) faltan.push(dos(i));
+  }
+  return { repetidas, numVarios, sigVarios, faltan, total: repetidas.length + numVarios.length + sigVarios.length + faltan.length };
+}
+function pintarCuentaRevisar() {
+  const b = $('pestana-revisar');
+  if (!puedeEditar) { b.style.display = 'none'; return; }
+  b.style.display = '';
+  const n = S.listas.reduce((s, l) => s + revisarLista(l).total, 0);
+  b.innerHTML = `🧐 Revisar${n ? `<span class="cuenta">${n}</span>` : ''}`;
+}
+const opc = e => `<span class="rv-opc">${esc(e.significado)}<button class="btn-ico" title="Corregir" onclick="formEntrada(${e.id})">✏️</button><button class="btn-ico" title="Borrar" onclick="borrarEntrada(${e.id})">🗑</button></span>`;
+const opcNum = e => `<span class="rv-opc"><b class="ent-n" style="min-width:0;font-size:18px;">${esc(e.numero)}</b><button class="btn-ico" title="Corregir" onclick="formEntrada(${e.id})">✏️</button><button class="btn-ico" title="Borrar" onclick="borrarEntrada(${e.id})">🗑</button></span>`;
+function pintarRevisar() {
+  const cont = $('r-contenido');
+  if (!puedeEditar) { cont.innerHTML = ''; return; }
+  const revs = S.listas.map(l => ({ l, r: revisarLista(l) })).filter(x => x.r.total);
+  const intro = `<div class="ayuda" style="margin-bottom:12px;">Esto lo ve solo el Superadmin: cosas que conviene mirar en las listas. No son errores seguros
+    (un significado puede tener 2 números a propósito); corregí o borrá lo que haga falta.</div>`;
+  if (!revs.length) { cont.innerHTML = intro + '<div class="aviso aviso-verde">✅ No hay nada para revisar.</div>'; return; }
+  cont.innerHTML = intro + revs.map(({ l, r }) => {
+    const sobran = r.repetidas.reduce((s, a) => s + a.length - 1, 0);
+    let h = '';
+    if (r.repetidas.length) {
+      h += `<div class="rv-tit">Repetidas iguales (mismo número y significado) <small>· ${r.repetidas.length}</small>
+        <button class="btn btn-ghost btn-chico" style="margin-left:8px;" onclick="dejarUna(${l.id}, null)">Dejar una sola de cada una (se borran ${sobran})</button></div>`
+        + r.repetidas.map((a, i) => `<div class="rv-item"><span class="ent-n">${esc(a[0].numero)}</span><div class="rv-cuerpo">${esc(a[0].significado)}
+            <span class="ayuda">· está ${a.length} veces</span></div>
+            <button class="btn btn-ghost btn-chico" onclick="dejarUna(${l.id}, ${i})">Dejar una sola</button></div>`).join('');
+    }
+    if (r.numVarios.length) {
+      h += `<div class="rv-tit">Un número con varios significados <small>· ${r.numVarios.length}</small></div>`
+        + r.numVarios.map(x => `<div class="rv-item"><span class="ent-n">${esc(x.numero)}</span><div class="rv-cuerpo">${x.entradas.map(opc).join('')}</div></div>`).join('');
+    }
+    if (r.sigVarios.length) {
+      h += `<div class="rv-tit">Un significado con varios números <small>· ${r.sigVarios.length}</small></div>`
+        + r.sigVarios.map(a => `<div class="rv-item"><div class="rv-cuerpo"><b>${esc(a[0].significado)}</b>: ${a.map(opcNum).join('')}</div></div>`).join('');
+    }
+    if (r.faltan.length) {
+      h += `<div class="rv-tit">Números que faltan (del 00 al 99) <small>· ${r.faltan.length}</small></div>
+        <div class="faltan">${r.faltan.map(n => `<span>${n}</span>`).join('')}</div>`;
+    }
+    return `<div class="card" data-revisar="${l.id}"><div class="card-header"><div class="card-title">${etiqueta(l, 'grande')} <small>${plural(r.total, 'cosa para revisar', 'cosas para revisar')}</small></div>
+      <button class="btn btn-ghost btn-chico" onclick="elegirVista('listas');elegirLista(${l.id})">Ver la lista</button></div>
+      <div class="card-body">${h}</div></div>`;
+  }).join('');
+}
+// Repetidas iguales: deja la primera y borra las otras (de un grupo, o de todos los de la lista)
+async function dejarUna(listaId, cual) {
+  const l = listaDe(listaId);
+  if (!l || !puedeEditar) return;
+  const r = revisarLista(l);
+  const grupos = cual === null ? r.repetidas : [r.repetidas[cual]].filter(Boolean);
+  const ids = [].concat(...grupos.map(a => a.slice(1).map(e => e.id)));
+  if (!ids.length) return;
+  if (cual === null && !(await dialogo({ titulo: 'Dejar una sola', texto: `En ${l.nombre} se borran ${plural(ids.length, 'repetida', 'repetidas')} (queda una de cada una).`, aceptar: 'Borrar las repetidas', peligro: true }))) return;
+  const ok = await cambiarEntradas(l.id, async () => {
+    const filas = await apiCambiar(`suenos_entradas?id=in.(${ids.join(',')})&lista_id=eq.${l.id}`, 'DELETE');
+    const fuera = new Set(filas.map(f => f.id));
+    S.entradas.set(l.id, (S.entradas.get(l.id) || []).filter(e => !fuera.has(e.id)));
+    return 1;
+  });
+  if (ok) {
+    showToast(`🗑 Se borraron ${plural(ids.length, 'repetida', 'repetidas')}`);
+    registrarActividad('Sueños', `Borró ${ids.length} repetidas en ${l.nombre}`);
+  }
+}
+
+// =====================
+// VENTANAS
+// =====================
+function dialogo({ titulo, texto, aceptar = 'Aceptar', peligro = false }) {
+  return new Promise(resolver => {
+    const fondo = $('modal'), ok = $('modal-aceptar'), no = $('modal-cancelar');
+    $('modal-titulo').textContent = titulo || '';
+    $('modal-texto').textContent = texto || '';
+    ok.textContent = aceptar;
+    ok.className = 'btn btn-chico ' + (peligro ? 'btn-danger' : 'btn-primary');
+    fondo.style.display = 'flex';
+    const cerrar = r => {
+      fondo.style.display = 'none';
+      ok.onclick = no.onclick = fondo.onclick = null;
+      document.removeEventListener('keydown', teclas);
+      resolver(r);
+    };
+    const teclas = ev => { if (ev.key === 'Escape') cerrar(false); };
+    ok.onclick = () => cerrar(true);
+    no.onclick = () => cerrar(false);
+    fondo.onclick = ev => { if (ev.target === fondo) cerrar(false); };
+    document.addEventListener('keydown', teclas);
+    setTimeout(() => ok.focus(), 30);
+  });
+}
+// Ventana con datos para cargar: "leer" devuelve los datos o el texto del error (y la ventana sigue abierta)
+function formulario({ titulo, html, aceptar = 'Guardar', foco, leer, alAbrir }) {
+  return new Promise(resolver => {
+    const fondo = $('modal-form'), ok = $('mf-aceptar'), no = $('mf-cancelar'), err = $('mf-error');
+    $('mf-titulo').textContent = titulo || '';
+    $('mf-cuerpo').innerHTML = html;
+    err.style.display = 'none';
+    ok.textContent = aceptar;
+    fondo.style.display = 'flex';
+    if (alAbrir) alAbrir();
+    const cerrar = r => {
+      fondo.style.display = 'none';
+      ok.onclick = no.onclick = fondo.onclick = null;
+      document.removeEventListener('keydown', teclas);
+      $('mf-cuerpo').innerHTML = '';
+      resolver(r);
+    };
+    const aceptarYa = () => {
+      const r = leer();
+      if (typeof r === 'string') { err.textContent = r; err.style.display = 'block'; return; }
+      cerrar(r);
+    };
+    const teclas = ev => {
+      if (ev.key === 'Escape') cerrar(null);
+      if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT' && ev.target.type !== 'color') { ev.preventDefault(); aceptarYa(); }
+    };
+    ok.onclick = aceptarYa;
+    no.onclick = () => cerrar(null);
+    fondo.onclick = ev => { if (ev.target === fondo) cerrar(null); };
+    document.addEventListener('keydown', teclas);
+    setTimeout(() => { const f = foco && $(foco); if (f) { f.focus(); if (f.select) f.select(); } }, 30);
+  });
+}
+</script>
+<script>
+// Lo de esta página para "Permisos al día" (más abajo)
+const VIGIA = {
+  pagina: 'Sueños y pálpitos',
+  columnas: 'activo,rol,agencia_id,puede_ver_suenos',
+  ahora: r => ({ entra: r.rol === 'superadmin' || (r.rol === 'admin' && r.puede_ver_suenos === true), rol: r.rol, agencia: r.agencia_id || '670-00' }),
+  antes: () => ({ rol: usuarioActual.rol, agencia: usuarioActual.agencia_id })
+};
+// =====================
+// PERMISOS AL DÍA — Cada minuto (solo con la página a la vista; si no, apenas se vuelve a ella) se revisa
+// el usuario en la base:
+//  · si lo suspendieron → se avisa y sale (al panel principal);
+//  · si le sacaron el permiso de esta página → se avisa y va al panel principal;
+//  · si le sacaron una parte (por ejemplo, "editar") o le cambiaron el nivel o la agencia → se avisa y
+//    vuelve a entrar, para que quede con los permisos nuevos;
+//  · si no cambió nada (o le dieron más permisos) → no pasa nada: no se pierde lo que se está cargando.
+// En la misma consulta viene si el Superadmin pidió actualizar las páginas (después de subir código nuevo:
+// admin → Super Admin → 🎨 Visual): abajo aparece un aviso con un botón, y a los minutos que eligió se
+// actualiza sola. También en la pantalla de ingreso.
+// Es una consulta chiquita (solo las columnas que hacen falta). Lo de esta página está en VIGIA (arriba).
+// =====================
+(function () {
+  const CADA_MS = 60 * 1000;
+  const SEGUNDOS_PARA_SALIR = 10;
+  let columnas = VIGIA.columnas, ultima = 0, revisando = false, saliendo = false;
+  let conRpc = true;                    // revisar_sesion (migracion_actualizar_paginas.sql); si falta, como antes
+  let avisoVersion = null;              // el aviso de "hay una versión nueva", si ya apareció
+  const cargadaEn = Date.now();         // cuándo se abrió esta página (con el reloj de esta compu)
+  // ¿Esta página salió de la copia guardada en la compu, sin ir a buscarla a GitHub? (GitHub deja que la compu
+  // la guarde hasta 10 minutos.) Si el Superadmin pidió actualizar en ese rato, puede ser la versión vieja.
+  // Se mira cuando la página terminó de cargar (antes, el navegador todavía no tiene esos datos).
+  let deLaCopia = false;
+  let alAbrir = false;                  // la revisión de apenas se abre (solo si salió de la copia guardada)
+  // El usuario del token (para las páginas que no lo guardan aparte)
+  const usuarioDelToken = t => {
+    try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; }
+  };
+  async function revisar() {
+    if (revisando || saliendo) return;
+    const conSesion = typeof usuarioActual !== 'undefined' && !!usuarioActual && !!usuarioActual.token;
+    if (!conSesion && !conRpc) return;   // en el ingreso, solo se revisa la versión (y eso necesita el SQL)
+    revisando = true;
+    ultima = Date.now();
+    const primera = alAbrir;   // solo la primerísima revisión (aunque falle) cuenta como "apenas se abrió"
+    alAbrir = false;
+    try {
+      let r;
+      if (conRpc) {
+        // Una sola consulta: la hora de la base, si se pidió actualizar y (con sesión) los permisos
+        const pedir = conSesion && typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+        const res = await pedir(`${SUPABASE_URL}/rest/v1/rpc/revisar_sesion`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${conSesion ? usuarioActual.token : SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_columnas: VIGIA.columnas.split(',') })
+        });
+        if (res.status === 404) conRpc = false;   // falta migracion_actualizar_paginas.sql: como antes (abajo)
+        else {
+          if (!res.ok) return;   // sin conexión o la sesión venció: se prueba en el próximo minuto
+          const j = await res.json();
+          if (saliendo) return;
+          revisarVersion(j, primera);
+          if (!conSesion || typeof usuarioActual === 'undefined' || !usuarioActual) return;
+          r = j && j.usuario;
+        }
+      }
+      if (!conRpc) {
+        if (!conSesion) return;
+        const id = usuarioActual.user_id || usuarioDelToken(usuarioActual.token);
+        if (!id) return;
+        const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+        const res = await pedir(`${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${encodeURIComponent(id)}&select=${columnas}`,
+          { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
+        // Si falta alguna columna (un SQL todavía sin correr), la próxima vez se pide todo
+        if (res.status === 400 && columnas !== '*') { columnas = '*'; return; }
+        if (!res.ok) return;
+        const filas = await res.json();
+        if (saliendo || !usuarioActual) return;
+        r = Array.isArray(filas) ? filas[0] : null;
+      }
+      if (!r || r.activo !== true) { salir('suspendido'); return; }
+      const ahora = VIGIA.ahora(r), antes = VIGIA.antes();
+      if (!ahora.entra) { salir('sin-permiso'); return; }
+      const cambio = Object.keys(antes).some(k => (typeof antes[k] === 'boolean' ? antes[k] && !ahora[k] : antes[k] !== ahora[k]));
+      if (cambio) { salir('cambio'); return; }
+      if (VIGIA.alDia) VIGIA.alDia(r);   // por ejemplo, el panel principal muestra u oculta sus botones
+    } catch (e) {
+      // sin conexión: se prueba en el próximo minuto
+    } finally {
+      revisando = false;
+    }
+  }
+  // ¿El Superadmin pidió actualizar las páginas después de que se abrió esta? (con la hora de la base:
+  // no importa si el reloj de esta compu está adelantado o atrasado)
+  function revisarVersion(j, primera) {
+    if (!j || !j.pedido_en || avisoVersion) return;
+    const pedido = Date.parse(j.pedido_en), ahoraBase = Date.parse(j.ahora);
+    if (!Number.isFinite(pedido) || !Number.isFinite(ahoraBase)) return;
+    const abiertaEn = cargadaEn + (ahoraBase - Date.now());   // cuándo se abrió, en hora de la base
+    const minutos = Math.min(60, Math.max(1, Math.round(Number(j.espera_min)) || 5));
+    if (pedido > abiertaEn + 2000) { mostrarAvisoVersion(minutos); return; }
+    // Abierta poco después del pedido, pero con la copia guardada: puede ser la vieja
+    if (deLaCopia && pedido > abiertaEn - 11 * 60 * 1000) {
+      const clave = 'vigia-actualizada:' + location.pathname;
+      let ya = null;
+      try { ya = sessionStorage.getItem(clave); } catch (e) { ya = null; }
+      if (ya === String(j.pedido_en)) return;   // esta página ya se actualizó por este pedido (por si la compu insiste con la copia)
+      try { sessionStorage.setItem(clave, String(j.pedido_en)); } catch (e) { /* nada */ }
+      if (primera) { avisoVersion = true; actualizarPagina(true); }   // recién abierta: todavía no se cargó nada
+      else mostrarAvisoVersion(minutos);
+    }
+  }
+  function mostrarAvisoVersion(minutos) {
+    const vence = Date.now() + minutos * 60 * 1000;
+    const barra = document.createElement('div');
+    barra.id = 'vigia-version';
+    barra.setAttribute('role', 'status');
+    barra.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147482000;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;'
+      + 'background:#13161b;border:1px solid #f0b429;border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.55);'
+      + 'font:500 14px "DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:center;';
+    barra.innerHTML = '<span>🔄 <b>Hay una versión nueva del sistema.</b> Guardá lo que estés haciendo y tocá Actualizar. Se actualiza sola en <b id="vigia-version-cuenta"></b>.</span>'
+      + '<button id="vigia-version-boton" style="background:#f0b429;color:#000;border:0;border-radius:9px;padding:8px 16px;font:700 13.5px \'DM Sans\',system-ui,sans-serif;cursor:pointer;">Actualizar ahora</button>';
+    document.body.appendChild(barra);
+    const cuenta = () => {
+      const s = Math.max(0, Math.ceil((vence - Date.now()) / 1000));
+      document.getElementById('vigia-version-cuenta').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      return s;
+    };
+    cuenta();
+    avisoVersion = setInterval(() => { if (cuenta() <= 0) { clearInterval(avisoVersion); actualizarPagina(true); } }, 1000);
+    document.getElementById('vigia-version-boton').onclick = () => actualizarPagina(false);
+  }
+  // Vuelve a cargar la página trayendo el archivo nuevo (sin usar la copia guardada en la compu).
+  // Sola (se cumplió el tiempo): sin preguntar "¿salir sin guardar?". Con el botón: si hay algo sin
+  // guardar, la página pregunta como siempre.
+  async function actualizarPagina(sola) {
+    if (sola) window.vigiaSaliendo = true;
+    try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) { /* igual se recarga */ }
+    location.reload();
+  }
+  function salir(motivo) {
+    saliendo = true;
+    window.vigiaSaliendo = true;   // así no se pregunta "¿salir sin guardar?" (ver el principio de la página)
+    const destino = motivo === 'cambio' ? null : 'admin.html';   // null: volver a entrar a esta misma página
+    const textos = {
+      'suspendido': ['Tu usuario fue suspendido', 'El Superadmin suspendió tu usuario y se cerró la sesión. Si creés que es un error, hablá con él.', 'Aceptar'],
+      'sin-permiso': [`Ya no tenés permiso para ${VIGIA.pagina}`, 'El Superadmin te sacó ese permiso. Te llevo al panel principal.', 'Ir al panel principal'],
+      'cambio': ['Cambiaron tus permisos', `El Superadmin cambió lo que podés hacer en ${VIGIA.pagina}. Volvé a entrar para seguir con los permisos nuevos.`, 'Volver a entrar']
+    }[motivo];
+    // Se deja de ver todo lo de la página (lo que estaba cargado ya no se muestra)
+    Array.from(document.body.children).forEach(el => { el.style.display = 'none'; });
+    const caja = document.createElement('div');
+    caja.id = 'vigia-aviso';
+    caja.setAttribute('role', 'alertdialog');
+    caja.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0c0f;font-family:"DM Sans",system-ui,sans-serif;';
+    caja.innerHTML = `<div style="max-width:440px;width:100%;background:#13161b;border:1px solid #f0b429;border-radius:16px;padding:26px 24px;text-align:center;color:#e8eaf0;">
+      <div style="font-size:38px;line-height:1;margin-bottom:10px;">${motivo === 'cambio' ? '🔄' : '🔒'}</div>
+      <div id="vigia-titulo" style="font-weight:700;font-size:19px;margin-bottom:10px;"></div>
+      <div id="vigia-texto" style="font-size:14.5px;line-height:1.55;color:#c9ccd3;margin-bottom:18px;"></div>
+      <button id="vigia-boton" style="background:#f0b429;color:#000;border:0;border-radius:10px;padding:11px 22px;font:700 14.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;"></button>
+      <div id="vigia-cuenta" style="font-size:12.5px;color:#8a909b;margin-top:12px;"></div>
+    </div>`;
+    document.body.appendChild(caja);
+    caja.style.display = 'flex';
+    document.getElementById('vigia-titulo').textContent = textos[0];
+    document.getElementById('vigia-texto').textContent = textos[1];
+    document.getElementById('vigia-boton').textContent = textos[2];
+    const ir = () => {
+      try { if (typeof detenerRenovacionSesion === 'function') detenerRenovacionSesion(); } catch (e) { /* nada */ }
+      if (destino) location.href = destino; else location.reload();
+    };
+    document.getElementById('vigia-boton').onclick = ir;
+    let quedan = SEGUNDOS_PARA_SALIR;
+    const cuenta = () => { document.getElementById('vigia-cuenta').textContent = `(en ${quedan} segundos, solo)`; };
+    cuenta();
+    const t = setInterval(() => { quedan--; if (quedan <= 0) { clearInterval(t); ir(); } else cuenta(); }, 1000);
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') revisar(); }, CADA_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - ultima >= CADA_MS) revisar();
+  });
+  window.revisarPermisosAhora = revisar;   // (para probarlo sin esperar el minuto)
+  function alCargar() {
+    try {
+      const n = performance.getEntriesByType('navigation')[0];
+      deLaCopia = !!n && n.responseEnd > 0 && n.transferSize === 0 && n.decodedBodySize > 0;
+    } catch (e) { deLaCopia = false; }
+    if (deLaCopia) { alAbrir = true; revisar(); }   // salió de la copia guardada: se revisa ya (una consulta chiquita)
+  }
+  if (document.readyState === 'complete') alCargar(); else window.addEventListener('load', alCargar, { once: true });
+})();
+</script>
+</body>
+</html>
