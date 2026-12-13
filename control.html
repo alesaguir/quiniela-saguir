@@ -453,6 +453,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                 <label class="chk solo-poceada"><input type="checkbox" id="op-mayus" onchange="cambiarOpcion('cliente_mayusculas', this.checked)"> Nombre del cliente en mayúsculas</label>
                 <label class="chk"><input type="checkbox" id="op-total" onchange="cambiarOpcion('mostrar_total', this.checked)"> Mostrar el total de premios</label>
                 <label class="chk"><input type="checkbox" id="op-linea" onchange="cambiarOpcion('mostrar_linea', this.checked)"> Línea debajo del encabezado</label>
+                <label class="chk solo-quiniela"><input type="checkbox" id="op-ticket" onchange="cambiarOpcion('q_mostrar_ticket', this.checked)"> Mostrar el ticket (lo apostado, como lo imprime la máquina)</label>
               </div>
 
               <div class="fila-op" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
@@ -1296,6 +1297,9 @@ const PARTES_IMG = [
   ['ticket_num', 'Número de ticket (1, 2, 3…)', { letra: 'bebas', tam: 48, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true, 'p'],
   ['apostados', 'Números apostados (sin acertar)', { letra: 'bebas', tam: 52, color: '#6d7380', alinear: 'centro', ls: 0 }, false, 'p'],
   ['aciertos', '"2 aciertos"', { letra: 'dmsans-negrita', tam: 38, color: '#3ecf8e', alinear: 'derecha', ls: 0 }, true, 'p'],
+  ['q_t_quinielas', 'Ticket: las quinielas (BS. AS.-CIUDAD-…)', { letra: 'roboto', tam: 30, color: '#1c1c1c', alinear: 'centro', ls: 0 }, true, 'q'],
+  ['q_t_renglon', 'Ticket: cada renglón (número, ubicación, $ e importe)', { letra: 'roboto', tam: 54, color: '#141414', alinear: 'izquierda', ls: 0 }, false, 'q'],
+  ['q_t_total', 'Ticket: el total ("TOTAL: $" y el importe)', { letra: 'roboto-negrita', tam: 54, color: '#141414', alinear: 'izquierda', ls: 0 }, false, 'q'],
   ['q_numero', 'Número que salió (el del premio)', { letra: 'bebas', tam: 72, color: '#f0b429', alinear: 'izquierda', ls: 2 }, false, 'q'],
   ['q_detalle', 'Detalle del premio (quiniela, puesto y jugada)', { letra: 'dmsans', tam: 34, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, false, 'q'],
   ['importe', 'Importe del premio', { letra: 'bebas', tam: 58, color: '#f0b429', alinear: 'derecha', ls: 1 }, true, 'a'],
@@ -1323,6 +1327,7 @@ const TEXTOS_IMG = [
   ['sin_aciertos', 'Con 0 aciertos', 'Sin aciertos', 'p'],
   ['total', 'Total: el texto', 'Total de premios de este sorteo', 'p'],
   ['total_cero', 'Total sin premio', 'Sin premio', 'p'],
+  ['q_t_total', 'Ticket: antes del total', 'TOTAL: $', 'q'],
   ['q_detalle', 'Detalle de cada premio ([QUINIELA], [PUESTO] y [JUGADA])', '[QUINIELA] · salió [PUESTO] · jugado: [JUGADA]', 'q'],
   ['q_total', 'Total: el texto', 'Total de premios del ticket', 'q'],
   ['q_sin_premio', 'Sin premio', 'Sin premio', 'q'],
@@ -1350,6 +1355,11 @@ const COLORES_IMG = [
   ['acierto_fondo', 'Acertado: fondo de la caja', '#3ecf8e', 'p'],
   ['acierto_texto', 'Acertado: color del número', '#06140d', 'p'],
   ['separador', 'Línea entre tickets', '#1c1f26', 'p'],
+  ['q_ticket_fondo', 'Ticket: fondo (el papel)', '#f5f5f2', 'q'],
+  ['q_ticket_borde', 'Ticket: borde', '#d9d9d3', 'q'],
+  ['q_ticket_linea', 'Ticket: líneas punteadas', '#7a7a7a', 'q'],
+  ['q_gana_fondo', 'Ticket: fondo de los renglones que ganaron', '#bfeed3', 'q'],
+  ['q_gana_texto', 'Ticket: letra de los renglones que ganaron', '#0a5a31', 'q'],
   ['q_premio_fondo', 'Cada premio: fondo de la caja', '#111318', 'q'],
   ['q_premio_borde', 'Cada premio: borde de la caja', '#2c313b', 'q'],
   ['total_fondo', 'Total con premio: fondo', '#0e1c1a', 'a'],
@@ -1359,7 +1369,7 @@ const COLORES_IMG = [
 ];
 // ¿Esa parte, texto o color se muestra en el diseño de la pestaña elegida?
 const deEsteJuego = alc => alc === 'a' || alc === (C.juego === 'quiniela' ? 'q' : 'p');
-const OPCIONES_IMG = { sorteados_por_renglon: 10, cliente_mayusculas: true, mostrar_total: true, mostrar_linea: true };
+const OPCIONES_IMG = { sorteados_por_renglon: 10, cliente_mayusculas: true, mostrar_total: true, mostrar_linea: true, q_mostrar_ticket: true };
 const TAM_MIN = 10, TAM_MAX = 200, LS_MAX = 30, TAM_CELULAR = 34;
 
 function disenoPorDefecto() {
@@ -1387,7 +1397,7 @@ function limpiarDiseno(x) {
   if (x.colores && typeof x.colores === 'object') COLORES_IMG.forEach(([k]) => { if (esColor(x.colores[k])) d.colores[k] = x.colores[k].toLowerCase(); });
   if (x.opciones && typeof x.opciones === 'object') {
     if ([5, 10].includes(Number(x.opciones.sorteados_por_renglon))) d.opciones.sorteados_por_renglon = Number(x.opciones.sorteados_por_renglon);
-    ['cliente_mayusculas', 'mostrar_total', 'mostrar_linea'].forEach(k => { if (typeof x.opciones[k] === 'boolean') d.opciones[k] = x.opciones[k]; });
+    ['cliente_mayusculas', 'mostrar_total', 'mostrar_linea', 'q_mostrar_ticket'].forEach(k => { if (typeof x.opciones[k] === 'boolean') d.opciones[k] = x.opciones[k]; });
   }
   return d;
 }
@@ -1414,7 +1424,9 @@ function pintarDiseno() {
   $('op-mayus').checked = d.opciones.cliente_mayusculas;
   $('op-total').checked = d.opciones.mostrar_total;
   $('op-linea').checked = d.opciones.mostrar_linea;
+  $('op-ticket').checked = d.opciones.q_mostrar_ticket;
   document.querySelectorAll('#card-diseno .solo-poceada').forEach(el => { el.style.display = C.juego === 'quiniela' ? 'none' : ''; });
+  document.querySelectorAll('#card-diseno .solo-quiniela').forEach(el => { el.style.display = C.juego === 'quiniela' ? '' : 'none'; });
   $('dis-textos-ayuda').textContent = C.juego === 'quiniela'
     ? 'Si dejás un renglón del encabezado vacío, no sale. Los nombres de las quinielas y de los sorteos se usan en la imagen y en la página.'
     : 'Si dejás un renglón del encabezado vacío, no sale.';
@@ -2030,6 +2042,12 @@ function qReiniciar() {
 const qNombreProv = (p, dis = C.config) => ((dis && dis.textos['q_' + p]) || '').trim() || (QPROV.find(x => x[0] === p) || [p, p])[1];
 const qNombreSorteo = (s, dis = C.config) => ((dis && dis.textos['q_s_' + s]) || '').trim() || (QSORTEOS.find(x => x[0] === s) || [s, s])[1];
 const qUbic = u => (Number(u) === 1 ? 'a la cabeza' : `a los ${u}`);
+// Como en el ticket de la máquina: el número con asteriscos hasta 4 lugares (*324, **24), la ubicación con 2 cifras
+// (01, 10), el importe como lo imprime (1,500.00) y la quiniela en mayúsculas y sin tildes (BS. AS., CHAQUEÑA, CORDOBA)
+const qNumTicket = n => '*'.repeat(Math.max(0, 4 - String(n).length)) + n;
+const qUbicTicket = u => String(u).padStart(2, '0');
+const qImpTicket = cent => { const c = Math.round(cent); return String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + String(c % 100).padStart(2, '0'); };
+const qNombreTicket = (p, dis) => qNombreProv(p, dis).toUpperCase().replace(/[ÁÉÍÓÚÜ]/g, ch => ({ 'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ü': 'U' })[ch]);
 const qPuesto = n => `${n}.°`;
 const qUnirY = l => (l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
 const qAviso = () => ((C.config && C.config.textos.q_aviso) || '').trim();
@@ -2552,15 +2570,24 @@ function qDatosImagen() {
       q.salidas.forEach(sal => premios.push({ numeros: sal.map(x => x.numero), puestos: sal.map(x => x.pos), prov: q.p, jugada: L.jugada, cent: q.unidadCent }));
     });
   });
+  // El ticket (lo apostado, como en el de la máquina): las quinielas y cada renglón, marcando los que ganaron
+  const renglones = R.lineas.filter(L => L.ok).map(L => ({ tipo: L.tipo, n1: L.a, u1: L.u1, n2: L.b, u2: L.u2, cent: L.cent,
+    gana: (L.porQ || []).some(q => q.estado === 'premio') }));
+  const ticket = { quinielas: R.quinielas, renglones, totalCent: renglones.reduce((a, r) => a + r.cent, 0) };
   return { faltan, D: { juego: 'quiniela', fecha: Q.fecha, sorteo: Q.sorteo, numero: Q.dia.numero[Q.sorteo] || '', premios,
-    totalCent: premios.reduce((a, x) => a + x.cent, 0) } };
+    totalCent: premios.reduce((a, x) => a + x.cent, 0), ticket } };
 }
 // Para diseñar sin un ticket cargado
 function qEjemplo() {
   return { juego: 'quiniela', fecha: Q.fecha || fISO(new Date()), sorteo: Q.sorteo || 'matutina', numero: (Q.dia && Q.dia.numero[Q.sorteo]) || '9368',
     premios: [{ numeros: ['2324'], puestos: [1], prov: 'chaquena', jugada: '24 a la cabeza', cent: 7000000 },
               { numeros: ['5124'], puestos: [7], prov: 'ciudad', jugada: '24 a los 10', cent: 700000 }],
-    totalCent: 7700000 };
+    totalCent: 7700000,
+    ticket: { quinielas: QPROV.map(x => x[0]), totalCent: 1300000, renglones: [
+      { tipo: 'cifras', n1: '2325', u1: 1, cent: 200000, gana: false },
+      { tipo: 'cifras', n1: '24', u1: 1, cent: 500000, gana: true },
+      { tipo: 'cifras', n1: '24', u1: 10, cent: 500000, gana: true },
+      { tipo: 'redoblona', n1: '23', u1: 1, n2: '45', u2: 5, cent: 100000, gana: false }] } };
 }
 async function qImagen() {
   const r = qDatosImagen();
@@ -2637,6 +2664,72 @@ function componerQuiniela(ctx, D, dis, pintar) {
     }
   }
   y += 34;
+
+  // El ticket, como lo imprime la máquina de Lotería: las quinielas jugadas, cada renglón (número, ubicación, $ e
+  // importe; la redoblona en dos renglones, con el importe en el 2.º) y el total. Los renglones que ganaron, resaltados.
+  if (dis.opciones.q_mostrar_ticket && D.ticket && D.ticket.renglones.length) {
+    const tk = D.ticket;
+    const pX = 34, pY = 26, inn = CW - 2 * pX, x0 = M + pX;
+    const txtQ = tk.quinielas.map(p => qNombreTicket(p, dis)).join('-');
+    const rQ = txtQ ? medir('q_t_quinielas', txtQ, inn) : null;
+    const filas = [];
+    tk.renglones.forEach((r, i) => {
+      if (r.tipo === 'redoblona') {
+        filas.push({ i, gana: r.gana, cols: [qNumTicket(r.n1), qUbicTicket(r.u1), '', ''] });
+        filas.push({ i, gana: r.gana, cols: [qNumTicket(r.n2), qUbicTicket(r.u2), '$', qImpTicket(r.cent)] });
+      } else filas.push({ i, gana: r.gana, cols: [qNumTicket(r.n1), qUbicTicket(r.u1), '$', qImpTicket(r.cent)] });
+    });
+    // Las 4 columnas con la letra elegida; si no entran, más chica (y el diseño avisa con qué tamaño sale)
+    const pr = P('q_t_renglon');
+    const medirCols = tam => {
+      const f = fuenteDe(pr, tam), ls = pr.tam ? pr.ls * tam / pr.tam : 0;
+      const w = [0, 1, 2, 3].map(c => Math.max(...filas.map(fl => anchoTexto(ctx, fl.cols[c], f, ls))));
+      const gap = tam * 0.7;
+      return { tam, f, ls, w, gap, need: w[0] + w[1] + w[2] + w[3] + 3 * gap };
+    };
+    let cr = medirCols(pr.tam);
+    if (cr.need > inn) { cr = medirCols(Math.max(6, pr.tam * inn / cr.need * 0.995)); anotar('q_t_renglon', cr.tam); }
+    const mR = metricas(ctx, cr.f, cr.tam), altoR = mR.asc + mR.desc + cr.tam * 0.12, sepR = cr.tam * 0.22;
+    const libre = Math.max(0, inn - cr.need);
+    const xNumDer = x0 + cr.w[0] + libre * 0.22, xUbic = xNumDer + cr.gap + libre * 0.12;
+    const xPeso = xUbic + cr.w[1] + cr.gap + libre * 0.22, xImpDer = x0 + inn;
+    // El total: "TOTAL: $" a la izquierda y el importe a la derecha
+    const txtT = T('q_t_total').trim(), rTv = medir('q_t_total', qImpTicket(tk.totalCent), inn * 0.5);
+    const rTe = txtT ? medir('q_t_total', txtT, Math.max(40, inn - rTv.w - 24)) : null;
+    const altoT = Math.max(rTe ? rTe.alto : 0, rTv.alto);
+    const hQ = rQ ? rQ.alto + 14 : 0, hFilas = filas.length * altoR + (filas.length - 1) * sepR;
+    const h = pY + hQ + 20 + hFilas + 20 + 18 + altoT + pY;
+    if (pintar) {
+      caja(ctx, M, y, CW, h, 10, Co('q_ticket_fondo'), Co('q_ticket_borde'), 2);
+      const punteada = yy => { ctx.save(); ctx.setLineDash([10, 7]); ctx.strokeStyle = Co('q_ticket_linea'); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x0 + inn, yy); ctx.stroke(); ctx.restore(); };
+      let yy = y + pY;
+      if (rQ) { poner(rQ, x0, inn, yy); yy += rQ.alto + 14; }
+      punteada(yy + 1); yy += 20;
+      const arriba = k => yy + k * (altoR + sepR);
+      // Primero el fondo de los que ganaron (la redoblona, sus dos renglones juntos), después las letras
+      filas.forEach((fl, k) => {
+        if (!fl.gana || (k > 0 && filas[k - 1].i === fl.i)) return;
+        const n = filas.filter(x => x.i === fl.i).length;
+        ctx.fillStyle = Co('q_gana_fondo');
+        rectRedondeado(ctx, x0 - 14, arriba(k) - sepR / 2 - 2, inn + 28, n * altoR + (n - 1) * sepR + sepR + 4, 8);
+        ctx.fill();
+      });
+      filas.forEach((fl, k) => {
+        const color = fl.gana ? Co('q_gana_texto') : pr.color, base = arriba(k) + mR.asc;
+        const [c0, c1, c2, c3] = fl.cols;
+        if (c0) escribir(ctx, c0, cr.f, color, cr.ls, xNumDer - anchoTexto(ctx, c0, cr.f, cr.ls), base);
+        if (c1) escribir(ctx, c1, cr.f, color, cr.ls, xUbic, base);
+        if (c2) escribir(ctx, c2, cr.f, color, cr.ls, xPeso, base);
+        if (c3) escribir(ctx, c3, cr.f, color, cr.ls, xImpDer - anchoTexto(ctx, c3, cr.f, cr.ls), base);
+      });
+      yy += hFilas + 20;
+      punteada(yy + 1); yy += 18;
+      const asc = Math.max(rTe ? rTe.asc : 0, rTv.asc);
+      if (rTe) escribir(ctx, rTe.txt, rTe.font, rTe.p.color, rTe.ls, x0, yy + asc);
+      escribir(ctx, rTv.txt, rTv.font, rTv.p.color, rTv.ls, xImpDer - rTv.w, yy + asc);
+    }
+    y += h + 26;
+  }
 
   // Cada premio: a la izquierda el número que salió y el detalle; a la derecha, lo que se cobra
   const padX = 26, padY = 18, inner = CW - 2 * padX;
