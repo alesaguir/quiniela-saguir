@@ -386,7 +386,10 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           <div class="card">
             <div class="card-header">
               <div class="card-title">🎟 Ticket <small>— cargá lo que dice el ticket</small></div>
-              <button class="btn btn-ghost btn-chico" onclick="qNuevoTicket()">🗑 Ticket nuevo</button>
+              <div class="acciones">
+                <button class="btn btn-primary btn-chico" id="q-btn-imagen" style="display:none;" onclick="qImagen()">🖼 Imagen</button>
+                <button class="btn btn-ghost btn-chico" onclick="qNuevoTicket()">🗑 Ticket nuevo</button>
+              </div>
             </div>
             <div class="card-body">
               <div class="form-label" style="margin-bottom:0;">Quinielas (las que dice arriba de los números)</div>
@@ -2349,6 +2352,9 @@ function qOpcionesUbic(lista, valor) {
 }
 function qPintarTicket() {
   qPintarQuinielas();
+  // El botón 🖼 Imagen de la tarjeta del ticket: como en la Poceada, solo cuando hay algo cargado
+  const bi = $('q-btn-imagen');
+  if (bi) bi.style.display = Q.renglones.length ? '' : 'none';
   const uC = qUbicaciones('cifras', 'ubicacion'), uR1 = qUbicaciones('redoblona', 'ubicacion'), uR2 = qUbicaciones('redoblona', 'ubicacion2');
   $('q-renglones').innerHTML = !Q.renglones.length
     ? '<div class="ayuda" style="margin-bottom:8px;">Tocá ➕ Renglón por cada renglón del ticket (número, ubicación e importe), o ➕ Redoblona para una redoblona (los dos números van juntos, con un solo importe).</div>'
