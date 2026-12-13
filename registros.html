@@ -441,6 +441,12 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 // =====================
 const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
 
+// Para mostrar en pantalla lo que escribió otro usuario: siempre como texto, nunca como código
+// (si alguien escribe algo como "<img ... onerror=...>", se ve tal cual y no se ejecuta)
+function escH(v) {
+  return String(v === null || v === undefined ? '' : v).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+}
+
 // Fecha en formato AAAA-MM-DD usando el reloj LOCAL, no UTC. new Date().toISOString()
 // convierte a UTC primero, y como Argentina está 3 horas atrás, cualquier
 // hora desde las 21:00 en adelante ya cae en "mañana" en UTC — hace que la
@@ -671,10 +677,10 @@ async function cargarJuegosHistorialFiltro() {
     const data = await res.json() || [];
     const juegos = [...new Set(data.map(r => r.juego))].sort();
     document.getElementById('historial-filtro-juego').innerHTML =
-      '<option value="">Todos los juegos</option>' + juegos.map(j => `<option value="${j}">${j}</option>`).join('');
+      '<option value="">Todos los juegos</option>' + juegos.map(j => `<option value="${escH(j)}">${escH(j)}</option>`).join('');
     const selBorrar = document.getElementById('borrar-juego');
     if (selBorrar) {
-      selBorrar.innerHTML = '<option value="">Todos los juegos</option>' + juegos.map(j => `<option value="${j}">${j}</option>`).join('');
+      selBorrar.innerHTML = '<option value="">Todos los juegos</option>' + juegos.map(j => `<option value="${escH(j)}">${escH(j)}</option>`).join('');
     }
   } catch(e) { console.error(e); }
 }
@@ -1070,7 +1076,7 @@ async function cargarJuegosStockConfig() {
     juegos.forEach(j => { juegosCifrasCache[j.nombre] = j.cifras || 5; });
     sel.innerHTML = juegos.length === 0
       ? '<option value="">Sin juegos disponibles para cargar</option>'
-      : juegos.map(j => `<option value="${j.nombre}">${j.nombre} (${j.cifras || 5} cifras)</option>`).join('');
+      : juegos.map(j => `<option value="${escH(j.nombre)}">${escH(j.nombre)} (${escH(j.cifras || 5)} cifras)</option>`).join('');
     actualizarCifrasJuego();
   } catch(e) {
     console.error(e);
@@ -1383,15 +1389,15 @@ async function cargarHistorial() {
       return `
         <div class="historial-item">
           <div>
-            <span class="badge-agencia">${m.agencia_id}</span>
-            &nbsp;·&nbsp;${m.juego}
+            <span class="badge-agencia">${escH(m.agencia_id)}</span>
+            &nbsp;·&nbsp;${escH(m.juego)}
             &nbsp;·&nbsp;<span class="num-mono">${String(m.numero_desde).padStart(5,'0')}–${String(m.numero_hasta).padStart(5,'0')}</span>
             &nbsp;(${m.cantidad})
-            ${m.observacion ? `<div style="color:var(--muted);font-size:12px;margin-top:2px;">${m.observacion}</div>` : ''}
+            ${m.observacion ? `<div style="color:var(--muted);font-size:12px;margin-top:2px;">${escH(m.observacion)}</div>` : ''}
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <span class="tipo-pill ${esEntrada ? 'tipo-entrada' : 'tipo-salida'}">${etiquetaMovimiento(m)}</span>
-            <span style="color:var(--muted);white-space:nowrap;">${m.fecha}</span>
+            <span class="tipo-pill ${esEntrada ? 'tipo-entrada' : 'tipo-salida'}">${escH(etiquetaMovimiento(m))}</span>
+            <span style="color:var(--muted);white-space:nowrap;">${escH(m.fecha)}</span>
             ${usuarioActual.rol === 'superadmin' ? `
               <button onclick="editarMovimiento('${m.id}')" title="Editar (solo superadmin)"
                 style="background:rgba(240,180,41,0.1);border:1px solid rgba(240,180,41,0.3);color:var(--gold);
@@ -1534,11 +1540,11 @@ function construirTablaResumenHTML(filas, opciones = {}) {
     if (incluirAgencia) {
       const nombreAg = nombreDeAgencia(f.agencia_id);
       const agenciaTexto = opciones.estiloPantalla
-        ? `<span class="badge-agencia">${f.agencia_id}</span>${nombreAg ? ' — ' + nombreAg : ''}`
-        : `${f.agencia_id}${nombreAg ? ' — ' + nombreAg : ''}`;
+        ? `<span class="badge-agencia">${escH(f.agencia_id)}</span>${nombreAg ? ' — ' + escH(nombreAg) : ''}`
+        : `${escH(f.agencia_id)}${nombreAg ? ' — ' + escH(nombreAg) : ''}`;
       celdas += `<td>${agenciaTexto}</td>`;
     }
-    celdas += `<td>${f.juego || ''}</td>`;
+    celdas += `<td>${escH(f.juego || '')}</td>`;
     if (c.recibido) celdas += `<td class="num-mono">${f.recibido}</td>`;
     if (c.ampliacion) celdas += `<td class="num-mono">${f.ampliacion}</td>`;
     if (c.devuelto) celdas += `<td class="num-mono">${f.devuelto}</td>`;
@@ -1635,7 +1641,7 @@ async function exportarPDFSubagencia() {
 
     let html = `
       <h1>Quiniela Agencia N° 670 — Control de Stock</h1>
-      <h2>Subagencia ${agenciaId}${nombre ? ' — ' + nombre : ''} · Emitido el ${new Date().toLocaleString('es-AR', { hour12: false })}</h2>
+      <h2>Subagencia ${escH(agenciaId)}${nombre ? ' — ' + escH(nombre) : ''} · Emitido el ${new Date().toLocaleString('es-AR', { hour12: false })}</h2>
       <div class="seccion-titulo">Resumen</div>
       ${construirTablaResumenHTML(resumen, { incluirAgencia: false })}
     `;
@@ -1648,12 +1654,12 @@ async function exportarPDFSubagencia() {
           <tbody>
             ${movs.map(m => `
               <tr>
-                <td>${m.fecha}</td>
-                <td>${m.juego}</td>
-                <td>${etiquetaMovimiento(m)}</td>
+                <td>${escH(m.fecha)}</td>
+                <td>${escH(m.juego)}</td>
+                <td>${escH(etiquetaMovimiento(m))}</td>
                 <td>${String(m.numero_desde).padStart(5,'0')}–${String(m.numero_hasta).padStart(5,'0')}</td>
                 <td>${m.cantidad}</td>
-                <td>${m.observacion || ''}</td>
+                <td>${escH(m.observacion || '')}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -1691,13 +1697,13 @@ async function exportarPDFConsolidado() {
         <tbody>
           ${movs.map(m => `
             <tr>
-              <td>${m.agencia_id}</td>
-              <td>${m.fecha}</td>
-              <td>${m.juego}</td>
-              <td>${etiquetaMovimiento(m)}</td>
+              <td>${escH(m.agencia_id)}</td>
+              <td>${escH(m.fecha)}</td>
+              <td>${escH(m.juego)}</td>
+              <td>${escH(etiquetaMovimiento(m))}</td>
               <td>${String(m.numero_desde).padStart(5,'0')}–${String(m.numero_hasta).padStart(5,'0')}</td>
               <td>${m.cantidad}</td>
-              <td>${m.observacion || ''}</td>
+              <td>${escH(m.observacion || '')}</td>
             </tr>
           `).join('')}
         </tbody>
