@@ -1388,6 +1388,12 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 // CONFIG
 // =====================
 const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+
+// Para mostrar en pantalla lo que escribió otro usuario: siempre como texto, nunca como código
+// (si alguien escribe algo como "<img ... onerror=...>", se ve tal cual y no se ejecuta)
+function escH(v) {
+  return String(v === null || v === undefined ? '' : v).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+}
 const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
 
 // Si este archivo es la copia de prueba (admin-prueba.html), "Ver tablero" abre la copia de
@@ -1613,7 +1619,7 @@ function htmlLineaCartel(cartelId, idx, linea) {
     <div class="linea-cartel-row" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;">
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
         <input type="text" class="form-input linea-texto" placeholder="Texto de esta línea"
-          value="${(linea.texto||'').replace(/"/g,'&quot;')}" style="flex:1;"
+          value="${escH(linea.texto||'')}" style="flex:1;"
           oninput="actualizarPreviewCartel(${cartelId})">
         <button class="btn btn-ghost" style="padding:6px 10px;" onclick="eliminarLineaCartel(${cartelId},${idx})">🗑</button>
       </div>
@@ -1625,7 +1631,7 @@ function htmlLineaCartel(cartelId, idx, linea) {
         </div>
         <div>
           <label class="form-label" style="font-size:10px;">Color de texto</label>
-          <input type="color" class="form-input linea-color" value="${linea.color||'#ffffff'}"
+          <input type="color" class="form-input linea-color" value="${escH(linea.color||'#ffffff')}"
             style="height:38px;padding:3px;" oninput="actualizarPreviewCartel(${cartelId})">
         </div>
         <div>
@@ -1724,7 +1730,7 @@ function htmlCartelCard(c, idx, total) {
           <button class="btn btn-ghost" style="padding:4px 8px;" onclick="moverCartel(${c.id},1)" ${idx===total-1?'disabled':''}>▼</button>
           <span style="font-size:12px;color:var(--muted);margin-left:2px;white-space:nowrap;">Posición ${idx+1}</span>
           <span id="cartel_estado_${c.id}" style="display:inline-flex;margin-left:4px;">${htmlEstadoFechasCartel(c)}</span>
-          ${colapsado ? `<span style="font-size:13px;color:var(--text,#fff);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">— ${primerTexto}</span>` : ''}
+          ${colapsado ? `<span style="font-size:13px;color:var(--text,#fff);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">— ${escH(primerTexto)}</span>` : ''}
         </div>
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;flex-shrink:0;">
           <input type="checkbox" id="cartel_activo_${c.id}" ${c.activo?'checked':''} onchange="toggleActivoCartel(${c.id}, this)" style="width:16px;height:16px;accent-color:var(--gold);">
@@ -1846,7 +1852,7 @@ function actualizarPreviewCartel(id) {
     const peso = l.negrita ? '700' : '400';
     const estilo = l.cursiva ? 'italic' : 'normal';
     const decoracion = l.subrayado ? 'underline' : 'none';
-    return `<div style="font-size:${tam}px;color:${l.color||'#ffffff'};font-family:'${l.fuente||'Bebas Neue'}',sans-serif;font-weight:${peso};font-style:${estilo};text-decoration:${decoracion};">${(l.texto||'').replace(/</g,'&lt;')}</div>`;
+    return `<div style="font-size:${tam}px;color:${escH(l.color||'#ffffff')};font-family:'${escH(l.fuente||'Bebas Neue')}',sans-serif;font-weight:${peso};font-style:${estilo};text-decoration:${decoracion};">${escH(l.texto||'')}</div>`;
   }).join('');
 }
 
@@ -2289,7 +2295,7 @@ function renderPoceadaAdmin() {
   if (c.cargada) {
     h += '<div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">De dónde sale cada número (Chaqueña)</div>';
     h += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px;margin-bottom:12px;font-size:12.5px;">';
-    h += c.detalle.map(x => `<div style="${x.repetido ? 'color:var(--red);' : 'color:var(--text);'}">Ubic. ${String(x.pos).padStart(2, '0')} · ${x.numero} → <b>${x.dos}</b>${x.repetido ? ' (repetido, se saltea)' : ''}</div>`).join('');
+    h += c.detalle.map(x => `<div style="${x.repetido ? 'color:var(--red);' : 'color:var(--text);'}">Ubic. ${escH(String(x.pos).padStart(2, '0'))} · ${escH(x.numero)} → <b>${escH(x.dos)}</b>${x.repetido ? ' (repetido, se saltea)' : ''}</div>`).join('');
     h += '</div>';
   }
   // Los que faltan (solo si hay repetidos y la ubicación siguiente no está cargada)
@@ -2297,20 +2303,20 @@ function renderPoceadaAdmin() {
     const previos = (p.fila && Array.isArray(p.fila.faltantes) && p.fila.faltantes.length === c.faltan) ? p.fila.faltantes : [];
     h += `<label class="form-label">${c.faltan === 1 ? 'Número que falta' : 'Números que faltan'} (2 cifras, según el extracto oficial)</label>`;
     h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">';
-    for (let i = 0; i < c.faltan; i++) h += `<input type="text" inputmode="numeric" maxlength="2" class="form-input poceada-faltante" id="poceada-faltante-${i}" value="${previos[i] || ''}" style="width:70px;text-align:center;font-family:'Oswald',sans-serif;font-size:20px;" oninput="this.value=this.value.replace(/[^0-9]/g,'')">`;
+    for (let i = 0; i < c.faltan; i++) h += `<input type="text" inputmode="numeric" maxlength="2" class="form-input poceada-faltante" id="poceada-faltante-${i}" value="${escH(previos[i] || '')}" style="width:70px;text-align:center;font-family:'Oswald',sans-serif;font-size:20px;" oninput="this.value=this.value.replace(/[^0-9]/g,'')">`;
     h += '<span id="poceada-faltantes-sin-guardar" style="display:none;color:var(--gold);font-size:12px;font-weight:600;">✏️ Sin guardar</span></div>';
   }
   // Cómo queda
   if (c.cargada) {
     const muestra = p.numeros || c.base.slice().sort().concat(Array(c.faltan).fill('?'));
     h += '<div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Así se ve (de menor a mayor)</div>';
-    h += `<div id="poceada-numeros-admin" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">${muestra.map(n => `<span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:20px;min-width:40px;text-align:center;padding:4px 6px;border-radius:8px;${n === '?' ? 'border:1px dashed var(--red);color:var(--red);' : 'background:#0d0500;border:1px solid #3a2a00;color:#ffd700;'}">${n}</span>`).join('')}</div>`;
+    h += `<div id="poceada-numeros-admin" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">${muestra.map(n => `<span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:20px;min-width:40px;text-align:center;padding:4px 6px;border-radius:8px;${n === '?' ? 'border:1px dashed var(--red);color:var(--red);' : 'background:#0d0500;border:1px solid #3a2a00;color:#ffd700;'}">${escH(n)}</span>`).join('')}</div>`;
   }
   // Ganadores
   const gan = (p.fila && p.fila.ganadores) || '';
   h += `<label class="form-label">Línea de ganadores (opcional, va debajo de los números)</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-      <input type="text" class="form-input" id="poceada-ganadores" maxlength="80" placeholder="Ej: Sin ganadores · 2 ganadores con 8 aciertos" value="${gan.replace(/"/g, '&quot;')}" style="flex:1;min-width:200px;">
+      <input type="text" class="form-input" id="poceada-ganadores" maxlength="80" placeholder="Ej: Sin ganadores · 2 ganadores con 8 aciertos" value="${escH(gan)}" style="flex:1;min-width:200px;">
       <span id="poceada-ganadores-sin-guardar" style="display:none;align-self:center;color:var(--gold);font-size:12px;font-weight:600;">✏️ Sin guardar</span>
     </div>`;
   // Sorteo suspendido
@@ -5161,9 +5167,9 @@ async function cargarSubagencias() {
         <tbody>
           ${rows.map(r => `
             <tr style="border-bottom:1px solid rgba(255,255,255,0.04);">
-              <td style="padding:12px 10px;font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--gold);">${r.agencia_id}</td>
-              <td style="padding:12px 10px;font-size:14px;">${r.nombre}</td>
-              <td style="padding:12px 10px;font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;">${r.email}</td>
+              <td style="padding:12px 10px;font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--gold);">${escH(r.agencia_id)}</td>
+              <td style="padding:12px 10px;font-size:14px;">${escH(r.nombre)}</td>
+              <td style="padding:12px 10px;font-size:12px;color:var(--muted);font-family:'JetBrains Mono',monospace;">${escH(r.email)}</td>
               <td style="padding:12px 10px;font-size:13px;">${r.retencion_dias} días</td>
               <td style="padding:12px 10px;">
                 <span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;
@@ -5451,10 +5457,10 @@ async function cargarControlCarga() {
 
     sel.innerHTML = usuarios.length === 0
       ? '<option value="">No hay usuarios con permiso de Registros</option>'
-      : usuarios.map(u => `<option value="${u.user_id}">${u.nombre} (${u.agencia_id})</option>`).join('');
+      : usuarios.map(u => `<option value="${escH(u.user_id)}">${escH(u.nombre)} (${escH(u.agencia_id)})</option>`).join('');
 
     if (ctrl && ctrl.usuario_habilitado) {
-      estadoDiv.innerHTML = `✅ Habilitado ahora: <b style="color:var(--gold);">${ctrl.nombre_habilitado || ctrl.usuario_habilitado}</b>
+      estadoDiv.innerHTML = `✅ Habilitado ahora: <b style="color:var(--gold);">${escH(ctrl.nombre_habilitado || ctrl.usuario_habilitado)}</b>
         <span style="color:var(--muted);font-size:12px;"> — desde ${new Date(ctrl.actualizado_en).toLocaleString('es-AR')}</span>`;
     } else {
       estadoDiv.innerHTML = `🚫 Nadie habilitado ahora mismo (solo superadmin puede cargar).`;
@@ -5934,10 +5940,10 @@ async function cargarActividad() {
         <div style="display:grid;grid-template-columns:80px 20px 120px 100px 1fr auto;align-items:center;gap:10px;padding:10px 20px;border-bottom:1px solid rgba(255,255,255,0.04);">
           <div style="font-size:11px;color:var(--muted);font-family:'JetBrains Mono',monospace;">${fechaStr}</div>
           <div style="font-size:16px;">${icono}</div>
-          <div style="font-size:13px;font-weight:600;color:${colorAccion};">${r.accion}</div>
-          <div style="font-size:12px;color:var(--gold);font-weight:600;">${r.nombre || '—'}</div>
-          <div style="font-size:12px;color:var(--text);">${r.detalle}</div>
-          <div style="font-size:10px;color:var(--muted);text-align:right;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${r.dispositivo || ''}">${(r.dispositivo || '').split('—')[0].trim()}</div>
+          <div style="font-size:13px;font-weight:600;color:${colorAccion};">${escH(r.accion)}</div>
+          <div style="font-size:12px;color:var(--gold);font-weight:600;">${escH(r.nombre || '—')}</div>
+          <div style="font-size:12px;color:var(--text);">${escH(r.detalle)}</div>
+          <div style="font-size:10px;color:var(--muted);text-align:right;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escH(r.dispositivo || '')}">${escH((r.dispositivo || '').split('—')[0].trim())}</div>
         </div>
       `;
     }).join('');
@@ -6459,7 +6465,7 @@ function revisarCartelesDeHoy(carteles) {
       const lineas = (c.lineas || []).filter(l => l.texto && l.texto.trim() !== '');
       caja.innerHTML = lineas.map(l => {
         const peso = l.negrita ? '700' : '400', estilo = l.cursiva ? 'italic' : 'normal';
-        return `<div style="font-size:${l.tamano || 32}px;font-family:'${tabEsc(l.fuente || 'Bebas Neue')}',sans-serif;font-weight:${peso};font-style:${estilo};">${tabEsc(l.texto)}</div>`;
+        return `<div style="font-size:${escH(l.tamano || 32)}px;font-family:'${tabEsc(l.fuente || 'Bebas Neue')}',sans-serif;font-weight:${peso};font-style:${estilo};">${tabEsc(l.texto)}</div>`;
       }).join('');
       const nombre = `Cartel ${i + 1} («${lineas[0].texto.trim().slice(0, 30)}${lineas[0].texto.trim().length > 30 ? '…' : ''}»)`;
       const hijos = Array.from(caja.children);
