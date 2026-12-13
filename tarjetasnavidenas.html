@@ -2596,32 +2596,69 @@ const VIGIA = {
 //  · si le sacaron una parte (por ejemplo, "editar") o le cambiaron el nivel o la agencia → se avisa y
 //    vuelve a entrar, para que quede con los permisos nuevos;
 //  · si no cambió nada (o le dieron más permisos) → no pasa nada: no se pierde lo que se está cargando.
+// En la misma consulta viene si el Superadmin pidió actualizar las páginas (después de subir código nuevo:
+// admin → Super Admin → 🎨 Visual): abajo aparece un aviso con un botón, y a los minutos que eligió se
+// actualiza sola. También en la pantalla de ingreso.
 // Es una consulta chiquita (solo las columnas que hacen falta). Lo de esta página está en VIGIA (arriba).
 // =====================
 (function () {
   const CADA_MS = 60 * 1000;
   const SEGUNDOS_PARA_SALIR = 10;
   let columnas = VIGIA.columnas, ultima = 0, revisando = false, saliendo = false;
+  let conRpc = true;                    // revisar_sesion (migracion_actualizar_paginas.sql); si falta, como antes
+  let avisoVersion = null;              // el aviso de "hay una versión nueva", si ya apareció
+  const cargadaEn = Date.now();         // cuándo se abrió esta página (con el reloj de esta compu)
+  // ¿Esta página salió de la copia guardada en la compu, sin ir a buscarla a GitHub? (GitHub deja que la compu
+  // la guarde hasta 10 minutos.) Si el Superadmin pidió actualizar en ese rato, puede ser la versión vieja.
+  // Se mira cuando la página terminó de cargar (antes, el navegador todavía no tiene esos datos).
+  let deLaCopia = false;
+  let alAbrir = false;                  // la revisión de apenas se abre (solo si salió de la copia guardada)
   // El usuario del token (para las páginas que no lo guardan aparte)
   const usuarioDelToken = t => {
     try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; }
   };
   async function revisar() {
-    if (revisando || saliendo || typeof usuarioActual === 'undefined' || !usuarioActual || !usuarioActual.token) return;
-    const id = usuarioActual.user_id || usuarioDelToken(usuarioActual.token);
-    if (!id) return;
+    if (revisando || saliendo) return;
+    const conSesion = typeof usuarioActual !== 'undefined' && !!usuarioActual && !!usuarioActual.token;
+    if (!conSesion && !conRpc) return;   // en el ingreso, solo se revisa la versión (y eso necesita el SQL)
     revisando = true;
     ultima = Date.now();
+    const primera = alAbrir;   // solo la primerísima revisión (aunque falle) cuenta como "apenas se abrió"
+    alAbrir = false;
     try {
-      const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
-      const res = await pedir(`${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${encodeURIComponent(id)}&select=${columnas}`,
-        { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
-      // Si falta alguna columna (un SQL todavía sin correr), la próxima vez se pide todo
-      if (res.status === 400 && columnas !== '*') { columnas = '*'; return; }
-      if (!res.ok) return;   // sin conexión o la sesión venció: se prueba en el próximo minuto
-      const filas = await res.json();
-      if (saliendo || !usuarioActual) return;
-      const r = Array.isArray(filas) ? filas[0] : null;
+      let r;
+      if (conRpc) {
+        // Una sola consulta: la hora de la base, si se pidió actualizar y (con sesión) los permisos
+        const pedir = conSesion && typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+        const res = await pedir(`${SUPABASE_URL}/rest/v1/rpc/revisar_sesion`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${conSesion ? usuarioActual.token : SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_columnas: VIGIA.columnas.split(',') })
+        });
+        if (res.status === 404) conRpc = false;   // falta migracion_actualizar_paginas.sql: como antes (abajo)
+        else {
+          if (!res.ok) return;   // sin conexión o la sesión venció: se prueba en el próximo minuto
+          const j = await res.json();
+          if (saliendo) return;
+          revisarVersion(j, primera);
+          if (!conSesion || typeof usuarioActual === 'undefined' || !usuarioActual) return;
+          r = j && j.usuario;
+        }
+      }
+      if (!conRpc) {
+        if (!conSesion) return;
+        const id = usuarioActual.user_id || usuarioDelToken(usuarioActual.token);
+        if (!id) return;
+        const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+        const res = await pedir(`${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${encodeURIComponent(id)}&select=${columnas}`,
+          { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
+        // Si falta alguna columna (un SQL todavía sin correr), la próxima vez se pide todo
+        if (res.status === 400 && columnas !== '*') { columnas = '*'; return; }
+        if (!res.ok) return;
+        const filas = await res.json();
+        if (saliendo || !usuarioActual) return;
+        r = Array.isArray(filas) ? filas[0] : null;
+      }
       if (!r || r.activo !== true) { salir('suspendido'); return; }
       const ahora = VIGIA.ahora(r), antes = VIGIA.antes();
       if (!ahora.entra) { salir('sin-permiso'); return; }
@@ -2633,6 +2670,54 @@ const VIGIA = {
     } finally {
       revisando = false;
     }
+  }
+  // ¿El Superadmin pidió actualizar las páginas después de que se abrió esta? (con la hora de la base:
+  // no importa si el reloj de esta compu está adelantado o atrasado)
+  function revisarVersion(j, primera) {
+    if (!j || !j.pedido_en || avisoVersion) return;
+    const pedido = Date.parse(j.pedido_en), ahoraBase = Date.parse(j.ahora);
+    if (!Number.isFinite(pedido) || !Number.isFinite(ahoraBase)) return;
+    const abiertaEn = cargadaEn + (ahoraBase - Date.now());   // cuándo se abrió, en hora de la base
+    const minutos = Math.min(60, Math.max(1, Math.round(Number(j.espera_min)) || 5));
+    if (pedido > abiertaEn + 2000) { mostrarAvisoVersion(minutos); return; }
+    // Abierta poco después del pedido, pero con la copia guardada: puede ser la vieja
+    if (deLaCopia && pedido > abiertaEn - 11 * 60 * 1000) {
+      const clave = 'vigia-actualizada:' + location.pathname;
+      let ya = null;
+      try { ya = sessionStorage.getItem(clave); } catch (e) { ya = null; }
+      if (ya === String(j.pedido_en)) return;   // esta página ya se actualizó por este pedido (por si la compu insiste con la copia)
+      try { sessionStorage.setItem(clave, String(j.pedido_en)); } catch (e) { /* nada */ }
+      if (primera) { avisoVersion = true; actualizarPagina(true); }   // recién abierta: todavía no se cargó nada
+      else mostrarAvisoVersion(minutos);
+    }
+  }
+  function mostrarAvisoVersion(minutos) {
+    const vence = Date.now() + minutos * 60 * 1000;
+    const barra = document.createElement('div');
+    barra.id = 'vigia-version';
+    barra.setAttribute('role', 'status');
+    barra.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147482000;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;'
+      + 'background:#13161b;border:1px solid #f0b429;border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.55);'
+      + 'font:500 14px "DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:center;';
+    barra.innerHTML = '<span>🔄 <b>Hay una versión nueva del sistema.</b> Guardá lo que estés haciendo y tocá Actualizar. Se actualiza sola en <b id="vigia-version-cuenta"></b>.</span>'
+      + '<button id="vigia-version-boton" style="background:#f0b429;color:#000;border:0;border-radius:9px;padding:8px 16px;font:700 13.5px \'DM Sans\',system-ui,sans-serif;cursor:pointer;">Actualizar ahora</button>';
+    document.body.appendChild(barra);
+    const cuenta = () => {
+      const s = Math.max(0, Math.ceil((vence - Date.now()) / 1000));
+      document.getElementById('vigia-version-cuenta').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      return s;
+    };
+    cuenta();
+    avisoVersion = setInterval(() => { if (cuenta() <= 0) { clearInterval(avisoVersion); actualizarPagina(true); } }, 1000);
+    document.getElementById('vigia-version-boton').onclick = () => actualizarPagina(false);
+  }
+  // Vuelve a cargar la página trayendo el archivo nuevo (sin usar la copia guardada en la compu).
+  // Sola (se cumplió el tiempo): sin preguntar "¿salir sin guardar?". Con el botón: si hay algo sin
+  // guardar, la página pregunta como siempre.
+  async function actualizarPagina(sola) {
+    if (sola) window.vigiaSaliendo = true;
+    try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) { /* igual se recarga */ }
+    location.reload();
   }
   function salir(motivo) {
     saliendo = true;
@@ -2676,6 +2761,14 @@ const VIGIA = {
     if (document.visibilityState === 'visible' && Date.now() - ultima >= CADA_MS) revisar();
   });
   window.revisarPermisosAhora = revisar;   // (para probarlo sin esperar el minuto)
+  function alCargar() {
+    try {
+      const n = performance.getEntriesByType('navigation')[0];
+      deLaCopia = !!n && n.responseEnd > 0 && n.transferSize === 0 && n.decodedBodySize > 0;
+    } catch (e) { deLaCopia = false; }
+    if (deLaCopia) { alAbrir = true; revisar(); }   // salió de la copia guardada: se revisa ya (una consulta chiquita)
+  }
+  if (document.readyState === 'complete') alCargar(); else window.addEventListener('load', alCargar, { once: true });
 })();
 </script>
 </body>
