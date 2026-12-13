@@ -241,6 +241,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
       <a href="fijas.html" id="btn-ir-fijas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">📌 Fijas</a>
       <a href="tareas.html" id="btn-ir-tareas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">📋 Tareas</a>
       <a href="suenos.html" id="btn-ir-suenos" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">💭 Sueños y pálpitos</a>
+      <a href="raspaditas.html" id="btn-ir-raspaditas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">🎟 Raspaditas</a>
       <button class="btn btn-ghost" onclick="abrirManual()" style="padding:7px 14px;font-size:13px;">📖 Manual</button>
       <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
     </div>
@@ -3431,6 +3432,9 @@ function pintarBotonesDePermisos() {
   // Sueños y pálpitos: el Superadmin y los de nivel 2 con el permiso
   document.getElementById('btn-ir-suenos').style.display =
     (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && usuarioActual.puede_ver_suenos)) ? 'inline-block' : 'none';
+  // Raspaditas: el Superadmin y los de nivel 2 con el permiso
+  document.getElementById('btn-ir-raspaditas').style.display =
+    (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && usuarioActual.puede_usar_raspaditas)) ? 'inline-block' : 'none';
   // Tareas: el Superadmin y los de nivel 2 con el permiso
   document.getElementById('btn-ir-tareas').style.display =
     (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && (usuarioActual.puede_ver_tareas || usuarioActual.puede_editar_tareas))) ? 'inline-block' : 'none';
@@ -3501,6 +3505,7 @@ async function login() {
       puede_editar_tareas: rolData[0].puede_editar_tareas === true,
       puede_usar_quiniela: rolData[0].puede_usar_quiniela === true,
       puede_ver_suenos: rolData[0].puede_ver_suenos === true,
+      puede_usar_raspaditas: rolData[0].puede_usar_raspaditas === true,
       email: email,
       token: data.access_token,
       refreshToken: data.refresh_token
@@ -5148,6 +5153,7 @@ async function cargarSubagencias() {
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Tareas</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Quiniela</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Sueños</th>
+            <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Raspaditas</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">URL Smart TV</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Acciones</th>
           </tr>
@@ -5374,6 +5380,19 @@ async function cargarSubagencias() {
                       onchange="toggleSuenos('${r.user_id}', ${r.puede_ver_suenos === true})"
                       style="width:18px;height:18px;cursor:pointer;accent-color:var(--gold);">
                     <span style="font-size:11px;color:var(--muted);">Ver</span>
+                  </label>
+                ` : `
+                  <span style="font-size:11px;color:var(--muted);opacity:.6;">${r.rol === 'admin' ? '— Por ahora, solo la agencia 670' : '— No disponible (Nivel 1)'}</span>
+                `}
+              </td>
+              <td style="padding:12px 10px;">
+                ${r.rol === 'admin' && (r.agencia_id || '670-00') === '670-00' ? `
+                  <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;"
+                    title="Calcular los premios de raspaditas con el descuento y armar el formulario para Lotería">
+                    <input type="checkbox" ${r.puede_usar_raspaditas ? 'checked' : ''}
+                      onchange="toggleRaspaditas('${r.user_id}', ${r.puede_usar_raspaditas === true})"
+                      style="width:18px;height:18px;cursor:pointer;accent-color:var(--gold);">
+                    <span style="font-size:11px;color:var(--muted);">Usar</span>
                   </label>
                 ` : `
                   <span style="font-size:11px;color:var(--muted);opacity:.6;">${r.rol === 'admin' ? '— Por ahora, solo la agencia 670' : '— No disponible (Nivel 1)'}</span>
@@ -5807,6 +5826,33 @@ async function toggleSuenos(user_id, actual) {
     } else {
       // Si todavía no se corrió migracion_suenos.sql, la columna no existe
       showToast(res.status === 400 ? 'Falta correr migracion_suenos.sql en Supabase' : 'Error al cambiar el permiso', 'err');
+    }
+    cargarSubagencias();
+  } catch(e) { showToast('Error','err'); cargarSubagencias(); }
+}
+
+// Raspaditas: un solo permiso ("Usar": calcular los premios y armar el formulario). Por ahora, solo los de nivel 2 de la
+// agencia 670. La configuración (descuento, mínimo, zona y agencia) la cambia solo el Superadmin (en raspaditas.html).
+async function toggleRaspaditas(user_id, actual) {
+  const nuevoEstado = !actual;
+  try {
+    const res = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${user_id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${usuarioActual.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ puede_usar_raspaditas: nuevoEstado })
+      }
+    );
+    if (res.ok) {
+      showToast(nuevoEstado ? '✅ Raspaditas: puede usarla' : '🚫 Permiso de Raspaditas deshabilitado', 'ok');
+    } else {
+      // Si todavía no se corrió migracion_raspaditas.sql, la columna no existe
+      showToast(res.status === 400 ? 'Falta correr migracion_raspaditas.sql en Supabase' : 'Error al cambiar el permiso', 'err');
     }
     cargarSubagencias();
   } catch(e) { showToast('Error','err'); cargarSubagencias(); }
@@ -7830,12 +7876,12 @@ function cargarAgenciasEnSelectorUnaVez() {
 // Lo de esta página para "Permisos al día" (más abajo)
 const VIGIA = {
   pagina: 'el panel principal',
-  columnas: 'activo,rol,agencia_id,puede_hacer_reportes,puede_ver_estadisticas,puede_cargar_registros,puede_ver_inhabilitaciones,puede_ver_anulaciones,puede_ver_estimulos,puede_ver_tarjetas,puede_editar_tarjetas,puede_ver_control,puede_editar_control,puede_ver_fijas,puede_editar_fijas,puede_ver_tareas,puede_editar_tareas,puede_usar_quiniela,puede_ver_suenos',
+  columnas: 'activo,rol,agencia_id,puede_hacer_reportes,puede_ver_estadisticas,puede_cargar_registros,puede_ver_inhabilitaciones,puede_ver_anulaciones,puede_ver_estimulos,puede_ver_tarjetas,puede_editar_tarjetas,puede_ver_control,puede_editar_control,puede_ver_fijas,puede_editar_fijas,puede_ver_tareas,puede_editar_tareas,puede_usar_quiniela,puede_ver_suenos,puede_usar_raspaditas',
   ahora: r => ({ entra: true, rol: r.rol, agencia: r.agencia_id || '670-00' }),
   antes: () => ({ rol: usuarioActual.rol, agencia: usuarioActual.agencia_id }),
   // Los botones de las otras páginas: se muestran u ocultan según los permisos de ahora
   alDia: r => {
-    ['puede_hacer_reportes', 'puede_ver_estadisticas', 'puede_cargar_registros', 'puede_ver_inhabilitaciones', 'puede_ver_anulaciones', 'puede_ver_estimulos', 'puede_ver_tarjetas', 'puede_editar_tarjetas', 'puede_ver_control', 'puede_editar_control', 'puede_ver_fijas', 'puede_editar_fijas', 'puede_ver_tareas', 'puede_editar_tareas', 'puede_usar_quiniela', 'puede_ver_suenos'].forEach(k => { if (k in r) usuarioActual[k] = r[k] === true; });
+    ['puede_hacer_reportes', 'puede_ver_estadisticas', 'puede_cargar_registros', 'puede_ver_inhabilitaciones', 'puede_ver_anulaciones', 'puede_ver_estimulos', 'puede_ver_tarjetas', 'puede_editar_tarjetas', 'puede_ver_control', 'puede_editar_control', 'puede_ver_fijas', 'puede_editar_fijas', 'puede_ver_tareas', 'puede_editar_tareas', 'puede_usar_quiniela', 'puede_ver_suenos', 'puede_usar_raspaditas'].forEach(k => { if (k in r) usuarioActual[k] = r[k] === true; });
     pintarBotonesDePermisos();
   }
 };
