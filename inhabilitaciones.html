@@ -2,6 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+// Permisos al día (ver al final de la página): al sacar a alguien, sale sin preguntar "¿salir sin guardar?"
+window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.stopImmediatePropagation(); });
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1153,6 +1157,104 @@ function imprimirFormulario(registro) {
   `);
   w.document.close();
 }
+</script>
+<script>
+// Lo de esta página para "Permisos al día" (más abajo)
+const VIGIA = {
+  pagina: 'Habilitación/Inhabilitación',
+  columnas: 'activo,rol,agencia_id,puede_ver_inhabilitaciones',
+  ahora: r => ({ entra: r.rol === 'superadmin' || r.puede_ver_inhabilitaciones === true, rol: r.rol, agencia: r.agencia_id || '670-00' }),
+  antes: () => ({ rol: usuarioActual.rol, agencia: usuarioActual.agencia_id })
+};
+// =====================
+// PERMISOS AL DÍA — Cada minuto (solo con la página a la vista; si no, apenas se vuelve a ella) se revisa
+// el usuario en la base:
+//  · si lo suspendieron → se avisa y sale (al panel principal);
+//  · si le sacaron el permiso de esta página → se avisa y va al panel principal;
+//  · si le sacaron una parte (por ejemplo, "editar") o le cambiaron el nivel o la agencia → se avisa y
+//    vuelve a entrar, para que quede con los permisos nuevos;
+//  · si no cambió nada (o le dieron más permisos) → no pasa nada: no se pierde lo que se está cargando.
+// Es una consulta chiquita (solo las columnas que hacen falta). Lo de esta página está en VIGIA (arriba).
+// =====================
+(function () {
+  const CADA_MS = 60 * 1000;
+  const SEGUNDOS_PARA_SALIR = 10;
+  let columnas = VIGIA.columnas, ultima = 0, revisando = false, saliendo = false;
+  // El usuario del token (para las páginas que no lo guardan aparte)
+  const usuarioDelToken = t => {
+    try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; }
+  };
+  async function revisar() {
+    if (revisando || saliendo || typeof usuarioActual === 'undefined' || !usuarioActual || !usuarioActual.token) return;
+    const id = usuarioActual.user_id || usuarioDelToken(usuarioActual.token);
+    if (!id) return;
+    revisando = true;
+    ultima = Date.now();
+    try {
+      const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+      const res = await pedir(`${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${encodeURIComponent(id)}&select=${columnas}`,
+        { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
+      // Si falta alguna columna (un SQL todavía sin correr), la próxima vez se pide todo
+      if (res.status === 400 && columnas !== '*') { columnas = '*'; return; }
+      if (!res.ok) return;   // sin conexión o la sesión venció: se prueba en el próximo minuto
+      const filas = await res.json();
+      if (saliendo || !usuarioActual) return;
+      const r = Array.isArray(filas) ? filas[0] : null;
+      if (!r || r.activo !== true) { salir('suspendido'); return; }
+      const ahora = VIGIA.ahora(r), antes = VIGIA.antes();
+      if (!ahora.entra) { salir('sin-permiso'); return; }
+      const cambio = Object.keys(antes).some(k => (typeof antes[k] === 'boolean' ? antes[k] && !ahora[k] : antes[k] !== ahora[k]));
+      if (cambio) { salir('cambio'); return; }
+      if (VIGIA.alDia) VIGIA.alDia(r);   // por ejemplo, el panel principal muestra u oculta sus botones
+    } catch (e) {
+      // sin conexión: se prueba en el próximo minuto
+    } finally {
+      revisando = false;
+    }
+  }
+  function salir(motivo) {
+    saliendo = true;
+    window.vigiaSaliendo = true;   // así no se pregunta "¿salir sin guardar?" (ver el principio de la página)
+    const destino = motivo === 'cambio' ? null : 'admin.html';   // null: volver a entrar a esta misma página
+    const textos = {
+      'suspendido': ['Tu usuario fue suspendido', 'El Superadmin suspendió tu usuario y se cerró la sesión. Si creés que es un error, hablá con él.', 'Aceptar'],
+      'sin-permiso': [`Ya no tenés permiso para ${VIGIA.pagina}`, 'El Superadmin te sacó ese permiso. Te llevo al panel principal.', 'Ir al panel principal'],
+      'cambio': ['Cambiaron tus permisos', `El Superadmin cambió lo que podés hacer en ${VIGIA.pagina}. Volvé a entrar para seguir con los permisos nuevos.`, 'Volver a entrar']
+    }[motivo];
+    // Se deja de ver todo lo de la página (lo que estaba cargado ya no se muestra)
+    Array.from(document.body.children).forEach(el => { el.style.display = 'none'; });
+    const caja = document.createElement('div');
+    caja.id = 'vigia-aviso';
+    caja.setAttribute('role', 'alertdialog');
+    caja.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0c0f;font-family:"DM Sans",system-ui,sans-serif;';
+    caja.innerHTML = `<div style="max-width:440px;width:100%;background:#13161b;border:1px solid #f0b429;border-radius:16px;padding:26px 24px;text-align:center;color:#e8eaf0;">
+      <div style="font-size:38px;line-height:1;margin-bottom:10px;">${motivo === 'cambio' ? '🔄' : '🔒'}</div>
+      <div id="vigia-titulo" style="font-weight:700;font-size:19px;margin-bottom:10px;"></div>
+      <div id="vigia-texto" style="font-size:14.5px;line-height:1.55;color:#c9ccd3;margin-bottom:18px;"></div>
+      <button id="vigia-boton" style="background:#f0b429;color:#000;border:0;border-radius:10px;padding:11px 22px;font:700 14.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;"></button>
+      <div id="vigia-cuenta" style="font-size:12.5px;color:#8a909b;margin-top:12px;"></div>
+    </div>`;
+    document.body.appendChild(caja);
+    caja.style.display = 'flex';
+    document.getElementById('vigia-titulo').textContent = textos[0];
+    document.getElementById('vigia-texto').textContent = textos[1];
+    document.getElementById('vigia-boton').textContent = textos[2];
+    const ir = () => {
+      try { if (typeof detenerRenovacionSesion === 'function') detenerRenovacionSesion(); } catch (e) { /* nada */ }
+      if (destino) location.href = destino; else location.reload();
+    };
+    document.getElementById('vigia-boton').onclick = ir;
+    let quedan = SEGUNDOS_PARA_SALIR;
+    const cuenta = () => { document.getElementById('vigia-cuenta').textContent = `(en ${quedan} segundos, solo)`; };
+    cuenta();
+    const t = setInterval(() => { quedan--; if (quedan <= 0) { clearInterval(t); ir(); } else cuenta(); }, 1000);
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') revisar(); }, CADA_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - ultima >= CADA_MS) revisar();
+  });
+  window.revisarPermisosAhora = revisar;   // (para probarlo sin esperar el minuto)
+})();
 </script>
 </body>
 </html>
