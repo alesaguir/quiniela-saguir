@@ -2324,7 +2324,7 @@ function qPintarTicket() {
     : Q.renglones.map((r, i) => {
       const red = r.tipo === 'redoblona';
       const num = (k, id, ph) => `<input class="form-input q-num" id="${id}" inputmode="numeric" maxlength="6" placeholder="${ph}" value="${esc(r[k])}" oninput="qCambiar(${r.id}, '${k}', this.value)" onkeydown="qTecla(event, ${r.id}, '${k}')">`;
-      const ubic = (k, id, lista) => `<select class="form-input q-ubic" id="${id}" onchange="qCambiar(${r.id}, '${k}', this.value)">${qOpcionesUbic(lista, r[k])}</select>`;
+      const ubic = (k, id, lista) => `<select class="form-input q-ubic" id="${id}" onchange="qCambiar(${r.id}, '${k}', this.value)" onkeydown="qTeclaUbic(event, ${r.id}, '${k}')">${qOpcionesUbic(lista, r[k])}</select>`;
       return `<div class="q-ren" id="q-ren-${r.id}">
         <div class="q-ren-fila">
           <div class="q-ren-n" title="Renglón ${i + 1}">${i + 1}${red ? '<small>Redoblona</small>' : ''}</div>
@@ -2396,7 +2396,8 @@ async function qNuevoTicket() {
   Q.renglones = []; Q.quinielas = new Set();
   qPintarTicket(); qPintarResultado(); programarVista();
 }
-// Enter: del número pasa a la ubicación; del importe, al renglón siguiente (si es el último, agrega uno)
+// Enter: del número pasa a la ubicación; del importe, al renglón siguiente (si es el último, agrega uno).
+// La ubicación tiene lo suyo (qTeclaUbic, abajo).
 function qTecla(ev, id, campo) {
   if (ev.key !== 'Enter') return;
   ev.preventDefault();
@@ -2405,6 +2406,28 @@ function qTecla(ev, id, campo) {
   const i = Q.renglones.findIndex(x => x.id === id);
   if (i === Q.renglones.length - 1) qAgregar('cifras');
   else { const el = $('q-n-' + Q.renglones[i + 1].id); if (el) el.focus(); }
+}
+// En la ubicación, todo con el teclado: Enter pasa al campo siguiente sin abrir la lista (en la redoblona, de la
+// 1.ª ubicación al 2.º número; si no, al importe); ↓ pone la ubicación siguiente y ↑ la anterior (en las puntas
+// se queda). Un número o una letra no la cambian: así, si alguien escribe el importe acá por error, la
+// ubicación no cambia sin querer. Con el mouse (o Alt+↓) la lista se abre como siempre.
+function qTeclaUbic(ev, id, campo) {
+  if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
+  const sel = ev.target;
+  if (ev.key === 'Enter') {
+    ev.preventDefault();
+    const r = Q.renglones.find(x => x.id === id);
+    const el = $(campo === 'ubic' && r && r.tipo === 'redoblona' ? 'q-n2-' + id : 'q-i-' + id);
+    if (el) el.focus();
+    return;
+  }
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    const i = Math.min(sel.options.length - 1, Math.max(0, sel.selectedIndex + (ev.key === 'ArrowDown' ? 1 : -1)));
+    if (i !== sel.selectedIndex) { sel.selectedIndex = i; qCambiar(id, campo, sel.value); }
+    return;
+  }
+  if (ev.key.length === 1 && ev.key !== ' ') ev.preventDefault();
 }
 function qPintarResultado() {
   const cont = $('q-resultado');
