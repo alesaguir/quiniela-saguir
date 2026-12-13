@@ -867,12 +867,15 @@ async function cargarBase() {
   const ahora = new Date();
   const hoy = fISO(ahora);
   // (con solo el permiso de Quiniela, de la Poceada no se trae nada: solo el diseño de la imagen)
-  const [cfg, clientes, fijos, feriados] = await Promise.all([
+  const [cfg, clientes, fijos, feriados, susp] = await Promise.all([
     api(`control_config?agencia_id=eq.${agq()}&select=*`),
     puedeVerPoceada ? api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`) : Promise.resolve([]),
     puedeVerPoceada ? api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=*&order=id.asc`) : Promise.resolve([]),
     C.fecha || !puedeVerPoceada ? Promise.resolve(null)
-      : api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=fecha_especial,activo`).catch(() => [])
+      : api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=fecha_especial,activo`).catch(() => []),
+    // Lo suspendido en Fijas (un ticket o todo el cliente). Si todavía no se corrió migracion_fijas_suspender.sql, no hay nada suspendido.
+    puedeVerPoceada ? api(`control_suspensiones?agencia_id=eq.${agq()}&or=(tabla.is.null,tabla.eq.poceada)&select=cliente_id,tabla,jugada_id,desde,hasta`)
+      .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([])
   ]);
   const guardado = limpiarDiseno(cfg && cfg[0] ? cfg[0].diseno : null);
   const habiaCambios = hayCambiosDiseno();
@@ -880,6 +883,7 @@ async function cargarBase() {
   if (!habiaCambios) C.diseno = clonar(guardado);   // si estaba probando algo sin guardar, no se lo piso
   C.clientes = clientes || [];
   C.fijos = fijos || [];
+  C.susp = susp || [];
   if (!C.fecha && puedeVerPoceada) {
     const sinNocturna = new Set((feriados || []).filter(r => r.activo === false).map(r => r.fecha_especial));
     C.fecha = poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => !sinNocturna.has(f)) || ultimoSorteoHasta(hoy);
@@ -978,7 +982,13 @@ function elegirFecha(v) {
 // TICKETS DE UN SORTEO
 // =====================
 function fijoJuegaEn(t, fecha) {
-  return t.fijo && Array.isArray(t.dias) && t.dias.map(Number).includes(diaSemana(fecha)) && t.desde <= fecha && (!t.hasta || t.hasta >= fecha);
+  return t.fijo && Array.isArray(t.dias) && t.dias.map(Number).includes(diaSemana(fecha)) && t.desde <= fecha && (!t.hasta || t.hasta >= fecha)
+    && !fijoSuspendido(t, fecha);
+}
+// Suspendido en Fijas en esa fecha: el ticket o todo el cliente (desde: el primer día que no juega; hasta: el último suspendido)
+function fijoSuspendido(t, fecha) {
+  return (C.susp || []).find(s => s.cliente_id === t.cliente_id && s.desde <= fecha && (!s.hasta || s.hasta >= fecha)
+    && (!s.tabla || (s.tabla === 'poceada' && s.jugada_id === t.id))) || null;
 }
 // Los tickets de un cliente en un sorteo: primero los fijos, después los de ese sorteo solo
 function ticketsDe(cid, fecha, sueltos) {
@@ -1209,6 +1219,8 @@ function estadoFijo(t, fecha) {
   if (t.hasta && t.hasta < fecha) return `dado de baja: jugó hasta el ${fechaCorta(t.hasta)}`;
   if (t.desde > fecha) return `empieza el ${fechaCorta(t.desde)}`;
   if (!t.dias.map(Number).includes(diaSemana(fecha))) return `no juega ${DIA_PLURAL[diaSemana(fecha)]}`;
+  const s = fijoSuspendido(t, fecha);
+  if (s) return `${s.tabla ? 'suspendido' : 'cliente suspendido'} desde el ${fechaCorta(s.desde)}${s.hasta ? `, vuelve el ${fechaCorta(sumarDias(s.hasta, 1))}` : ''} (en Fijas)`;
   return '';
 }
 
