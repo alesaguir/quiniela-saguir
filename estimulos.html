@@ -244,6 +244,12 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 
 <script>
 const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+
+// Para mostrar en pantalla lo que escribió otro usuario: siempre como texto, nunca como código
+// (si alguien escribe algo como "<img ... onerror=...>", se ve tal cual y no se ejecuta)
+function escH(v) {
+  return String(v === null || v === undefined ? '' : v).replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+}
 const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
 
 let usuarioActual = null;
@@ -542,16 +548,16 @@ function inputParaCampo(campo, valor) {
     case 'fecha': {
       const esFechaSorteo = campo.clave === 'sorteo_fecha';
       const minFecha = esFechaSorteo ? (document.getElementById('f-fecha-emision')?.value || '') : '';
-      return `<input type="date" class="form-input ${esFechaSorteo ? 'campo-fecha-sorteo' : ''}" value="${v}" ${minFecha ? `min="${minFecha}"` : ''} onchange="actualizarCampo('${campo.clave}', this.value)">`;
+      return `<input type="date" class="form-input ${esFechaSorteo ? 'campo-fecha-sorteo' : ''}" value="${escH(v)}" ${minFecha ? `min="${minFecha}"` : ''} onchange="actualizarCampo('${campo.clave}', this.value)">`;
     }
     case 'numero':
-      return `<input type="text" inputmode="numeric" class="form-input" value="${v}" oninput="this.value=this.value.replace(/\\D/g,''); actualizarCampo('${campo.clave}', this.value)">`;
+      return `<input type="text" inputmode="numeric" class="form-input" value="${escH(v)}" oninput="this.value=this.value.replace(/\\D/g,''); actualizarCampo('${campo.clave}', this.value)">`;
     case 'dni':
-      return `<input type="text" inputmode="numeric" class="form-input" value="${v}" placeholder="00.000.000" oninput="formatearDNI(this, '${campo.clave}')">`;
+      return `<input type="text" inputmode="numeric" class="form-input" value="${escH(v)}" placeholder="00.000.000" oninput="formatearDNI(this, '${campo.clave}')">`;
     case 'moneda':
-      return `<input type="text" inputmode="decimal" class="form-input" value="${formatearParaInputMoneda(v)}" placeholder="0" oninput="formatearMontoInput(this, '${campo.clave}')">`;
+      return `<input type="text" inputmode="decimal" class="form-input" value="${escH(formatearParaInputMoneda(v))}" placeholder="0" oninput="formatearMontoInput(this, '${campo.clave}')">`;
     default:
-      return `<input type="text" class="form-input" value="${(v||'').toString().toUpperCase()}" oninput="this.value=this.value.toUpperCase(); actualizarCampo('${campo.clave}', this.value)">`;
+      return `<input type="text" class="form-input" value="${escH((v||'').toString().toUpperCase())}" oninput="this.value=this.value.toUpperCase(); actualizarCampo('${campo.clave}', this.value)">`;
   }
 }
 
@@ -835,14 +841,14 @@ async function cargarHistorial() {
       return `
       <div class="historial-item">
         <div style="min-width:220px;">
-          <div style="color:var(--text);font-weight:600;">${nombre || '(sin nombre)'}</div>
-          <div style="color:var(--muted);font-size:12px;">${new Date(r.creado_en).toLocaleDateString('es-AR')} · ${r.creado_por_nombre || ''}</div>
+          <div style="color:var(--text);font-weight:600;">${escH(nombre || '(sin nombre)')}</div>
+          <div style="color:var(--muted);font-size:12px;">${new Date(r.creado_en).toLocaleDateString('es-AR')} · ${escH(r.creado_por_nombre || '')}</div>
         </div>
         <div style="flex:1;min-width:120px;color:var(--gold);font-weight:600;">${formatearMoneda(monto)}</div>
         <div style="display:flex;gap:6px;">
-          <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick='reimprimirRecibo(${JSON.stringify(r).replace(/'/g,"&#39;")})'>🖨 Reimprimir</button>
+          <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick='reimprimirRecibo(${escH(JSON.stringify(r))})'>🖨 Reimprimir</button>
           ${usuarioActual.rol === 'superadmin' ? `
-            <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick='editarRecibo(${JSON.stringify(r).replace(/'/g,"&#39;")})'>✏️ Editar</button>
+            <button class="btn btn-ghost" style="font-size:12px;padding:6px 10px;" onclick='editarRecibo(${escH(JSON.stringify(r))})'>✏️ Editar</button>
             <button class="btn btn-danger" style="font-size:12px;padding:6px 10px;" onclick="borrarRecibo(${r.id})">🗑</button>
           ` : ''}
         </div>
@@ -1032,7 +1038,7 @@ function construirReciboHTML(registro, esBlanco) {
     if (c.tipo === 'fecha') valor = formatearFechaLarga(valor);
     else if (c.tipo === 'subagencia') valor = (valor || '').replace('670-', '');
     else if (c.tipo === 'texto') valor = (valor || '').toUpperCase();
-    return `<div class="recibo-fila-dato"><span class="recibo-dato-label">${c.etiqueta}:</span> <span class="recibo-dato-valor">${valor || ''}</span></div>`;
+    return `<div class="recibo-fila-dato"><span class="recibo-dato-label">${c.etiqueta}:</span> <span class="recibo-dato-valor">${escH(valor || '')}</span></div>`;
   }).join('');
 
   const encabezadoFecha = esBlanco
@@ -1041,7 +1047,7 @@ function construirReciboHTML(registro, esBlanco) {
 
   const montoLetras = esBlanco
     ? puntos(38)
-    : `<span class="recibo-monto-letras">${registro.monto_letras || ''}</span>`;
+    : `<span class="recibo-monto-letras">${escH(registro.monto_letras || '')}</span>`;
 
   const montoNumero = esBlanco
     ? puntos(18)
