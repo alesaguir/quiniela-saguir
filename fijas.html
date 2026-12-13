@@ -156,6 +156,14 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .otros-tit{font-size:12px;color:var(--muted);cursor:pointer;user-select:none;}
   .otros .tk{opacity:.8;}
   .sin-tickets{margin-top:6px;}
+  .susp-tit,.susp{color:#7dd3fc;}
+  .etiq-susp{color:#7dd3fc;border-color:rgba(125,211,252,.45);}
+  .aviso-susp{color:#7dd3fc;background:rgba(125,211,252,0.07);border:1px solid rgba(125,211,252,0.35);}
+  .op-lista{display:flex;flex-direction:column;gap:10px;margin-top:4px;}
+  .op-lista .chk{align-items:flex-start;line-height:1.45;}
+  .op-lista .chk input[type=radio]{margin-top:2px;flex:none;}
+  .op-sub{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-left:24px;font-size:13px;}
+  .op-sub .form-input{width:auto;max-width:100%;}
   .sin-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px;font-size:13.5px;border-bottom:1px solid rgba(255,255,255,.04);}
 
   /* Jugadas fijas de Quini 6, Loto Plus, Brinco y Telekino */
@@ -237,7 +245,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     .topbar-right{width:100%;justify-content:flex-start;}
     .content{padding:12px;}
     .card-body{padding:14px;}
-    .tk{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"et et" "nums nums" "res res" "tipo acc";gap:6px 10px;}
+    .tk{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"et et" "nums nums" "res res" "tipo acc";gap:6px 10px;}
     .tk-et{grid-area:et;}
     .tk-nums{grid-area:nums;}
     .tk-res{grid-area:res;}
@@ -321,7 +329,8 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             <div class="card">
               <div class="card-header">
                 <div class="card-title" id="j-titulo"></div>
-                <button class="btn btn-ghost btn-chico" onclick="jActualizar()">🔄 Actualizar</button>
+                <span class="acciones"><button class="btn btn-ghost btn-chico" id="j-btn-pdf" onclick="abrirPdf()" title="Planilla del sorteo, resumen de plata o un cliente">📄 PDF</button>
+                <button class="btn btn-ghost btn-chico" onclick="jActualizar()">🔄 Actualizar</button></span>
               </div>
               <div class="card-body">
                 <div class="nav-sorteo">
@@ -338,6 +347,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             <div class="card">
               <div class="card-header">
                 <div class="card-title">👥 Clientes y jugadas <small id="j-cli-resumen"></small></div>
+                <button class="btn btn-ghost btn-chico" id="j-btn-nueva" style="display:none;" onclick="jConfigNueva()" title="Qué viene tildado al cargar una jugada nueva">⚙️ Jugada nueva</button>
               </div>
               <div class="card-body">
                 <div class="barra">
@@ -389,7 +399,8 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
         <div class="card" id="r-card">
           <div class="card-header">
             <div class="card-title">📊 Resumen de plata <small>— proyección con las jugadas y los precios cargados</small></div>
-            <button class="btn btn-ghost btn-chico" onclick="rActualizar()">🔄 Actualizar</button>
+            <span class="acciones"><button class="btn btn-ghost btn-chico" id="r-btn-pdf" onclick="abrirPdf()" title="Planilla del sorteo, resumen de plata o un cliente">📄 PDF</button>
+            <button class="btn btn-ghost btn-chico" onclick="rActualizar()">🔄 Actualizar</button></span>
           </div>
           <div class="card-body">
             <div class="r-filtros">
@@ -830,6 +841,9 @@ const J = {
   // Poceada (otra tabla, la de siempre): los fijos, todos; los de un solo sorteo, por fecha (se traen al mirar ese sorteo);
   // lo anotado de las automáticas de la Poceada también son tickets de esa tabla (los controla el Control)
   poc: { fijos: [], sueltos: {}, anotados: {}, cargando: {}, error: {} },
+  susp: [],             // control_suspensiones: jugadas fijas (o clientes enteros) que no juegan desde un sorteo
+  config: {},           // cómo viene una jugada nueva en cada juego (control_fijas_config)
+  conSusp: false,       // la base ya tiene lo de suspender y cambiar el tipo (migracion_fijas_suspender.sql)
   est: {}               // lo que se está mirando en cada juego
 };
 // Los tickets de la Poceada se pasan a la misma forma que las jugadas de los otros juegos
@@ -872,7 +886,7 @@ async function jCargarSueltosDe(fecha) {
   if (J.juego === 'poceada' && jEst('poceada').fecha === fecha) pintarJuego();
 }
 function jEst(g = J.juego) {
-  return J.est[g] || (J.est[g] = { fecha: null, busqueda: '', abiertos: new Set(), mostrar: new Set(), form: {}, edit: null, anotar: null, verOtros: new Set(), verSin: false, verHist: false });
+  return J.est[g] || (J.est[g] = { fecha: null, busqueda: '', abiertos: new Set(), mostrar: new Set(), form: {}, edit: null, anotar: null, verOtros: new Set(), verSin: false, verSusp: true, verHist: false });
 }
 
 // ---- Fechas ----
@@ -890,13 +904,17 @@ function jSorteoProximo(g, hoy, minutoAhora) {
 // ---- Datos ----
 async function jCargar() {
   const ses = J.sesion;
+  // (si todavía no se corrió migracion_fijas_suspender.sql, esas dos no están: la página anda igual, sin suspender ni cambiar el tipo)
+  const opcional = pr => pr.catch(e => { if (esFaltaSQL(e)) return null; throw e; });
   try {
-    const [jue, cli, jug, pre, pfi] = await Promise.all([
+    const [jue, cli, jug, pre, pfi, sus, cfg] = await Promise.all([
       api('control_juegos?select=*&order=orden.asc,id.asc'),
       api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`),
       api(`control_juegos_jugadas?agencia_id=eq.${agq()}&select=${COLS_JUGADAS}&order=id.asc`),
       api(`control_juegos_precios?agencia_id=eq.${agq()}&select=*`),
-      api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=${COLS_POCEADA}&order=id.asc`)
+      api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=${COLS_POCEADA}&order=id.asc`),
+      opcional(api(`control_suspensiones?agencia_id=eq.${agq()}&select=id,cliente_id,tabla,jugada_id,desde,hasta&order=desde.asc,id.asc`)),
+      opcional(api(`control_fijas_config?agencia_id=eq.${agq()}&select=nueva`))
     ]);
     if (ses !== J.sesion) return;
     armarJuegos(jue);
@@ -904,6 +922,10 @@ async function jCargar() {
     J.jugadas = (jug || []).map(jugNorm); J.precios = pre || [];
     J.tickets = {}; J.ticketsCargando = {}; J.ticketsError = {};
     J.poc = { fijos: (pfi || []).map(pocNorm), sueltos: {}, anotados: {}, cargando: {}, error: {} };
+    J.conSusp = sus !== null && cfg !== null;
+    J.susp = sus || [];
+    const nv = cfg && cfg[0] ? cfg[0].nueva : null;
+    J.config = nv && typeof nv === 'object' && !Array.isArray(nv) ? nv : {};
     J.cargado = true; J.faltaSQL = false; J.error = null;
   } catch (e) {
     if (ses !== J.sesion) return;
@@ -989,14 +1011,38 @@ async function elegirJuego(g) {
 
 // ---- Jugadas de un sorteo ----
 // (las de un solo sorteo tienen desde = hasta = ese sorteo y el día de ese sorteo: entran igual que las fijas)
-function jJuegaEn(t, f) { return Array.isArray(t.dias) && t.dias.map(Number).includes(diaSemana(f)) && t.desde <= f && (!t.hasta || t.hasta >= f); }
+// Le toca por sus días y sus fechas (sin mirar si está suspendida)
+function jToca(t, f) { return Array.isArray(t.dias) && t.dias.map(Number).includes(diaSemana(f)) && t.desde <= f && (!t.hasta || t.hasta >= f); }
+// Juega: le toca y no está suspendida (ni la jugada ni el cliente)
+function jJuegaEn(t, f) { return jToca(t, f) && !jSuspendida(t, f); }
 function jJugadasDe(g, cid, f) { return jLista(g).filter(t => t.cliente_id === cid && jJuegaEn(t, f)).sort(jOrdenar); }
+// Las fijas del cliente que le tocaban en ese sorteo pero están suspendidas
+function jSuspendidasDe(g, cid, f) { return jLista(g).filter(t => t.cliente_id === cid && jToca(t, f) && jSuspendida(t, f)).sort(jOrdenar); }
+
+// ---- Suspensiones (desde: el primer día que no juega; hasta: el último día suspendido, o vacío si sigue suspendida) ----
+// Se suspenden solo las fijas: una jugada, o todas las del cliente (de todos los juegos). Las de un solo sorteo
+// (y las "cuando pide" que se juegan en un sorteo) se juegan igual.
+const jSuspTabla = t => (t._poc ? 'poceada' : 'jugadas');
+const jCubre = (s, f) => s.desde <= f && (!s.hasta || s.hasta >= f);
+const jPorFecha = (a, b) => (a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : a.id - b.id);
+const jEsDeLaJugada = t => s => s.tabla === jSuspTabla(t) && s.jugada_id === t.id;
+const jEsDelCliente = cid => s => !s.tabla && s.cliente_id === cid;
+function jSuspCliente(cid, f) { return J.susp.find(s => jEsDelCliente(cid)(s) && jCubre(s, f)) || null; }
+function jSuspPropia(t, f) { return esFija(t) ? J.susp.find(s => jEsDeLaJugada(t)(s) && jCubre(s, f)) || null : null; }
+function jSuspendida(t, f) { return esFija(t) ? (jSuspCliente(t.cliente_id, f) || jSuspPropia(t, f)) : null; }
+// La próxima suspensión que todavía no empezó (después de f)
+function jSuspSiguiente(es, f) { return J.susp.filter(s => es(s) && s.desde > f).sort(jPorFecha)[0] || null; }
+const jSuspTexto = s => `desde el ${fechaCorta(s.desde)}${s.hasta ? `, vuelve el ${fechaCorta(sumarDias(s.hasta, 1))}` : ''}`;
 // La de un solo sorteo que se cargó desde una "cuando pide", en ese sorteo
 function jJugadaDesde(p, f) { return jLista(p.juego).find(t => t.origen_id === p.id && jTipoDe(t) === 'solo' && t.desde === f) || null; }
 function jEstado(t, f) {
   if (t.hasta && t.hasta < f) return `dada de baja: jugó hasta el ${fechaCorta(t.hasta)}`;
   if (t.desde > f) return `empieza el ${fechaCorta(t.desde)}`;
   if (!t.dias.map(Number).includes(diaSemana(f))) return `no juega ${DIA_J_PLURAL[diaSemana(f)] || 'ese día'}`;
+  const sc = esFija(t) ? jSuspCliente(t.cliente_id, f) : null;
+  if (sc) return `⏸️ cliente suspendido ${jSuspTexto(sc)}`;
+  const s = jSuspPropia(t, f);
+  if (s) return `⏸️ suspendida ${jSuspTexto(s)}`;
   return '';
 }
 
@@ -1049,6 +1095,7 @@ function pintarJuego() {
   $('j-fecha').value = e.fecha || '';
   $('j-fecha-larga').textContent = e.fecha ? fechaLarga(e.fecha) : '';
   $('j-dias-ayuda').textContent = `${JG.femenino ? 'La' : 'El'} ${JG.nombre} sale ${jDiasPlural(g)}. Acá ves las jugadas que juegan en este sorteo; con ◀ ▶ pasás a otro.`;
+  $('j-btn-nueva').style.display = puedeEditar && J.cargado && J.conSusp && jHayConfig(g) ? '' : 'none';
   pintarJuegoClientes();
   pintarJuegoTotal();
   pintarPrecios(g);
@@ -1071,15 +1118,31 @@ function pintarJuegoClientes() {
       && jLista(g).some(t => jHayQueAnotar(t) && jJuegaEn(t, e.fecha))) jCargarTickets(e.fecha);
   const q = clave(e.busqueda);
   const todos = clientesOrdenados().filter(c => !q || clave(c.nombre).includes(q));
-  const con = [], sin = [];
-  todos.forEach(c => { (jJugadasDe(g, c.id, e.fecha).length || e.abiertos.has(c.id) || e.mostrar.has(c.id) ? con : sin).push(c); });
+  const con = [], sus = [], sin = [];
+  todos.forEach(c => {
+    if (jJugadasDe(g, c.id, e.fecha).length || e.abiertos.has(c.id) || e.mostrar.has(c.id)) con.push(c);
+    else if (J.susp.length && (jSuspCliente(c.id, e.fecha) || jSuspendidasDe(g, c.id, e.fecha).length)) sus.push(c);
+    else sin.push(c);
+  });
   const delSorteo = jLista(g).filter(t => jJuegaEn(t, e.fecha));
   $('j-cli-resumen').textContent = `— ${jCantTexto(g, jResumen(delSorteo, null))} en el sorteo del ${fechaCorta(e.fecha)}`;
   let h = '';
   if (!C.clientes.length) h += `<div class="vacio">Todavía no hay clientes.${puedeEditar ? ' Escribí el nombre arriba y tocá ➕ Agregar cliente.' : ''}</div>`;
-  else if (!con.length && !sin.length) h += '<div class="vacio">Ningún cliente coincide con la búsqueda.</div>';
+  else if (!con.length && !sus.length && !sin.length) h += '<div class="vacio">Ningún cliente coincide con la búsqueda.</div>';
   else if (!con.length) h += `<div class="vacio">Ningún cliente tiene jugadas de ${esc(JUEGOS[g].nombre)} en este sorteo.${puedeEditar ? ' Para cargarle una, abrí la lista de abajo y tocá ➕ Jugada.' : ''}</div>`;
   con.forEach(c => { h += jTarjeta(c); });
+  if (sus.length) {
+    h += `<div class="sin-tickets"><div class="otros-tit susp-tit" onclick="jEst().verSusp=!jEst().verSusp;pintarJuegoClientes()">${e.verSusp ? '▾' : '▸'} ⏸️ Suspendidos en este sorteo (${sus.length}) <span style="color:var(--muted);">— no se juegan ni se cobran</span></div>`;
+    if (e.verSusp || q) {
+      sus.forEach(c => {
+        const sc = jSuspCliente(c.id, e.fecha), n = jSuspendidasDe(g, c.id, e.fecha).length;
+        const que = sc ? `cliente suspendido ${jSuspTexto(sc)}` : (n === 1 ? '1 jugada suspendida' : n + ' jugadas suspendidas');
+        h += `<div class="sin-fila"><span>${esc(c.nombre)} <span class="etiq etiq-susp">⏸️ ${esc(que)}</span></span>
+          <span class="acciones">${puedeEditar && J.conSusp && sc ? `<button class="btn-txt" title="Que vuelva a jugar desde este sorteo (${fechaCorta(e.fecha)})" onclick="jReactivarSusp(${sc.id})">▶ Reactivar</button>` : ''}<button class="btn-txt" onclick="jVerCliente(${c.id})">Ver</button></span></div>`;
+      });
+    }
+    h += '</div>';
+  }
   if (sin.length) {
     h += `<div class="sin-tickets"><div class="otros-tit" onclick="jEst().verSin=!jEst().verSin;pintarJuegoClientes()">${e.verSin ? '▾' : '▸'} Clientes sin jugadas de ${esc(JUEGOS[g].nombre)} en este sorteo (${sin.length})</div>`;
     if (e.verSin || q) {
@@ -1099,14 +1162,20 @@ function jTarjeta(c) {
   const g = J.juego, e = jEst(g), pr = jPrecioVigente(g, e.fecha);
   const tks = jJugadasDe(g, c.id, e.fecha);
   const r = jResumen(tks, pr);
+  const sc = jSuspCliente(c.id, e.fecha), sigC = sc ? null : jSuspSiguiente(jEsDelCliente(c.id), e.fecha);
   let sub = tks.length ? jCantTexto(g, r) : 'Sin jugadas en este sorteo';
   if (tks.length > 1 && (JP[g].cartones || r.tickets !== tks.length)) sub += ` (${tks.length} jugadas)`;
   if (tks.length) sub += r.faltan ? ' · <i>falta el precio</i>' : ` · <b>${pesosC(r.c)}</b>`;
+  if (sc) sub += ` · <span class="susp">⏸️ Cliente suspendido ${esc(jSuspTexto(sc))}</span>`;
+  else if (sigC) sub += ` · <span class="susp">⏸️ Se suspende desde el ${fechaCorta(sigC.desde)}</span>`;
+  const accSusp = !J.conSusp ? '' : sc
+    ? `<button class="btn-txt" title="Que vuelva a jugar desde este sorteo (${fechaCorta(e.fecha)})" onclick="jReactivarSusp(${sc.id})">▶ Reactivar</button>`
+    : `${sigC ? `<button class="btn-ico" title="Sacar la suspensión (empezaba el ${fechaCorta(sigC.desde)})" onclick="jCancelarSusp(${sigC.id})">✖</button>` : ''}<button class="btn-ico" title="Suspender el cliente (todas sus jugadas fijas, de todos los juegos)" onclick="jSuspenderCliente(${c.id})">⏸️</button>`;
   const datos = [c.telefono ? `📞 ${esc(c.telefono)}` : '', c.direccion ? `📍 ${esc(c.direccion)}` : '', c.nota ? `📝 ${esc(c.nota)}` : ''].filter(Boolean).join(' · ');
   let h = `<div class="cli" id="jcli-${c.id}">
     <div class="cli-cab" style="cursor:default;">
       <div class="cli-nombre">${esc(c.nombre)}<small>${sub}</small>${datos ? `<small class="cli-datos">${datos}</small>` : ''}</div>
-      <div class="acciones">${puedeEditar ? `<button class="btn-ico" title="Datos del cliente (nombre, teléfono, dirección, nota)" onclick="datosCliente(${c.id})">✏️</button>
+      <div class="acciones">${puedeEditar ? `${accSusp}<button class="btn-ico" title="Datos del cliente (nombre, teléfono, dirección, nota)" onclick="datosCliente(${c.id})">✏️</button>
         <button class="btn-ico" title="Borrar el cliente" onclick="borrarCliente(${c.id})">🗑</button>` : ''}</div>
     </div>
     <div class="tks">`;
@@ -1117,6 +1186,13 @@ function jTarjeta(c) {
     if (e.abiertos.has(c.id)) h += jFormularioNuevo(c.id);
     else h += `<div style="padding:8px 12px;border-top:1px dashed var(--border);"><button class="btn-txt" onclick="jAbrirFormulario(${c.id})">➕ Jugada</button></div>`;
   }
+  // Las fijas que le tocaban en este sorteo y están suspendidas (no se juegan ni se cobran)
+  const susp = jSuspendidasDe(g, c.id, e.fecha);
+  if (susp.length) {
+    h += `<div class="otros"><div class="otros-tit susp-tit" style="cursor:default;">⏸️ Suspendidas en este sorteo (${susp.length}) <span style="color:var(--muted);">— no se juegan ni se cobran</span></div>`;
+    susp.forEach(t => { h += jFila(t, null, pr); });
+    h += '</div>';
+  }
   // Las "cuando pide" de este cliente: no juegan solas; con ▶ se juegan en este sorteo
   const pides = jLista(g).filter(t => t.cliente_id === c.id && esPide(t)).sort(jOrdenar);
   if (pides.length) {
@@ -1125,7 +1201,7 @@ function jTarjeta(c) {
     h += '</div>';
   }
   // Las fijas de este cliente que no juegan este sorteo (las de un solo sorteo se ven solo en su sorteo)
-  const otras = jLista(g).filter(t => t.cliente_id === c.id && esFija(t) && !jJuegaEn(t, e.fecha)).sort(jOrdenar);
+  const otras = jLista(g).filter(t => t.cliente_id === c.id && esFija(t) && !jToca(t, e.fecha)).sort(jOrdenar);
   if (otras.length) {
     const abierto = e.verOtros.has(c.id);
     h += `<div class="otros"><div class="otros-tit" onclick="jAlternarOtras(${c.id})">${abierto ? '▾' : '▸'} Jugadas fijas que no juegan este sorteo (${otras.length})</div>`;
@@ -1162,6 +1238,8 @@ function jFila(t, num, pr) {
   if (num !== null) {
     const x = jCosto(t, pr);
     det += x.falta ? `<span class="falta">falta ${esc(x.falta)}</span>` : `<span class="imp">${pesosC(x.c)}</span>`;
+    const sig = esFija(t) ? jSuspSiguiente(jEsDeLaJugada(t), e.fecha) : null;
+    if (sig) det += `<div class="anotado susp">⏸️ Se suspende desde el ${fechaCorta(sig.desde)}</div>`;
   } else if (pide) {
     const jugada = jJugadaDesde(t, e.fecha);
     det += jugada ? `<span style="color:var(--ok);font-size:12.5px;">✔ Se juega en este sorteo</span>` : '<span class="gris">No se juega en este sorteo</span>';
@@ -1182,7 +1260,19 @@ function jFila(t, num, pr) {
     if (anotable && !sinTraer) acc += `<button class="btn-txt" title="Anotar lo que salió en el ticket de este sorteo" onclick="jAnotar('${t.k}')">✏️ ${tele ? 'Cartones' : 'Números'}</button>`;
     if (pide && !jJugadaDesde(t, e.fecha)) acc += `<button class="btn-txt" title="Jugarla en este sorteo (${fechaCorta(e.fecha)})" onclick="jJugarPide('${t.k}')">▶ Jugar este sorteo</button>`;
     acc += `<button class="btn-ico" title="Corregir" onclick="jCorregir('${t.k}')">✏️</button>`;
-    if (esFija(t) && !t.hasta && num !== null) acc += `<button class="btn-ico" title="Dar de baja (deja de jugar después de este sorteo)" onclick="jDarDeBaja('${t.k}')">⏹</button>`;
+    // (las que están en "Suspendidas en este sorteo")
+    const enSusp = num === null && esFija(t) && jToca(t, e.fecha) && !!jSuspendida(t, e.fecha);
+    if (J.conSusp) {
+      acc += `<button class="btn-ico" title="Cambiar el tipo (fija, solo este sorteo o cuando pide)" onclick="jCambiarTipo('${t.k}')">🔁</button>`;
+      if (esFija(t) && num !== null) {
+        const sig = jSuspSiguiente(jEsDeLaJugada(t), e.fecha);
+        if (sig) acc += `<button class="btn-ico" title="Sacar la suspensión (empezaba el ${fechaCorta(sig.desde)})" onclick="jCancelarSusp(${sig.id})">✖</button>`;
+        acc += `<button class="btn-ico" title="Suspender (deja de jugar un tiempo, sin borrar nada)" onclick="jSuspender('${t.k}')">⏸️</button>`;
+      }
+      const propia = enSusp && !jSuspCliente(t.cliente_id, e.fecha) ? jSuspPropia(t, e.fecha) : null;
+      if (propia) acc += `<button class="btn-txt" title="Que vuelva a jugar desde este sorteo (${fechaCorta(e.fecha)})" onclick="jReactivarSusp(${propia.id})">▶ Reactivar</button>`;
+    }
+    if (esFija(t) && !t.hasta && (num !== null || enSusp)) acc += `<button class="btn-ico" title="Dar de baja (deja de jugar para siempre)" onclick="jDarDeBaja('${t.k}')">⏹️</button>`;
     if (esFija(t) && t.hasta) acc += `<button class="btn-txt" title="Que siga jugando" onclick="jReactivar('${t.k}')">↺ Reactivar</button>`;
     acc += `<button class="btn-ico" title="Borrar" onclick="jBorrar('${t.k}')">🗑</button>`;
   }
@@ -1221,6 +1311,11 @@ function pintarJuegoTotal() {
   if (conAdicionales(g) && r.n) h += `<div class="ayuda" style="margin-bottom:6px;">${r.tickets === 1 ? '1 jugada' : r.tickets + ' jugadas'}: ${[JG.adic1 ? `${r.rev} con ${esc(JG.adic1)}` : '', JG.adic2 ? `${r.ss} con ${esc(JG.adic2)}` : ''].filter(Boolean).join(' y ')}.</div>`;
   const autos = lista.filter(t => t.automatica).reduce((s, t) => s + jCant(t), 0), solos = lista.filter(t => !esFija(t)).length;
   if (autos || solos) h += `<div class="ayuda" style="margin-bottom:6px;">De esas jugadas: ${[autos ? (autos === 1 ? '1 automática' : autos + ' automáticas') : '', solos ? `${solos} de un solo sorteo` : ''].filter(Boolean).join(' y ')}.</div>`;
+  const susp = jLista(g).filter(t => jToca(t, e.fecha) && jSuspendida(t, e.fecha));
+  if (susp.length) {
+    const nc = new Set(susp.map(t => t.cliente_id)).size;
+    h += `<div class="ayuda susp" style="margin-bottom:6px;">⏸️ No se cuentan ${susp.length === 1 ? '1 jugada suspendida' : susp.length + ' jugadas suspendidas'} (${nc === 1 ? 'de 1 cliente' : 'de ' + nc + ' clientes'}).</div>`;
+  }
   if (r.n) h += filas;
   cont.innerHTML = h;
 }
@@ -1362,8 +1457,30 @@ function jBuscar(v) { jEst().busqueda = v; pintarJuegoClientes(); }
 
 // ---- Formularios ----
 function jFormVacio(g) {
-  const f = jEst(g).fecha;
-  return { nums: Array(JUEGOS[g].cartones ? 0 : JUEGOS[g].cant).fill(''), txt: '', cartones: '1', rev: false, ss: false, dias: [diaSemana(f)], tipo: 'fija', auto: false, plus: '', nota: '' };
+  const f = jEst(g).fecha, cf = jConfigDe(g);
+  const dias = Array.from(new Set(cf.dias.concat(diaSemana(f)))).sort((a, b) => ordenSemana(a) - ordenSemana(b));
+  return { nums: Array(JUEGOS[g].cartones ? 0 : JUEGOS[g].cant).fill(''), txt: '', cartones: '1', rev: cf.rev, ss: cf.ss, dias, tipo: 'fija', auto: false, plus: '', nota: '' };
+}
+// Cómo viene una jugada nueva en un juego (lo configura el Superadmin o quien tiene "Fijas: editar"): días y adicionales
+function jConfigDe(g) {
+  const x = J.config && J.config[g], JG = JP[g] || { dias: [] };
+  const ok = !!x && typeof x === 'object';
+  const dias = ok && Array.isArray(x.dias) ? Array.from(new Set(x.dias.map(Number))).filter(d => JG.dias.includes(d)) : [];
+  const ss = !!(ok && x.ss && JG.adic2);
+  return { dias, rev: !!(ok && JG.adic1 && (x.rev || (ss && ssConRevancha(g)))), ss };
+}
+const jHayConfig = g => !!(JP[g] && (JP[g].dias.length > 1 || JP[g].adic1 || JP[g].adic2));
+// Quini 6: el Siempre Sale se juega con la Revancha (el reglamento pide jugar Tradicional y Revancha):
+// tildar Siempre Sale tilda la Revancha; destildar la Revancha destilda el Siempre Sale
+const ssConRevancha = g => !!(JP[g] && JP[g].adic1 === 'Revancha' && JP[g].adic2 === 'Siempre Sale');
+function jAdic(modo, cid, k, si) {
+  const f = jFormDe(modo, cid);
+  if (!f) return;
+  f[k] = si;
+  if (!ssConRevancha(J.juego)) return;
+  const sf = jSufijo(modo, cid);
+  if (k === 'ss' && si) { f.rev = true; const el = $(`jrev-${sf}`); if (el) el.checked = true; }
+  if (k === 'rev' && !si) { f.ss = false; const el = $(`jss-${sf}`); if (el) el.checked = false; }
 }
 // Pone el cursor en la primera casilla del formulario, en el momento (sin esperar: así no le saca el cursor
 // a alguien que ya está escribiendo). Si no es "forzar", solo lo pone si el cursor no está en otra parte de la página.
@@ -1453,8 +1570,8 @@ function jCamposForm(modo, cid, f) {
   }
   if (JG.adic1 || JG.adic2) {
     h += `<span class="chk" style="color:var(--muted);">${esc(baseCorta(g))}</span>`;
-    if (JG.adic1) h += `<label class="chk"><input type="checkbox" ${f.rev ? 'checked' : ''} onchange="jCampo(${q}, 'rev', this.checked)"> + ${esc(JG.adic1)}</label>`;
-    if (JG.adic2) h += `<label class="chk"><input type="checkbox" ${f.ss ? 'checked' : ''} onchange="jCampo(${q}, 'ss', this.checked)"> + ${esc(JG.adic2)}</label>`;
+    if (JG.adic1) h += `<label class="chk"><input type="checkbox" id="jrev-${sf}" ${f.rev ? 'checked' : ''} onchange="jAdic(${q}, 'rev', this.checked)"> + ${esc(JG.adic1)}</label>`;
+    if (JG.adic2) h += `<label class="chk"><input type="checkbox" id="jss-${sf}" ${f.ss ? 'checked' : ''} onchange="jAdic(${q}, 'ss', this.checked)"> + ${esc(JG.adic2)}</label>`;
   }
   if (f.tipo === 'solo') h += `<span class="ayuda">Solo el sorteo del ${fechaCorta(f.desde || jEst().fecha)}</span>`;
   else if (f.tipo === 'pide') h += '<span class="ayuda">🙋 Queda guardada y se juega solo cuando el cliente la pide</span>';
@@ -1483,7 +1600,7 @@ function jFormularioEdicion(t) {
     ${jCamposForm('edit', 0, e.edit)}
     <span class="acciones"><button class="btn btn-primary btn-chico" onclick="jGuardarCorreccion()">💾 Guardar</button>
     <button class="btn btn-ghost btn-chico" onclick="jEst().edit=null;pintarJuegoClientes()">Cancelar</button></span>
-    <div class="ayuda" style="flex-basis:100%;">${tipo === 'fija' ? 'Corregir cambia esta jugada en todos los sorteos (también en los anteriores). Si el cliente cambió de números, mejor dala de baja (⏹) y agregá una nueva.' : tipo === 'pide' ? 'Corregí la jugada "cuando pide" (las que ya se jugaron no cambian).' : 'Corregí esta jugada (es solo de este sorteo).'}</div>
+    <div class="ayuda" style="flex-basis:100%;">${tipo === 'fija' ? 'Corregir cambia esta jugada en todos los sorteos (también en los anteriores). Si el cliente cambió de números, mejor dala de baja (⏹️) y agregá una nueva.' : tipo === 'pide' ? 'Corregí la jugada "cuando pide" (las que ya se jugaron no cambian).' : 'Corregí esta jugada (es solo de este sorteo).'}</div>
   </div>`;
 }
 
@@ -1647,7 +1764,8 @@ function jArmar(g, f, fecha) {
     dias = Array.from(new Set((f.dias || []).map(Number))).filter(x => JG.dias.includes(x)).sort((a, b) => ordenSemana(a) - ordenSemana(b));
     if (!dias.length) return { error: `tildá al menos un día (${JG.dias.map(x => NOMBRE_DIA[x].toLowerCase()).join(' o ')}).` };
   } else dias = [diaSemana(fecha)];
-  return { datos: { numeros, revancha: !!(JG.adic1 && f.rev), siempre_sale: !!(JG.adic2 && f.ss), cartones, dias, automatica: auto, plus, nota: nota || null, cuando_pide: tipo === 'pide' } };
+  const ss = !!(JG.adic2 && f.ss);
+  return { datos: { numeros, revancha: !!(JG.adic1 && (f.rev || (ss && ssConRevancha(g)))), siempre_sale: ss, cartones, dias, automatica: auto, plus, nota: nota || null, cuando_pide: tipo === 'pide' } };
 }
 // ¿El cliente ya tiene otra jugada igual en este juego? (las automáticas no cuentan: puede llevar varias)
 // Fijas: con las fijas que siguen jugando. De un solo sorteo: con las de ese mismo sorteo. Cuando pide: con las cuando pide.
@@ -1784,19 +1902,238 @@ function jDescribir(t, conSorteo = true) {
   const cuando = esPide(t) ? (conSorteo ? ' (cuando pide)' : '') : esFija(t) || !conSorteo ? '' : ` (solo el sorteo del ${fechaCorta(t.desde)})`;
   return `${JG.nombre}: ${que}${cuando}`;
 }
+// El último sorteo antes de f en que le tocaba jugar por sus días (null: nunca le tocó)
+function jUltimoAntes(t, f) {
+  const dias = (t.dias || []).map(Number);
+  let x = f;
+  for (let i = 0; i < 7; i++) {
+    x = sumarDias(x, -1);
+    if (x < t.desde) return null;
+    if (dias.includes(diaSemana(x)) && (!t.hasta || x <= t.hasta)) return x;
+  }
+  return null;
+}
+// La próxima fecha (después de f) en que le toca jugar por sus días
+function jProximoDia(t, f) {
+  const dias = (t.dias || []).map(Number);
+  let x = f;
+  for (let i = 0; i < 7; i++) { x = sumarDias(x, 1); if (dias.includes(diaSemana(x))) return x; }
+  return sumarDias(f, 1);
+}
+// ¿Ya tiene anotado lo que salió en el ticket de ese sorteo? (automáticas y cartones; entonces ese sorteo lo jugó)
+function jAnotadoEn(t, f) { return jHayQueAnotar(t) && (jTicketsDe(t.k, f) || []).length > 0; }
+// Opciones para elegir dentro de una ventana
+const jOpcion = (name, id, html, { checked = false, disabled = false } = {}) =>
+  `<label class="chk"${disabled ? ' style="opacity:.55;cursor:default;"' : ''}><input type="radio" name="${name}" id="${id}"${checked ? ' checked' : ''}${disabled ? ' disabled' : ''}> <span>${html}</span></label>`;
+const jOpciones = l => `<div class="op-lista">${l.join('')}</div>`;
 async function jDarDeBaja(k) {
   const t = jBuscarJugada(k), e = jEst();
   if (!t || !esFija(t) || !puedeEditar || C.ocupado) return;
-  const ok = await dialogo({ titulo: 'Dar de baja la jugada fija', texto: `${jDescribir(t)}\n\nDeja de jugar después de este sorteo (${fechaCorta(e.fecha)}). En este sorteo y en los anteriores sigue apareciendo.\nSi te equivocás, después la podés reactivar.`, aceptar: 'Dar de baja' });
+  const f = e.fecha, ult = jUltimoAntes(t, f), juega = jJuegaEn(t, f), anotado = jAnotadoEn(t, f);
+  if (!ult && !juega) { showToast('⚠️ Esta jugada nunca jugó: si no la va a jugar, borrala (🗑)', 'err'); return; }
+  const puedeYa = !!ult && !anotado;
+  const extra = jOpciones([
+    jOpcion('bj', 'bj-ya', `<b>Ya no juega este sorteo</b> (${fechaCorta(f)})${anotado ? ': no se puede, ya tiene anotado lo que salió en este sorteo' : ult ? `: jugó hasta el ${fechaCorta(ult)}` : ': no se puede, nunca jugó (si no la va a jugar, borrala con 🗑)'}`, { checked: puedeYa, disabled: !puedeYa }),
+    jOpcion('bj', 'bj-este', `<b>Juega este sorteo y después deja</b>${juega ? '' : ' (no se puede: está suspendida en este sorteo)'}`, { checked: !puedeYa, disabled: !juega })
+  ]);
+  const ok = await dialogo({ titulo: 'Dar de baja la jugada fija', texto: `${jDescribir(t)}\n\nDeja de jugar para siempre${J.conSusp ? ' (si es por un tiempo, mejor usá ⏸️ Suspender)' : ''}. En los sorteos que ya jugó sigue apareciendo.\nSi te equivocás, después la podés reactivar.`, extra, aceptar: 'Dar de baja' });
   if (!ok) return;
+  const hasta = $('bj-ya').checked && puedeYa ? ult : f;
   C.ocupado = true;
   try {
-    const res = await apiCambiar(`${jTabla(t)}?id=eq.${t.id}&agencia_id=eq.${agq()}`, 'PATCH', { hasta: e.fecha, ...sello() });
+    const res = await apiCambiar(`${jTabla(t)}?id=eq.${t.id}&agencia_id=eq.${agq()}`, 'PATCH', { hasta, ...sello() });
     Object.assign(t, jDeLaBase(jTabla(t), res[0]));
-    showToast(`✅ Dada de baja: jugó hasta el ${fechaCorta(e.fecha)}`);
+    if (hasta < f) e.verOtros.add(t.cliente_id);
+    showToast(`✅ Dada de baja: jugó hasta el ${fechaCorta(hasta)}`);
   } catch (err) { errorGuardar(err); }
   C.ocupado = false;
   pintarJuego();
+}
+
+// ---- Suspender y reactivar (una jugada fija o todo el cliente) ----
+// Los errores de la base con explicación (por ejemplo "Ya está suspendida en esas fechas") se muestran tal cual
+const jMensaje = e => (e && e.code === '23514' && e.message && !/violates|new row/i.test(e.message) ? e.message : textoError(e));
+function errorCambio(e) { console.error(e); showToast('❌ No se pudo guardar: ' + jMensaje(e), 'err'); }
+// Guarda una suspensión sin terminar desde "desde". Las que empezaban después del sorteo que se mira quedan
+// adentro de esta: queda una sola (así no se pisan).
+async function jGuardarSusp(es, f, desde, fila) {
+  const despues = J.susp.filter(s => es(s) && s.desde > f).sort(jPorFecha);
+  for (const s of despues.slice(1)) {
+    await apiCambiar(`control_suspensiones?id=eq.${s.id}&agencia_id=eq.${agq()}`, 'DELETE', undefined);
+    J.susp = J.susp.filter(x => x !== s);
+  }
+  if (despues.length) {
+    const res = await apiCambiar(`control_suspensiones?id=eq.${despues[0].id}&agencia_id=eq.${agq()}`, 'PATCH', { desde, hasta: null, ...sello() });
+    Object.assign(despues[0], res[0]);
+  } else {
+    const res = await apiCambiar('control_suspensiones', 'POST', [{ agencia_id: AG(), ...fila, desde, hasta: null, ...sello() }]);
+    J.susp.push(res[0]);
+  }
+}
+async function jSuspender(k) {
+  const t = jBuscarJugada(k), e = jEst();
+  if (!t || !esFija(t) || !puedeEditar || C.ocupado || !J.conSusp || !J.cargado) return;
+  const f = e.fecha;
+  if (!jJuegaEn(t, f)) return;
+  const prox = jProximoDia(t, f), anotado = jAnotadoEn(t, f);
+  const extra = jOpciones([
+    jOpcion('sj', 'sj-este', `<b>Desde este sorteo</b> (${fechaCorta(f)}): ya no juega este${anotado ? ' (no se puede: ya tiene anotado lo que salió en este sorteo)' : ''}`, { checked: !anotado, disabled: anotado }),
+    jOpcion('sj', 'sj-prox', `<b>Desde el próximo</b> (${fechaCorta(prox)}): juega este y después no`, { checked: anotado })
+  ]);
+  const ok = await dialogo({ titulo: 'Suspender la jugada fija', texto: `${jDescribir(t)}\n\nMientras esté suspendida no se juega, no se cobra y no se cuenta en el Resumen ni en el Control. No se borra nada: lo ya jugado queda como estaba.\nPara que vuelva, andá al sorteo en que vuelve y tocá ▶ Reactivar.`, extra, aceptar: '⏸️ Suspender' });
+  if (!ok) return;
+  const desde = $('sj-prox').checked || anotado ? prox : f;
+  C.ocupado = true;
+  try {
+    await jGuardarSusp(jEsDeLaJugada(t), f, desde, { cliente_id: t.cliente_id, tabla: jSuspTabla(t), jugada_id: t.id });
+    e.mostrar.add(t.cliente_id);   // el cliente queda a la vista (aunque no le quede nada que juegue), para poder reactivarla
+    showToast(`⏸️ Jugada suspendida desde el ${fechaCorta(desde)}`);
+  } catch (err) { errorCambio(err); }
+  C.ocupado = false;
+  pintarJuego();
+}
+async function jSuspenderCliente(cid) {
+  const c = cliente(cid), e = jEst();
+  if (!c || !puedeEditar || C.ocupado || !J.conSusp || !J.cargado || !JUEGOS[J.juego]) return;
+  const f = e.fecha, dsp = sumarDias(f, 1);
+  if (jSuspCliente(cid, f)) return;
+  const sigue = t => t.cliente_id === cid && esFija(t) && (!t.hasta || t.hasta >= f);   // las fijas que no se dieron de baja
+  const n = J.jugadas.filter(sigue).length + J.poc.fijos.filter(sigue).length;
+  const extra = jOpciones([
+    jOpcion('sc', 'sc-este', `<b>Desde este sorteo</b> (${fechaCorta(f)}): desde este día ya no juega nada`, { checked: true }),
+    jOpcion('sc', 'sc-desp', `<b>Después de este sorteo</b>: juega el ${fechaCorta(f)} y deja desde el ${fechaCorta(dsp)}`)
+  ]);
+  const ok = await dialogo({ titulo: 'Suspender el cliente', texto: `${c.nombre}\n\nSe suspenden TODAS sus jugadas fijas (${n === 1 ? '1 jugada' : n + ' jugadas'}), de todos los juegos. Mientras esté suspendido no se juegan, no se cobran y no se cuentan en el Resumen ni en el Control. No se borra nada: el cliente, sus jugadas y lo ya jugado quedan como estaban.\nSi le cargás una jugada de un solo sorteo (o juega una "cuando pide"), esa sí se juega.\nPara que vuelva, andá al sorteo en que vuelve y tocá ▶ Reactivar.`, extra, aceptar: '⏸️ Suspender' });
+  if (!ok) return;
+  const desde = $('sc-desp').checked ? dsp : f;
+  C.ocupado = true;
+  try {
+    await jGuardarSusp(jEsDelCliente(cid), f, desde, { cliente_id: cid, tabla: null, jugada_id: null });
+    e.mostrar.add(cid);
+    showToast(`⏸️ ${c.nombre}: suspendido desde el ${fechaCorta(desde)}`);
+  } catch (err) { errorCambio(err); }
+  C.ocupado = false;
+  pintarJuego();
+}
+// De quién es una suspensión (para las ventanas)
+function jSuspQuien(s) {
+  const c = cliente(s.cliente_id);
+  if (!s.tabla) return c ? c.nombre : 'El cliente';
+  const t = (s.tabla === 'poceada' ? J.poc.fijos : J.jugadas).find(x => x.id === s.jugada_id);
+  return (t ? jDescribir(t) : 'La jugada') + (c ? ` · ${c.nombre}` : '');
+}
+// Vuelve a jugar desde el sorteo que se mira: queda suspendida hasta el día anterior (si empezaba en este sorteo, se saca)
+async function jReactivarSusp(sid) {
+  const s = J.susp.find(x => x.id === sid), e = jEst();
+  if (!s || !puedeEditar || C.ocupado || !J.conSusp || !JUEGOS[J.juego]) return;
+  const f = e.fecha;
+  if (!jCubre(s, f)) return;
+  const antes = sumarDias(f, -1), a = s.tabla ? 'a' : 'o';
+  const texto = `${jSuspQuien(s)}\n\n${s.tabla ? 'Vuelve a jugar' : 'Sus jugadas fijas vuelven a jugar'} desde este sorteo (${fechaCorta(f)}).`
+    + (s.desde < f ? `\nDel ${fechaCorta(s.desde)} al ${fechaCorta(antes)} queda como suspendid${a} (esos sorteos no se jugaron).` : '\nComo la suspensión empezaba en este sorteo, se saca.');
+  if (!(await dialogo({ titulo: s.tabla ? 'Reactivar la jugada' : 'Reactivar el cliente', texto, aceptar: '▶ Reactivar' }))) return;
+  C.ocupado = true;
+  try {
+    if (s.desde >= f) {
+      await apiCambiar(`control_suspensiones?id=eq.${s.id}&agencia_id=eq.${agq()}`, 'DELETE', undefined);
+      J.susp = J.susp.filter(x => x !== s);
+    } else {
+      const res = await apiCambiar(`control_suspensiones?id=eq.${s.id}&agencia_id=eq.${agq()}`, 'PATCH', { hasta: antes, ...sello() });
+      Object.assign(s, res[0]);
+    }
+    const c = cliente(s.cliente_id);
+    showToast(`▶ ${s.tabla ? 'La jugada vuelve' : `${c ? c.nombre : 'El cliente'} vuelve`} a jugar desde el ${fechaCorta(f)}`);
+  } catch (err) { errorCambio(err); }
+  C.ocupado = false;
+  pintarJuego();
+}
+// Saca una suspensión que todavía no empezó
+async function jCancelarSusp(sid) {
+  const s = J.susp.find(x => x.id === sid);
+  if (!s || !puedeEditar || C.ocupado || !J.conSusp) return;
+  const a = s.tabla ? 'a' : 'o';
+  if (!(await dialogo({ titulo: 'Sacar la suspensión', texto: `${jSuspQuien(s)}\n\nIba a quedar suspendid${a} ${jSuspTexto(s)}. Si la sacás, sigue jugando.`, aceptar: 'Sacar la suspensión' }))) return;
+  C.ocupado = true;
+  try {
+    await apiCambiar(`control_suspensiones?id=eq.${s.id}&agencia_id=eq.${agq()}`, 'DELETE', undefined);
+    J.susp = J.susp.filter(x => x !== s);
+    showToast('✅ Suspensión sacada: sigue jugando');
+  } catch (err) { errorCambio(err); }
+  C.ocupado = false;
+  pintarJuego();
+}
+
+// ---- Cambiar el tipo (fija, solo este sorteo o "cuando pide"): lo ya jugado queda como estaba ----
+async function jCambiarTipo(k) {
+  const t = jBuscarJugada(k), e = jEst();
+  if (!t || !puedeEditar || C.ocupado || !J.conSusp || !J.cargado) return;
+  const g = t.juego, JG = JUEGOS[g], de = jTipoDe(t), f = de === 'solo' ? t.desde : e.fecha;
+  const yaJugo = de === 'fija' ? jUltimoAntes(t, f) : null;
+  const historia = de === 'pide' && jLista(g).some(x => x.origen_id === t.id);
+  const queda = yaJugo ? ` Lo que ya jugó (hasta el ${fechaCorta(yaJugo)}) queda como estaba.` : '';
+  const ops = [];
+  if (de !== 'fija') ops.push(['fija', `<b>Fija</b>: desde este sorteo (${fechaCorta(f)}) juega todos los sorteos de los días tildados.${historia ? ' Las veces que ya se jugó quedan como estaban (sin la marca "🙋 la pidió").' : ''}`]);
+  if (de === 'fija') ops.push(['solo', `<b>Solo este sorteo</b> (${fechaCorta(f)}): deja de ser fija y juega solo este.${queda}`]);
+  if (de !== 'pide') ops.push(['pide', `<b>🙋 Cuando pide</b>: ${de === 'fija' ? `desde este sorteo (${fechaCorta(f)}) ya no juega sola` : 'no se juega en este sorteo'}; queda guardada y se juega solo cuando el cliente la pide (▶).${de === 'fija' ? queda : ''}`]);
+  let dias = '';
+  if (de !== 'fija' && JG.dias.length > 1) {
+    const marcados = new Set(jConfigDe(g).dias.concat(diaSemana(f)));
+    dias = `<div class="op-sub" style="margin-top:10px;">Si queda fija, juega: ${JG.dias.slice().sort((a, b) => ordenSemana(a) - ordenSemana(b)).map(x =>
+      `<label class="chk"><input type="checkbox" id="ct-dia-${x}"${marcados.has(x) ? ' checked' : ''}${x === diaSemana(f) ? ' disabled' : ''}> ${DIA_J[x]}</label>`).join('')}</div>`;
+  }
+  const ahora = de === 'fija' ? `fija (${jDiasTexto(t.dias)})` : de === 'solo' ? `solo del sorteo del ${fechaCorta(t.desde)}` : '"cuando pide"';
+  const extra = jOpciones(ops.map(([v, txt], i) => jOpcion('ct', 'ct-' + v, txt, { checked: i === 0 }))) + dias;
+  const ok = await dialogo({ titulo: 'Cambiar el tipo de la jugada', texto: `${jDescribir(t, false)}\nAhora es ${ahora}. ¿A qué tipo la pasás?`, extra, aceptar: '🔁 Cambiar' });
+  if (!ok) return;
+  const tipo = ops.map(x => x[0]).find(v => $('ct-' + v) && $('ct-' + v).checked);
+  if (!tipo) return;
+  const diasF = tipo !== 'fija' ? null : JG.dias.filter(x => x === diaSemana(f) || ($('ct-dia-' + x) && $('ct-dia-' + x).checked));
+  C.ocupado = true;
+  try {
+    const r = await api('rpc/fijas_cambiar_tipo', { method: 'POST', body: { p_tabla: jSuspTabla(t), p_id: t.id, p_tipo: tipo, p_fecha: f, p_dias: diasF } });
+    e.edit = null; e.anotar = null;
+    e.mostrar.add(t.cliente_id);   // el cliente queda a la vista para ver cómo quedó
+    const jugo = r && r.jugo_hasta ? ` (como fija jugó hasta el ${fechaCorta(r.jugo_hasta)})` : '';
+    // se vuelve a traer todo (la base pudo partir la jugada en dos y mover lo anotado)
+    if (J.cargando) await J.cargando;
+    await jAsegurarCarga();
+    if (tipo === 'solo') showToast(`✅ Ahora es solo del sorteo del ${fechaCorta(f)}${jugo}`);
+    else if (tipo === 'pide') showToast(r && r.ya_estaba ? '✅ Ya no se juega en este sorteo: sigue en "🙋 Cuando pide"' : `✅ Ahora es "cuando pide"${jugo}: está en "🙋 Cuando pide" de este cliente`);
+    else showToast(`✅ Ahora es fija desde el ${fechaCorta(f)} (${jDiasTexto(diasF)})`);
+  } catch (err) { errorCambio(err); }
+  C.ocupado = false;
+  pintarJuego();
+}
+
+// ---- Cómo viene una jugada nueva (días y adicionales tildados), por juego ----
+async function jConfigNueva(g = J.juego) {
+  const JG = JP[g];
+  if (!puedeEditar || !J.conSusp || C.ocupado || !J.cargado || !JG || !jHayConfig(g)) return;
+  const cf = jConfigDe(g), regla = ssConRevancha(g);
+  let extra = '';
+  if (JG.dias.length > 1) {
+    extra += `<div class="form-label" style="margin-top:4px;">Días que vienen tildados</div><div class="fila-op" style="gap:8px 14px;">${JG.dias.slice().sort((a, b) => ordenSemana(a) - ordenSemana(b)).map(x =>
+      `<label class="chk"><input type="checkbox" id="cn-dia-${x}"${cf.dias.includes(x) ? ' checked' : ''}> ${DIA_J[x]}</label>`).join('')}</div>
+      <div class="ayuda">El día del sorteo que estás mirando viene tildado siempre.</div>`;
+  }
+  if (JG.adic1 || JG.adic2) {
+    extra += `<div class="form-label" style="margin-top:12px;">Viene con</div><div class="fila-op" style="gap:8px 14px;"><span class="chk" style="color:var(--muted);">${esc(baseCorta(g))}</span>`
+      + (JG.adic1 ? `<label class="chk"><input type="checkbox" id="cn-rev"${cf.rev ? ' checked' : ''}${regla ? ` onchange="if(!this.checked)$('cn-ss').checked=false"` : ''}> + ${esc(JG.adic1)}</label>` : '')
+      + (JG.adic2 ? `<label class="chk"><input type="checkbox" id="cn-ss"${cf.ss ? ' checked' : ''}${regla ? ` onchange="if(this.checked)$('cn-rev').checked=true"` : ''}> + ${esc(JG.adic2)}</label>` : '')
+      + '</div>';
+  }
+  const ok = await dialogo({ titulo: `Cómo viene una jugada nueva ${art(g)} ${JG.nombre}`, texto: 'Lo que viene tildado al tocar ➕ Jugada (en cada jugada lo podés cambiar). Vale para todos los que cargan jugadas en esta agencia.', extra, aceptar: 'Guardar' });
+  if (!ok) return;
+  const nueva = { dias: JG.dias.filter(x => $('cn-dia-' + x) && $('cn-dia-' + x).checked), rev: !!($('cn-rev') && $('cn-rev').checked), ss: !!($('cn-ss') && $('cn-ss').checked) };
+  if (regla && nueva.ss) nueva.rev = true;
+  const todo = { ...J.config, [g]: nueva };
+  C.ocupado = true;
+  try {
+    const res = await apiCambiar('control_fijas_config?on_conflict=agencia_id', 'POST', [{ agencia_id: AG(), nueva: todo, ...sello() }], true);
+    J.config = res[0].nueva && typeof res[0].nueva === 'object' ? res[0].nueva : todo;
+    showToast(`✅ Guardado: así viene una jugada nueva ${art(g)} ${JG.nombre}`);
+  } catch (err) { errorCambio(err); }
+  C.ocupado = false;
 }
 async function jReactivar(k) {
   const t = jBuscarJugada(k);
@@ -1818,7 +2155,7 @@ async function jBorrar(k) {
   const texto = esPide(t)
     ? `${jDescribir(t)}\n\nSe borra la jugada "cuando pide". Las veces que ya se jugó quedan como estaban.`
     : esFija(t)
-    ? `${jDescribir(t)}\n\nSe borra de TODOS los sorteos, también de los anteriores${anotado}. Si el cliente dejó de jugarla, mejor usá ⏹ Dar de baja.`
+    ? `${jDescribir(t)}\n\nSe borra de TODOS los sorteos, también de los anteriores${anotado}. Si el cliente dejó de jugarla, mejor usá ⏹️ Dar de baja.`
     : `${jDescribir(t)}\n\nSe borra esta jugada${anotado}.`;
   if (!(await dialogo({ titulo: 'Borrar jugada', texto, aceptar: 'Borrar', peligro: true }))) return;
   C.ocupado = true;
@@ -1894,6 +2231,76 @@ async function rActualizar() {
   await pintarResumen();
   if (J.cargado) showToast('✅ Datos actualizados');
 }
+// Las cuentas del período: lo que suma cada jugada en cada sorteo (cid: solo ese cliente; conDetalle: cada sorteo de cada jugada)
+function rCalcular(sorteos, cid, conDetalle = false) {
+  const tot = {}, porCli = new Map(), detalle = [];
+  ORDEN_JP.forEach(g => { tot[g] = { sorteos: sorteos[g].length, tickets: 0, c: 0, falta: 0 }; });
+  const sumar = (g, clienteId, tickets, costo) => {
+    const T = tot[g];
+    T.tickets += tickets;
+    if (costo.falta) T.falta += tickets; else T.c += costo.c;
+    if (!porCli.has(clienteId)) porCli.set(clienteId, {});
+    const pc = porCli.get(clienteId), x = pc[g] || (pc[g] = { tickets: 0, c: 0, falta: 0 });
+    x.tickets += tickets;
+    if (costo.falta) x.falta += tickets; else x.c += costo.c;
+  };
+  ORDEN_JP.forEach(g => {
+    const lista = jLista(g);
+    sorteos[g].forEach(d => {
+      const pr = jPrecioVigente(g, d);
+      lista.forEach(t => {
+        if (!jJuegaEn(t, d) || (cid !== null && t.cliente_id !== cid)) return;
+        const q = jCant(t), x = jCosto(t, pr);
+        sumar(g, t.cliente_id, q, x);
+        if (conDetalle) detalle.push({ g, d, t, q, x });
+      });
+    });
+  });
+  const totalC = ORDEN_JP.reduce((s, g) => s + tot[g].c, 0);
+  const totalT = ORDEN_JP.reduce((s, g) => s + tot[g].tickets, 0);
+  const totalF = ORDEN_JP.reduce((s, g) => s + tot[g].falta, 0);
+  return { tot, porCli, totalC, totalT, totalF, detalle };
+}
+// Los sorteos de cada juego en el período
+function rSorteosDe(desde, per) {
+  const ahora = new Date(), hoy = fISO(ahora), minuto = ahora.getHours() * 60 + ahora.getMinutes(), sorteos = {};
+  ORDEN_JP.forEach(g => { sorteos[g] = rSorteos(g, desde, per, hoy, minuto); });
+  return sorteos;
+}
+// Primer y último día del período (para avisar lo suspendido)
+function rLimites(sorteos, desde, per) {
+  const todas = ORDEN_JP.flatMap(g => sorteos[g]);
+  if (!todas.length) return null;
+  const d1 = todas.reduce((a, b) => (b < a ? b : a));
+  return { d1, d2: per === 's1' ? todas.reduce((a, b) => (b > a ? b : a)) : sumarDias(rHasta(desde, per), -1) };
+}
+function rRango(sorteos, desde, per) {
+  return per === 's1'
+    ? 'Un sorteo de cada juego: ' + ORDEN_JP.map(g => `${JP[g].nombre} ${fechaCorta(sorteos[g][0])}`).join(' · ')
+    : `Del ${fechaAnio(desde)} al ${fechaAnio(sumarDias(rHasta(desde, per), -1))}`;
+}
+// Lo suspendido en algún momento del período: clientes enteros y jugadas sueltas (cid: solo de ese cliente)
+const rJugadaDe = s => (s.tabla === 'poceada' ? J.poc.fijos : J.jugadas).find(t => t.id === s.jugada_id) || null;
+function rSuspendidos(lim, cid) {
+  if (!lim) return { clientes: [], jugadas: [] };
+  const toca = s => s.desde <= lim.d2 && (!s.hasta || s.hasta >= lim.d1) && (cid === null || s.cliente_id === cid) && cliente(s.cliente_id);
+  const clientes = J.susp.filter(s => !s.tabla && toca(s))
+    .sort((a, b) => colNombre.compare(cliente(a.cliente_id).nombre, cliente(b.cliente_id).nombre) || jPorFecha(a, b));
+  const jugadas = J.susp.filter(s => s.tabla && toca(s) && rJugadaDe(s));
+  return { clientes, jugadas };
+}
+const rCuando = s => (s.hasta ? `del ${fechaCorta(s.desde)} al ${fechaCorta(s.hasta)}` : `desde el ${fechaCorta(s.desde)}`);
+function rTextoSusp(su) {
+  const partes = [];
+  // cada cliente una vez (con sus suspensiones del período); si son muchos, los primeros y cuántos más
+  const porCli = new Map();
+  su.clientes.forEach(s => { if (!porCli.has(s.cliente_id)) porCli.set(s.cliente_id, []); porCli.get(s.cliente_id).push(s); });
+  const nombres = [...porCli.entries()].map(([cid, l]) => `${cliente(cid).nombre} (${l.map(rCuando).join(' y ')})`);
+  const MAX = 8;
+  if (nombres.length) partes.push(nombres.slice(0, MAX).join(', ') + (nombres.length > MAX ? ` y ${nombres.length - MAX === 1 ? '1 cliente más' : nombres.length - MAX + ' clientes más'}` : ''));
+  if (su.jugadas.length) partes.push(su.jugadas.length === 1 ? '1 jugada fija suspendida' : su.jugadas.length + ' jugadas fijas suspendidas');
+  return partes.length ? `No se cuenta lo suspendido mientras está suspendido: ${partes.join('; y ')}.` : '';
+}
 async function pintarResumen() {
   if (J.juego !== 'resumen') return;
   $('r-falta-sql').style.display = J.faltaSQL ? 'block' : 'none';
@@ -1903,10 +2310,8 @@ async function pintarResumen() {
   const cont = $('r-resultado');
   if (!J.cargado) { cont.innerHTML = '<div class="vacio">Cargando…</div>'; return; }
   const tok = ++R.token;
-  const ahora = new Date(), hoy = fISO(ahora), minuto = ahora.getHours() * 60 + ahora.getMinutes();
-  const desde = R.desde || hoy, per = R.periodo;
-  const sorteos = {};
-  ORDEN_JP.forEach(g => { sorteos[g] = rSorteos(g, desde, per, hoy, minuto); });
+  const desde = R.desde || fISO(new Date()), per = R.periodo;
+  const sorteos = rSorteosDe(desde, per);
   // Tickets de un solo sorteo de la Poceada en esas fechas (los fijos ya están en la página): una consulta
   // para todo el período, si falta alguno de esos sorteos (o al volver a la pestaña, por si cambiaron)
   const sp = sorteos.poceada || [];
@@ -1924,32 +2329,10 @@ async function pintarResumen() {
   }
   const cid = R.cliente ? Number(R.cliente) : null;
   // Sumas por juego y por cliente
-  const tot = {}, porCli = new Map();
-  ORDEN_JP.forEach(g => { tot[g] = { sorteos: sorteos[g].length, tickets: 0, c: 0, falta: 0 }; });
-  const sumar = (g, clienteId, tickets, costo) => {
-    if (cid !== null && clienteId !== cid) return;
-    const T = tot[g];
-    T.tickets += tickets;
-    if (costo.falta) T.falta += tickets; else T.c += costo.c;
-    if (!porCli.has(clienteId)) porCli.set(clienteId, {});
-    const pc = porCli.get(clienteId), x = pc[g] || (pc[g] = { tickets: 0, c: 0, falta: 0 });
-    x.tickets += tickets;
-    if (costo.falta) x.falta += tickets; else x.c += costo.c;
-  };
-  ORDEN_JP.forEach(g => {
-    const lista = jLista(g);
-    sorteos[g].forEach(d => {
-      const pr = jPrecioVigente(g, d);
-      lista.forEach(t => { if (jJuegaEn(t, d)) sumar(g, t.cliente_id, jCant(t), jCosto(t, pr)); });
-    });
-  });
-  const totalC = ORDEN_JP.reduce((s, g) => s + tot[g].c, 0);
-  const totalT = ORDEN_JP.reduce((s, g) => s + tot[g].tickets, 0);
-  const totalF = ORDEN_JP.reduce((s, g) => s + tot[g].falta, 0);
+  const { tot, porCli, totalC, totalT, totalF } = rCalcular(sorteos, cid);
   const cli = cid !== null ? cliente(cid) : null;
-  const rango = per === 's1'
-    ? 'Un sorteo de cada juego: ' + ORDEN_JP.map(g => `${JP[g].nombre} ${fechaCorta(sorteos[g][0])}`).join(' · ')
-    : `Del ${fechaAnio(desde)} al ${fechaAnio(sumarDias(rHasta(desde, per), -1))}`;
+  const rango = rRango(sorteos, desde, per);
+  const textoSusp = rTextoSusp(rSuspendidos(rLimites(sorteos, desde, per), cid));
   const plata = x => (x.falta === x.tickets ? '—' : pesosC(x.c));   // "—" si a todos les falta el precio
   const celda = x => (!x || !x.tickets) ? '<span class="gris">—</span>'
     : `${plata(x)}<small>${x.tickets === 1 ? '1 ticket' : x.tickets + ' tickets'}</small>${x.falta ? `<span class="falta">falta precio de ${x.falta}</span>` : ''}`;
@@ -1960,6 +2343,7 @@ async function pintarResumen() {
         <div class="ayuda">${cli ? esc(cli.nombre) : (porCli.size === 1 ? 'de 1 cliente' : `de ${porCli.size} clientes`)}</div></div>
     </div>
     <div class="ayuda" style="margin-bottom:10px;">${esc(rango)}</div>`;
+  if (textoSusp) h += `<div class="aviso aviso-susp">⏸️ ${esc(textoSusp)}</div>`;
   ORDEN_JP.filter(g => tot[g].falta).forEach(g => {
     h += `<div class="aviso aviso-oro">Falta el precio ${art(g)} ${esc(JP[g].nombre)} en algún sorteo del período: ${tot[g].falta === 1 ? '1 ticket no se sumó' : tot[g].falta + ' tickets no se sumaron'}. Cargalo en la pestaña ${esc(JP[g].nombre)}.</div>`;
   });
@@ -1986,10 +2370,348 @@ async function pintarResumen() {
       h += `<tr class="total"><td>Total (${filasCli.length === 1 ? '1 cliente' : filasCli.length + ' clientes'})</td>${cols.map(g => `<td>${plata(tot[g])}</td>`).join('')}<td>${pesosC(totalC)}</td></tr></table></div>`;
     }
   }
-  h += `<div class="ayuda" style="margin-top:12px;">Cuenta las jugadas fijas que hay hoy (las dadas de baja, solo hasta su último sorteo) y las de un solo sorteo ya cargadas para esas fechas, con el precio de cada sorteo (si cargaste un cambio de precio para más adelante, desde ahí usa ese). Cada cartón y cada automática es un ticket. Las "cuando pide" se cuentan solo en los sorteos en que se jugaron.</div>`;
+  h += `<div class="ayuda" style="margin-top:12px;">Cuenta las jugadas fijas que hay hoy (las dadas de baja, solo hasta su último sorteo; las suspendidas, no mientras están suspendidas) y las de un solo sorteo ya cargadas para esas fechas, con el precio de cada sorteo (si cargaste un cambio de precio para más adelante, desde ahí usa ese). Cada cartón y cada automática es un ticket. Las "cuando pide" se cuentan solo en los sorteos en que se jugaron.</div>`;
   cont.innerHTML = h;
 }
 
+
+// =====================
+// PDF: PLANILLA DE UN SORTEO, RESUMEN DE PLATA O UN CLIENTE
+// (el generador de PDF se trae recién la primera vez que se usa)
+// =====================
+const PDF = { generando: false };
+function cargarJsPDF() {
+  if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  if (!cargarJsPDF.promesa) cargarJsPDF.promesa = new Promise((bien, mal) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = () => (window.jspdf && window.jspdf.jsPDF ? bien(window.jspdf.jsPDF) : mal(new Error('el generador de PDF no cargó bien')));
+    s.onerror = () => { cargarJsPDF.promesa = null; s.remove(); mal(new Error('no se pudo cargar el generador de PDF (revisá internet)')); };
+    document.head.appendChild(s);
+  });
+  return cargarJsPDF.promesa;
+}
+// La letra del PDF tiene las letras del castellano (con tildes y ñ), pero no emojis ni algunos signos: esos se cambian o se sacan
+const pdfTexto = s => String(s == null ? '' : s)
+  .replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').replace(/[\u2013\u2014\u2212]/g, '-').replace(/\u2026/g, '...')
+  .replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/\u2022/g, '·')
+  .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/[^\u0000-\u00FF]/g, '').replace(/\s+/g, ' ').trim();
+const pdfPesos = c => pesosC(c).replace(/\u00A0/g, ' ');
+// (el nombre del archivo, sin tildes ni ñ: algunos navegadores bajan "download" si las tiene)
+const pdfArchivo = s => sinAcentos(String(s)).replace(/[^\x20-\x7E]/g, '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+const ddmmaaaa = f => f.split('-').reverse().join('-');
+function pdfGenerado() {
+  const d = new Date();
+  return `Generado el ${fechaAnio(fISO(d))} a las ${dos(d.getHours())}:${dos(d.getMinutes())} por ${(usuarioActual && usuarioActual.nombre) || '?'}`;
+}
+// Hoja A4: márgenes, letra, salto de página, títulos, párrafos, tablas y, al final, el pie con la página
+function hojaPDF(JsPDF) {
+  const doc = new JsPDF({ unit: 'pt', format: 'a4', orientation: 'p' });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 40;
+  const P = { doc, W, H, M, ancho: W - 2 * M, y: M, abajo: H - M - 16 };
+  P.letra = (tam, estilo = 'normal', color = [20, 20, 20]) => { doc.setFont('helvetica', estilo); doc.setFontSize(tam); doc.setTextColor(...color); };
+  P.cabe = alto => P.y + alto <= P.abajo;
+  P.pagina = () => { doc.addPage(); P.y = M; };
+  P.pie = texto => {
+    const n = doc.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      doc.setPage(i); P.letra(8.5, 'normal', [120, 120, 120]);
+      doc.text(pdfTexto(texto), M, H - 24);
+      doc.text(`Página ${i} de ${n}`, W - M, H - 24, { align: 'right' });
+    }
+  };
+  P.titulo = (txt, sub, sub2) => {
+    P.letra(19, 'bold'); doc.text(doc.splitTextToSize(pdfTexto(txt), P.ancho)[0], M, P.y + 18);
+    P.letra(11.5, 'normal', [70, 70, 70]); doc.text(doc.splitTextToSize(pdfTexto(sub), P.ancho)[0], M, P.y + 36);
+    P.y += 44;
+    if (sub2) { P.letra(9.5, 'normal', [120, 120, 120]); doc.text(pdfTexto(sub2), M, P.y + 6); P.y += 12; }
+    P.y += 10;
+  };
+  // Un subtítulo con una línea abajo (no queda solo al final de la hoja: "despues" es lo que tiene que entrar con él)
+  P.subtitulo = (txt, derecha = '', despues = 30) => {
+    if (!P.cabe(26 + despues)) P.pagina();
+    P.letra(12.5, 'bold'); doc.text(pdfTexto(txt), M, P.y + 13);
+    if (derecha) { P.letra(10.5, 'normal', [90, 90, 90]); doc.text(pdfTexto(derecha), W - M, P.y + 13, { align: 'right' }); }
+    doc.setDrawColor(190, 190, 190); doc.setLineWidth(0.8); doc.line(M, P.y + 18, W - M, P.y + 18);
+    P.y += 26;
+  };
+  P.parrafo = (txt, tam = 9.5, estilo = 'normal', color = [90, 90, 90]) => {
+    P.letra(tam, estilo, color);
+    const lh = tam * 1.35;
+    doc.splitTextToSize(pdfTexto(txt), P.ancho).forEach(l => { if (!P.cabe(lh)) P.pagina(); P.letra(tam, estilo, color); doc.text(l, M, P.y + tam); P.y += lh; });
+    P.y += 5;
+  };
+  // Tabla: cols = [{ t: título, w: parte del ancho, a: 'right' }]; filas de textos ("\n" = otro renglón en la celda);
+  // si no entra en la hoja, sigue en otra con los títulos de nuevo
+  P.tabla = (cols, filas, { total = null, tam = 9.5 } = {}) => {
+    const lh = tam * 1.3, xs = [];
+    let x0 = M;
+    cols.forEach(c => { xs.push(x0); x0 += c.w * P.ancho; });
+    const partir = fila => fila.map((v, i) => [].concat(...String(v == null ? '' : v).split('\n').map(p => doc.splitTextToSize(pdfTexto(p) || ' ', cols[i].w * P.ancho - 6))));
+    const escribir = (ls, y) => ls.forEach((l, i) => {
+      const c = cols[i];
+      l.forEach((txt, k) => {
+        if (c.a === 'right') doc.text(txt, xs[i] + c.w * P.ancho - 3, y + k * lh, { align: 'right' });
+        else doc.text(txt, xs[i] + 3, y + k * lh);
+      });
+    });
+    const cabecera = () => {
+      P.letra(tam, 'bold', [50, 50, 50]);
+      const ls = partir(cols.map(c => c.t)), alto = Math.max(...ls.map(l => l.length)) * lh + 6;
+      doc.setFillColor(232, 232, 232); doc.rect(M, P.y, P.ancho, alto, 'F');
+      escribir(ls, P.y + 3 + tam * 0.95);
+      P.y += alto;
+    };
+    const renglon = (fila, estilo, fondo) => {
+      P.letra(tam, estilo);
+      const ls = partir(fila), alto = Math.max(...ls.map(l => l.length)) * lh + 6;
+      if (!P.cabe(alto)) { P.pagina(); cabecera(); P.letra(tam, estilo); }
+      if (fondo) { doc.setFillColor(...fondo); doc.rect(M, P.y, P.ancho, alto, 'F'); }
+      escribir(ls, P.y + 3 + tam * 0.95);
+      doc.setDrawColor(215, 215, 215); doc.setLineWidth(0.5); doc.line(M, P.y + alto, M + P.ancho, P.y + alto);
+      P.y += alto;
+    };
+    if (!P.cabe(lh * 3 + 18)) P.pagina();
+    cabecera();
+    filas.forEach(f => renglon(f, 'normal'));
+    if (total) renglon(total, 'bold', [246, 240, 222]);
+    P.y += 12;
+  };
+  return P;
+}
+// Una jugada en texto: lo que se juega (números, automáticas o cartones) y el detalle (modalidades, tipo, nota)
+function pdfJugada(t, f, anotados) {
+  const g = t.juego, JG = JP[g] || { nombre: g }, q = jCant(t);
+  const plus = v => (v === null || v === undefined || !JG.plus ? '' : `   ${JG.plus.nombre} ${v}`);
+  let que;
+  if (t.automatica) {
+    que = q === 1 ? 'Automática' : `${q} automáticas`;
+    if (anotados && anotados.length) que += ': ' + anotados.map(x => (q > 1 ? `(${x.orden}) ` : '') + x.numeros.join(' ') + plus(x.plus)).join('   ');
+  } else if (JG.cartones) {
+    que = (q === 1 ? '1 cartón' : `${q} cartones`) + (t.numeros.length ? ' con ' + t.numeros.join(' ') : ' (cualquier cartón)');
+    if (anotados && anotados.length) que += ' - N° ' + anotados.map(x => x.numero_carton || `cartón ${x.orden}`).join(', ');
+  } else que = t.numeros.join('  ') + plus(t.plus);
+  const det = [];
+  if (conAdicionales(g)) det.push(`${baseCorta(g)}${t.revancha ? ' + ' + JG.adic1 : ''}${t.siempre_sale ? ' + ' + JG.adic2 : ''}`);
+  det.push(esPide(t) ? 'Cuando pide' : esFija(t) ? `Fija (${jDiasTexto(t.dias)})` : `Solo el sorteo del ${fechaCorta(t.desde)}${t.origen_id ? ' (la pidió)' : ''}`);
+  if (t.nota) det.push('Nota: ' + t.nota);
+  return { que, det: det.join(' · ') };
+}
+
+// ---- Planilla de un sorteo (los clientes y sus jugadas, para cargarlas en la máquina) ----
+async function pdfPlanilla(P, g, f) {
+  const { doc } = P, JG = JP[g];
+  // lo de ese sorteo: los tickets de un solo sorteo de la Poceada y lo anotado de las automáticas y los cartones
+  if (g === 'poceada' && J.poc.sueltos[f] === undefined && !(await jCargarSueltos(f, f))) return null;
+  if (g !== 'poceada' && J.tickets[f] === undefined && jLista(g).some(t => jHayQueAnotar(t) && jJuegaEn(t, f))) await jCargarTickets(f);
+  const pr = jPrecioVigente(g, f);
+  const clientes = clientesOrdenados().map(c => ({ c, tks: jJugadasDe(g, c.id, f) })).filter(x => x.tks.length);
+  const todas = [].concat(...clientes.map(x => x.tks)), r = jResumen(todas, pr);
+  P.titulo(`PLANILLA ${JG.nombre.toUpperCase()}`, `Sorteo del ${fechaLarga(f).toLowerCase()} · ${jCantTexto(g, r)} de ${clientes.length === 1 ? '1 cliente' : clientes.length + ' clientes'}`, pdfGenerado());
+  const xN = P.M + 22, anchoN = P.ancho - 22 - 78, lh = 13;
+  if (!clientes.length) P.parrafo('No hay jugadas en este sorteo.', 11, 'italic', [120, 120, 120]);
+  clientes.forEach(({ c, tks }) => {
+    const rc = jResumen(tks, pr);
+    const filas = tks.map(t => {
+      const an = jHayQueAnotar(t) ? (jTicketsDe(t.k, f) || []) : null, x = jCosto(t, pr), j = pdfJugada(t, f, an);
+      P.letra(11.5, 'bold'); const lq = doc.splitTextToSize(pdfTexto(j.que), anchoN);
+      P.letra(9, 'normal'); const ld = doc.splitTextToSize(pdfTexto(j.det), anchoN);
+      return { lq, ld, x, alto: lq.length * 14 + ld.length * 11.5 + 7 };
+    });
+    P.subtitulo(c.nombre, `${jCantTexto(g, rc)} · ${rc.faltan ? 'falta precio' : pdfPesos(rc.c)}`, filas[0].alto);
+    filas.forEach(({ lq, ld, x, alto }) => {
+      if (!P.cabe(alto)) { P.pagina(); P.subtitulo(`${c.nombre} (sigue)`, '', alto); }
+      doc.setDrawColor(70, 70, 70); doc.setLineWidth(0.9); doc.rect(P.M + 4, P.y + 2, 10, 10);
+      P.letra(11.5, 'bold'); lq.forEach((l, i) => doc.text(l, xN, P.y + 11 + i * 14));
+      P.letra(9, 'normal', [100, 100, 100]); ld.forEach((l, i) => doc.text(l, xN, P.y + 11 + lq.length * 14 + i * 11.5 - 2));
+      P.letra(10.5, x.falta ? 'italic' : 'bold', x.falta ? [150, 110, 0] : [20, 20, 20]);
+      doc.text(x.falta ? 'falta precio' : pdfPesos(x.c), P.W - P.M, P.y + 11, { align: 'right' });
+      P.y += alto;
+    });
+    P.y += 8;
+  });
+  // Total del sorteo: cantidad × precio de cada cosa
+  if (todas.length) {
+    const PZ = k => (pr ? cent(pr[k]) : null);
+    const renglones = [[JG.base || (JG.cartones ? 'Cartones' : 'Jugadas'), r.tickets, PZ('precio')]];
+    if (JG.adic1) renglones.push([JG.adic1, r.rev, PZ('precio_revancha')]);
+    if (JG.adic2) renglones.push([JG.adic2, r.ss, PZ('precio_siempre_sale')]);
+    let falta = false, total = 0;
+    const filas = renglones.filter(([, cant], i) => cant || i === 0).map(([et, cant, p]) => {
+      if (p === null) { falta = true; return [et, String(cant), 'falta', 'falta el precio']; }
+      total += cant * p;
+      return [et, String(cant), pdfPesos(p), pdfPesos(cant * p)];
+    });
+    P.subtitulo('Total del sorteo', '', 60);
+    P.tabla([{ t: 'Qué', w: 0.46 }, { t: 'Cantidad', w: 0.14, a: 'right' }, { t: 'Precio', w: 0.18, a: 'right' }, { t: 'Subtotal', w: 0.22, a: 'right' }], filas,
+      { total: ['Total', String(r.tickets), '', falta ? '— (falta un precio)' : pdfPesos(total)] });
+  }
+  // Las suspendidas (para no cargarlas por error)
+  const susp = clientesOrdenados().map(c => ({ c, tks: jSuspendidasDe(g, c.id, f) })).filter(x => x.tks.length);
+  if (susp.length) {
+    P.subtitulo('No juegan este sorteo (suspendidas)', '', 30);
+    susp.forEach(({ c, tks }) => tks.forEach(t => P.parrafo(`${c.nombre}: ${pdfJugada(t, f, null).que} (${jEstado(t, f).replace(/^⏸️\uFE0F?\s*/, '')})`, 9.5, 'normal', [90, 90, 90])));
+  }
+  return pdfArchivo(`Planilla ${JG.nombre} ${ddmmaaaa(f)}`);
+}
+
+// ---- Resumen de plata del período (por juego y por cliente) ----
+async function pdfResumen(P, desde, per) {
+  const sorteos = rSorteosDe(desde, per);
+  const sp = sorteos.poceada || [];
+  if (sp.length && !(await jCargarSueltos(sp[0], sp[sp.length - 1]))) return null;
+  const { tot, porCli, totalC, totalT } = rCalcular(sorteos, null);
+  const lim = rLimites(sorteos, desde, per);
+  P.titulo('RESUMEN DE PLATA', rRango(sorteos, desde, per), pdfGenerado());
+  P.letra(13, 'bold');
+  P.doc.text(pdfTexto(`Plata: ${pdfPesos(totalC)}  ·  Tickets: ${totalT}  ·  Clientes: ${porCli.size}`), P.M, P.y + 12);
+  P.y += 24;
+  ORDEN_JP.filter(g => tot[g].falta).forEach(g => P.parrafo(`Falta el precio ${art(g)} ${JP[g].nombre} en algún sorteo del período: ${tot[g].falta === 1 ? '1 ticket no se sumó' : tot[g].falta + ' tickets no se sumaron'}.`, 9.5, 'bold', [150, 110, 0]));
+  const ts = rTextoSusp(rSuspendidos(lim, null));
+  if (ts) P.parrafo(ts, 9.5, 'normal', [40, 100, 140]);
+  const plata = x => (x.falta === x.tickets ? '—' : pdfPesos(x.c)) + (x.falta ? `\nfalta precio de ${x.falta}` : '');
+  P.subtitulo('Por juego', '', 60);
+  P.tabla([{ t: 'Juego', w: 0.4 }, { t: 'Sorteos', w: 0.16, a: 'right' }, { t: 'Tickets', w: 0.16, a: 'right' }, { t: 'Plata', w: 0.28, a: 'right' }],
+    ORDEN_JP.map(g => [JP[g].nombre, String(tot[g].sorteos), tot[g].tickets ? String(tot[g].tickets) : '—', tot[g].tickets ? plata(tot[g]) : '—']),
+    { total: ['Total', '', String(totalT), pdfPesos(totalC)] });
+  const cols = ORDEN_JP.filter(g => tot[g].tickets);
+  const filasCli = [...porCli.entries()].map(([id, x]) => ({ id, nombre: (cliente(id) || { nombre: '?' }).nombre, x }))
+    .sort((a, b) => colNombre.compare(a.nombre, b.nombre) || a.id - b.id);
+  P.subtitulo('Por cliente', '', 60);
+  if (!filasCli.length) P.parrafo('Ningún cliente tiene jugadas en este período.', 10, 'italic', [120, 120, 120]);
+  else {
+    const wJ = Math.min(0.17, 0.62 / (cols.length + 1));
+    const tam = cols.length > 4 ? 8.5 : 9.5;
+    const celda = x => (!x || !x.tickets ? '—' : plata(x));
+    P.tabla([{ t: 'Cliente', w: 1 - wJ * (cols.length + 1) }].concat(cols.map(g => ({ t: JP[g].nombre, w: wJ, a: 'right' })), [{ t: 'Total', w: wJ, a: 'right' }]),
+      filasCli.map(({ nombre, x }) => {
+        const tc = cols.reduce((s, g) => s + (x[g] ? x[g].c : 0), 0);
+        return [nombre].concat(cols.map(g => celda(x[g])), [pdfPesos(tc)]);
+      }),
+      { total: [`Total (${filasCli.length === 1 ? '1 cliente' : filasCli.length + ' clientes'})`].concat(cols.map(g => pdfPesos(tot[g].c)), [pdfPesos(totalC)]), tam });
+  }
+  P.parrafo('Cuenta las jugadas fijas que hay hoy (las dadas de baja, solo hasta su último sorteo; las suspendidas, no mientras están suspendidas) y las de un solo sorteo ya cargadas para esas fechas, con el precio de cada sorteo. Cada cartón y cada automática es un ticket. Las "cuando pide" se cuentan solo en los sorteos en que se jugaron.', 8.5, 'normal', [120, 120, 120]);
+  const l = lim || { d1: desde, d2: desde };
+  return pdfArchivo(`Resumen de plata ${ddmmaaaa(l.d1)} al ${ddmmaaaa(l.d2)}`);
+}
+
+// ---- Un cliente: sus jugadas de todos los juegos y lo que paga en el período ----
+async function pdfCliente(P, cid, desde, per) {
+  const c = cliente(cid);
+  if (!c) return null;
+  const sorteos = rSorteosDe(desde, per);
+  const sp = sorteos.poceada || [];
+  if (sp.length && !(await jCargarSueltos(sp[0], sp[sp.length - 1]))) return null;
+  const { tot, totalC, totalT, totalF, detalle } = rCalcular(sorteos, cid, true);
+  const lim = rLimites(sorteos, desde, per) || { d1: desde, d2: desde };
+  const datos = [c.telefono ? 'Tel.: ' + c.telefono : '', c.direccion ? 'Dirección: ' + c.direccion : ''].filter(Boolean).join(' · ');
+  P.titulo(c.nombre, `Sus jugadas y lo que paga · ${rRango(sorteos, desde, per)}`, [datos, pdfGenerado()].filter(Boolean).join(' · '));
+  P.letra(13, 'bold');
+  P.doc.text(pdfTexto(`Paga: ${pdfPesos(totalC)}  ·  Tickets: ${totalT}`), P.M, P.y + 12);
+  P.y += 24;
+  if (totalF) P.parrafo(`Falta el precio de algún juego en algún sorteo del período: ${totalF === 1 ? '1 ticket no se sumó' : totalF + ' tickets no se sumaron'}.`, 9.5, 'bold', [150, 110, 0]);
+  const ts = rTextoSusp(rSuspendidos(lim, cid));
+  if (ts) P.parrafo(ts, 9.5, 'normal', [40, 100, 140]);
+  // Sus jugadas: las fijas que todavía juegan en el período, las de un solo sorteo del período y las "cuando pide"
+  P.subtitulo('Sus jugadas', '', 50);
+  let alguna = false;
+  ORDEN_JP.forEach(g => {
+    const mias = jLista(g).filter(t => t.cliente_id === cid);
+    const lista = mias.filter(t => esFija(t) && (!t.hasta || t.hasta >= lim.d1) && t.desde <= lim.d2)
+      .concat(mias.filter(t => jTipoDe(t) === 'solo' && t.desde >= lim.d1 && t.desde <= lim.d2).sort((a, b) => (a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0)),
+        mias.filter(esPide));
+    if (!lista.length) return;
+    alguna = true;
+    P.tabla([{ t: JP[g].nombre, w: 0.44 }, { t: 'Cómo', w: 0.56 }], lista.map(t => {
+      const j = pdfJugada(t, lim.d1, null), notas = [];
+      if (esFija(t)) {
+        if (t.desde > lim.d1) notas.push(`empieza el ${fechaCorta(t.desde)}`);
+        if (t.hasta && t.hasta <= lim.d2) notas.push(`dada de baja: jugó hasta el ${fechaCorta(t.hasta)}`);
+        J.susp.filter(s => jEsDeLaJugada(t)(s) && s.desde <= lim.d2 && (!s.hasta || s.hasta >= lim.d1)).sort(jPorFecha).forEach(s => notas.push(`suspendida ${rCuando(s)}`));
+      }
+      return [j.que, j.det + (notas.length ? '\n' + notas.join(' · ') : '')];
+    }));
+  });
+  if (!alguna) P.parrafo('No tiene jugadas en este período.', 10, 'italic', [120, 120, 120]);
+  // Lo que paga: por juego y el detalle de cada sorteo
+  const juegos = ORDEN_JP.filter(g => tot[g].tickets);
+  P.subtitulo('Lo que paga', '', 60);
+  if (!juegos.length) P.parrafo('No juega nada en este período.', 10, 'italic', [120, 120, 120]);
+  else {
+    const plata = x => (x.falta === x.tickets ? '—' : pdfPesos(x.c)) + (x.falta ? `\nfalta precio de ${x.falta}` : '');
+    P.tabla([{ t: 'Juego', w: 0.4 }, { t: 'Sorteos', w: 0.16, a: 'right' }, { t: 'Tickets', w: 0.16, a: 'right' }, { t: 'Plata', w: 0.28, a: 'right' }],
+      juegos.map(g => [JP[g].nombre, String(new Set(detalle.filter(x => x.g === g).map(x => x.d)).size), String(tot[g].tickets), plata(tot[g])]),
+      { total: ['Total', '', String(totalT), pdfPesos(totalC)] });
+    const porSorteo = new Map();
+    detalle.forEach(x => {
+      const k = x.d + '|' + x.g;
+      const s = porSorteo.get(k) || { d: x.d, g: x.g, q: 0, c: 0, falta: 0 };
+      s.q += x.q; if (x.x.falta) s.falta += x.q; else s.c += x.x.c;
+      porSorteo.set(k, s);
+    });
+    const filas = [...porSorteo.values()].sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : ORDEN_JP.indexOf(a.g) - ORDEN_JP.indexOf(b.g)))
+      .map(s => [fechaCorta(s.d), JP[s.g].nombre, String(s.q), (s.falta === s.q ? '—' : pdfPesos(s.c)) + (s.falta ? `\nfalta precio de ${s.falta}` : '')]);
+    P.subtitulo('Detalle por sorteo', '', 60);
+    P.tabla([{ t: 'Sorteo', w: 0.3 }, { t: 'Juego', w: 0.3 }, { t: 'Tickets', w: 0.14, a: 'right' }, { t: 'Plata', w: 0.26, a: 'right' }], filas,
+      { total: ['Total', '', String(totalT), pdfPesos(totalC)] });
+  }
+  return pdfArchivo(`${c.nombre} ${ddmmaaaa(lim.d1)} al ${ddmmaaaa(lim.d2)}`);
+}
+
+// ---- La ventana para elegir qué PDF ----
+function pdfFechaDe(g) {
+  if (jEst(g).fecha) return jEst(g).fecha;
+  const a = new Date();
+  return jSorteoProximo(g, fISO(a), a.getHours() * 60 + a.getMinutes());
+}
+function pdfElegirJuego(g) { if (JP[g]) { $('pdf-fecha').value = pdfFechaDe(g); $('pdf-planilla').checked = true; } }
+async function abrirPdf() {
+  if (PDF.generando || !J.cargado || !ORDEN_JP.length) return;
+  const enJuego = !!JUEGOS[J.juego], g0 = enJuego ? J.juego : ORDEN_JP[0];
+  const ord = clientesOrdenados();
+  const cli0 = R.cliente && cliente(Number(R.cliente)) ? R.cliente : (ord[0] ? String(ord[0].id) : '');
+  const op0 = enJuego ? 'planilla' : (R.cliente ? 'cliente' : 'resumen');
+  const extra = `<div class="op-lista">
+      ${jOpcion('pdf', 'pdf-planilla', '<b>📋 Planilla de un sorteo</b>: los clientes y sus jugadas de un juego, para cargarlas en la máquina', { checked: op0 === 'planilla' })}
+      <div class="op-sub"><select class="form-input" id="pdf-juego" onchange="pdfElegirJuego(this.value)">${ORDEN_JP.map(g => `<option value="${g}"${g === g0 ? ' selected' : ''}>${esc(JP[g].nombre)}</option>`).join('')}</select>
+        <input type="date" class="form-input" id="pdf-fecha" value="${pdfFechaDe(g0)}" onchange="$('pdf-planilla').checked=true"></div>
+      ${jOpcion('pdf', 'pdf-resumen', '<b>📊 Resumen de plata</b>: por juego y por cliente, en un período', { checked: op0 === 'resumen' })}
+      ${jOpcion('pdf', 'pdf-cliente', '<b>👤 Un cliente</b>: sus jugadas de todos los juegos y lo que paga en un período', { checked: op0 === 'cliente', disabled: !ord.length })}
+      <div class="op-sub"><select class="form-input" id="pdf-cli" onchange="$('pdf-cliente').checked=true"${ord.length ? '' : ' disabled'}>${ord.map(c => `<option value="${c.id}"${String(c.id) === cli0 ? ' selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></div>
+      <div class="op-sub" style="margin-left:0;">Período (resumen y cliente):
+        <select class="form-input" id="pdf-periodo">${PERIODOS.map(([v, t]) => `<option value="${v}"${v === R.periodo ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        desde <input type="date" class="form-input" id="pdf-desde" value="${R.desde || fISO(new Date())}"></div>
+    </div>`;
+  if (!(await dialogo({ titulo: '📄 PDF', texto: '¿Qué PDF querés?', extra, aceptar: 'Generar PDF' }))) return;
+  const que = $('pdf-planilla').checked ? 'planilla' : $('pdf-resumen').checked ? 'resumen' : 'cliente';
+  const g = $('pdf-juego').value;
+  let f = $('pdf-fecha').value, aviso = '';
+  const per = PERIODOS.some(([v]) => v === $('pdf-periodo').value) ? $('pdf-periodo').value : 'w1';
+  const desde = /^\d{4}-\d{2}-\d{2}$/.test($('pdf-desde').value) ? $('pdf-desde').value : fISO(new Date());
+  const cid = Number($('pdf-cli').value);
+  if (que === 'planilla') {
+    if (!JP[g]) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) f = pdfFechaDe(g);
+    else if (!esDiaDe(g, f)) { const otro = jSorteoDesde(g, f, 1); aviso = ` (ese día no hay ${JP[g].nombre}: es del sorteo del ${fechaCorta(otro)})`; f = otro; }
+  }
+  if (que === 'cliente' && !cliente(cid)) { showToast('⚠️ Elegí el cliente', 'err'); return; }
+  PDF.generando = true;
+  showToast('⏳ Armando el PDF…');
+  try {
+    const JsPDF = await cargarJsPDF();
+    const P = hojaPDF(JsPDF);
+    const nombre = que === 'planilla' ? await pdfPlanilla(P, g, f) : que === 'resumen' ? await pdfResumen(P, desde, per) : await pdfCliente(P, cid, desde, per);
+    if (nombre) {
+      P.pie(`Quiniela Saguir · Fijas · ${pdfGenerado()}`);
+      P.doc.save(`${nombre}.pdf`);
+      showToast(`✅ PDF listo${aviso}`);
+    }
+  } catch (e) {
+    console.error(e);
+    showToast('❌ No se pudo generar el PDF: ' + textoError(e), 'err');
+  }
+  PDF.generando = false;
+}
 
 // =====================
 // VENTANA PARA CONFIRMAR O ESCRIBIR
