@@ -1354,6 +1354,89 @@ const VIGIA = {
   }
   if (document.readyState === 'complete') alCargar(); else window.addEventListener('load', alCargar, { once: true });
 })();
+
+// =====================
+// CIERRE POR FALTA DE USO (solo el Superadmin): si esta página queda 30 minutos sin que se toque nada
+// (teclado, mouse o pantalla), la sesión se cierra sola. 2 minutos antes aparece un aviso con "Sigo acá".
+// Cuenta cada página por separado: si se trabaja en otra pestaña, esta igual se cierra (así nadie puede
+// usar una sesión de Superadmin que quedó abierta). Lo que no esté guardado se pierde.
+// =====================
+(function () {
+  const MS_CIERRE = window.__cierreMs || 30 * 60 * 1000;
+  const MS_AVISO = window.__avisoMs || 2 * 60 * 1000;
+  let ultimoUso = Date.now(), aviso = null, cerrada = false, ultimoMovimiento = 0;
+  const esSuperadmin = () => {
+    try { return typeof usuarioActual !== 'undefined' && !!usuarioActual && !!usuarioActual.token && usuarioActual.rol === 'superadmin'; }
+    catch (e) { return false; }
+  };
+  function uso() {
+    if (cerrada) return;
+    ultimoUso = Date.now();
+    if (aviso) { aviso.remove(); aviso = null; }
+  }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, uso, { passive: true, capture: true }));
+  document.addEventListener('mousemove', () => {
+    const t = Date.now();
+    if (t - ultimoMovimiento > 3000) { ultimoMovimiento = t; uso(); }
+  }, { passive: true, capture: true });
+
+  function revisarUso() {
+    if (cerrada) return;
+    if (!esSuperadmin()) { ultimoUso = Date.now(); if (aviso) { aviso.remove(); aviso = null; } return; }
+    const sinUso = Date.now() - ultimoUso;
+    if (sinUso >= MS_CIERRE) { cerrar(); return; }
+    if (sinUso >= MS_CIERRE - MS_AVISO && !aviso) mostrarAviso();
+    if (aviso) {
+      const s = Math.max(0, Math.ceil((MS_CIERRE - sinUso) / 1000));
+      const el = document.getElementById('vigia-uso-cuenta');
+      if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+  }
+  function mostrarAviso() {
+    aviso = document.createElement('div');
+    aviso.id = 'vigia-uso';
+    aviso.setAttribute('role', 'alert');
+    aviso.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:2147482500;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;'
+      + 'background:#13161b;border:1px solid #e63946;border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.55);'
+      + 'font:500 14px "DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:center;';
+    aviso.innerHTML = '<span>🔒 <b>Tu sesión de Superadmin se cierra en <span id="vigia-uso-cuenta"></span></b> porque no se usa. Lo que no esté guardado se pierde.</span>'
+      + '<button id="vigia-uso-boton" style="background:#f0b429;color:#000;border:0;border-radius:9px;padding:8px 16px;font:700 13.5px \'DM Sans\',system-ui,sans-serif;cursor:pointer;">Sigo acá</button>';
+    document.body.appendChild(aviso);
+    document.getElementById('vigia-uso-boton').onclick = uso;
+  }
+  async function cerrar() {
+    cerrada = true;
+    window.vigiaSaliendo = true;   // al volver a entrar, sin preguntar "¿salir sin guardar?"
+    if (aviso) { aviso.remove(); aviso = null; }
+    let token = null;
+    try { token = usuarioActual && usuarioActual.token; } catch (e) { token = null; }
+    try { if (typeof detenerRenovacionSesion === 'function') detenerRenovacionSesion(); } catch (e) { /* nada */ }
+    try { usuarioActual = null; } catch (e) { /* nada */ }
+    // Se deja de ver todo lo de la página
+    Array.from(document.body.children).forEach(el => { el.style.display = 'none'; });
+    const caja = document.createElement('div');
+    caja.id = 'vigia-cerrada';
+    caja.setAttribute('role', 'alertdialog');
+    caja.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0c0f;font-family:"DM Sans",system-ui,sans-serif;';
+    caja.innerHTML = `<div style="max-width:440px;width:100%;background:#13161b;border:1px solid #f0b429;border-radius:16px;padding:26px 24px;text-align:center;color:#e8eaf0;">
+      <div style="font-size:38px;line-height:1;margin-bottom:10px;">🔒</div>
+      <div style="font-weight:700;font-size:19px;margin-bottom:10px;">Se cerró tu sesión de Superadmin</div>
+      <div style="font-size:14.5px;line-height:1.55;color:#c9ccd3;margin-bottom:18px;">Pasaron ${Math.round(MS_CIERRE / 60000)} minutos sin usar esta página. Para seguir, volvé a entrar.</div>
+      <button id="vigia-cerrada-boton" style="background:#f0b429;color:#000;border:0;border-radius:10px;padding:11px 22px;font:700 14.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;">Volver a entrar</button>
+    </div>`;
+    document.body.appendChild(caja);
+    document.getElementById('vigia-cerrada-boton').onclick = () => location.reload();
+    // Que esa sesión ya no sirva (solo esta: las del celular u otras compus siguen)
+    if (token) {
+      try {
+        await fetch(`${SUPABASE_URL}/auth/v1/logout?scope=local`, { method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}` } });
+      } catch (e) { /* sin conexión: igual ya no se ve nada y no se puede seguir */ }
+    }
+  }
+  setInterval(revisarUso, 5000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') revisarUso(); });
+  window.revisarUsoAhora = revisarUso;   // (para probarlo sin esperar)
+})();
 </script>
 </body>
 </html>
