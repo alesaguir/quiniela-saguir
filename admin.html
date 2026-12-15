@@ -433,6 +433,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
         <div class="tab" onclick="setTabSuperadmin('sorteos', this)">⚙️ Sorteos</div>
         <div class="tab" onclick="setTabSuperadmin('juegos', this)">🎰 Juegos</div>
         <div class="tab" onclick="setTabSuperadmin('pagosquiniela', this)">🧾 Pagos Quiniela</div>
+        <div class="tab" onclick="setTabSuperadmin('reportes', this)">📊 Reportes</div>
         <div class="tab" onclick="setTabSuperadmin('manual', this)">📖 Manual</div>
       </div>
 
@@ -1346,6 +1347,37 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           </div>
           <div id="juegos-form"></div>
           <div id="juegos-lista"><div style="color:var(--muted);font-size:13px;">Cargando…</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REPORTES (el atajo para copiar la imagen del reporte) — solo superadmin -->
+    <div id="seccion-reportes-ajustes" style="display:none;">
+      <div style="margin-top:32px;margin-bottom:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;">📊 Reportes</div>
+        <span style="background:rgba(124,58,237,0.2);color:#a78bfa;border:1px solid rgba(124,58,237,0.3);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;">SOLO SUPERADMIN</span>
+      </div>
+      <div class="card">
+        <div class="card-body">
+          <div style="font-weight:700;font-size:15px;margin-bottom:8px;">⌨️ Atajo para copiar la imagen del reporte</div>
+          <div style="font-size:13px;color:rgba(255,255,255,0.7);margin-bottom:14px;line-height:1.6;">
+            En Reportes, con una subagencia elegida, este atajo guarda el reporte, arma la imagen, la deja copiada y abre la ventana para verla.
+            Después se pega en WhatsApp con <b>Ctrl+V</b>. Lo usan los que tienen permiso de Reportes.
+          </div>
+          <div style="font-size:14px;margin-bottom:14px;">Atajo puesto: <b id="ra-atajo-actual" style="font-size:16px;color:var(--gold);">…</b></div>
+          <div id="ra-captura" style="display:none;border:1px dashed rgba(255,255,255,0.3);border-radius:10px;padding:14px;margin-bottom:14px;">
+            <div style="font-size:13px;margin-bottom:6px;">Apretá la combinación nueva (Esc para cancelar):</div>
+            <div id="ra-apretada" style="font-size:20px;font-weight:700;min-height:28px;">—</div>
+            <div id="ra-motivo" style="font-size:12.5px;margin-top:6px;line-height:1.5;"></div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.5;">No pruebes Ctrl+W, Ctrl+T ni Ctrl+N: Edge cierra o abre pestañas antes de que la página se entere.</div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-primary" style="width:auto;padding:9px 18px;font-size:13px;" id="ra-btn-cambiar" onclick="raEmpezar()" disabled>⌨️ Cambiar atajo</button>
+            <button class="btn btn-primary" style="width:auto;padding:9px 18px;font-size:13px;display:none;" id="ra-btn-guardar" onclick="raGuardar()" disabled>💾 Guardar</button>
+            <button class="btn btn-ghost" style="padding:9px 16px;font-size:13px;display:none;" id="ra-btn-cancelar" onclick="raCancelar()">Cancelar</button>
+            <button class="btn btn-ghost" style="padding:9px 16px;font-size:13px;" id="ra-btn-fabrica" onclick="raVolverDeFabrica()" disabled>↩ Volver a Ctrl+Q</button>
+          </div>
+          <div id="ra-nota" style="font-size:12px;color:var(--muted);margin-top:12px;line-height:1.5;">En Reportes, el atajo nuevo vale al volver a entrar a la página (o al recargarla).</div>
         </div>
       </div>
     </div>
@@ -7128,6 +7160,7 @@ const PANELES_SUPERADMIN = {
   sorteos: 'seccion-config',
   juegos: 'seccion-juegos',
   pagosquiniela: 'seccion-pagos-quiniela',
+  reportes: 'seccion-reportes-ajustes',
   manual: 'seccion-manual'
 };
 
@@ -7140,6 +7173,8 @@ function setTabSuperadmin(nombre, el) {
   if (nombre === 'visual') { actualizarPreviewVisualPanel(); cargarAgenciasEnSelectorUnaVez(); cargarEstadoActualizarPaginas(); }
   if (nombre === 'juegos') juegosCargar();
   if (nombre === 'pagosquiniela') pqCargar();
+  if (nombre === 'reportes') raCargar();
+  else raCancelar();
 }
 
 // =====================
@@ -7151,6 +7186,135 @@ function setTabSuperadmin(nombre, el) {
 const JUE = { lista: [], cargado: false, faltaSQL: false, form: null, ocupado: false };
 const JUE_DIAS = [[1, 'Lun'], [2, 'Mar'], [3, 'Mié'], [4, 'Jue'], [5, 'Vie'], [6, 'Sáb'], [0, 'Dom']];
 function escJ(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+// =====================
+// SUPERADMIN → 📊 REPORTES: el atajo para copiar la imagen del reporte (reportes.html lo lee de reportes_ajustes)
+// Edge en Windows ya usa casi todas las combinaciones de Ctrl con una letra; las que quedan libres son estas.
+// =====================
+const RA_DE_FABRICA = 'Ctrl+Q';
+const RA_LIBRES = ['Ctrl+Q', 'Ctrl+B', 'Ctrl+I', 'Ctrl+Shift+F', 'Ctrl+Shift+H', 'Ctrl+Shift+X'];
+const RA_DE_EDICION = ['Ctrl+A', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+Y', 'Ctrl+Z', 'Ctrl+Shift+V', 'Ctrl+Shift+Z'];
+const RA = { actual: null, nuevo: null, capturando: false, conColumna: false };
+
+function raBotones() {
+  const ok = RA.conColumna;
+  document.getElementById('ra-btn-cambiar').style.display = RA.capturando ? 'none' : '';
+  document.getElementById('ra-btn-cambiar').disabled = !ok;
+  document.getElementById('ra-btn-fabrica').style.display = RA.capturando ? 'none' : '';
+  document.getElementById('ra-btn-fabrica').disabled = !ok || RA.actual === RA_DE_FABRICA;
+  document.getElementById('ra-btn-guardar').style.display = RA.capturando ? '' : 'none';
+  document.getElementById('ra-btn-guardar').disabled = !RA.nuevo;
+  document.getElementById('ra-btn-cancelar').style.display = RA.capturando ? '' : 'none';
+  document.getElementById('ra-captura').style.display = RA.capturando ? 'block' : 'none';
+}
+
+async function raCargar() {
+  if (!usuarioActual || usuarioActual.rol !== 'superadmin') return;
+  raCancelar();
+  const actual = document.getElementById('ra-atajo-actual'), nota = document.getElementById('ra-nota');
+  actual.textContent = '…';
+  try {
+    const filas = await juegosApi('reportes_ajustes?id=eq.true&select=*');
+    const fila = filas && filas[0];
+    RA.conColumna = !!(fila && Object.prototype.hasOwnProperty.call(fila, 'atajo_copiar'));
+    RA.actual = RA.conColumna ? (fila.atajo_copiar || RA_DE_FABRICA) : RA_DE_FABRICA;
+    actual.textContent = RA.actual;
+    nota.style.color = RA.conColumna ? 'var(--muted)' : 'var(--red)';
+    nota.textContent = RA.conColumna
+      ? 'En Reportes, el atajo nuevo vale al volver a entrar a la página (o al recargarla).'
+      : 'Para poder cambiarlo falta correr en Supabase el SQL migracion_reportes_atajo_cumpleanos.sql. Mientras tanto, en Reportes anda Ctrl+Q.';
+  } catch (e) {
+    console.error(e);
+    RA.conColumna = false;
+    actual.textContent = '—';
+    nota.style.color = 'var(--red)';
+    nota.textContent = 'No se pudo leer el atajo: ' + (e.message || 'error') + '. Probá de nuevo.';
+  }
+  raBotones();
+}
+
+function raEmpezar() {
+  if (!RA.conColumna) return;
+  RA.capturando = true; RA.nuevo = null;
+  document.getElementById('ra-apretada').textContent = '—';
+  document.getElementById('ra-motivo').textContent = '';
+  raBotones();
+}
+function raCancelar() {
+  RA.capturando = false; RA.nuevo = null;
+  if (document.getElementById('ra-captura')) raBotones();
+}
+
+// Qué combinación se apretó, y si sirve
+function raLeerTecla(e) {
+  if (['Control', 'Shift', 'Alt', 'AltGraph', 'Meta', 'OS'].includes(e.key)) return null;   // todavía no terminó de apretar
+  let letra = '';
+  if (/^Key[A-Z]$/.test(e.code || '')) letra = e.code.slice(3);
+  else if (typeof e.key === 'string' && /^[a-zA-Z]$/.test(e.key)) letra = e.key.toUpperCase();
+  const partes = [];
+  if (e.ctrlKey) partes.push('Ctrl');
+  if (e.altKey) partes.push('Alt');
+  if (e.shiftKey) partes.push('Shift');
+  if (e.metaKey) partes.push('Windows');
+  partes.push(letra || (e.key && e.key.length === 1 ? e.key.toUpperCase() : (e.key || '?')));
+  const combo = partes.join('+');
+  const libres = 'Las que quedan libres: ' + RA_LIBRES.join(', ') + '.';
+  if (e.altKey) return { combo, error: 'Sin Alt: en el teclado en español, Ctrl+Alt es AltGr (por ejemplo, AltGr+Q escribe @). ' + libres };
+  if (e.metaKey) return { combo, error: 'Sin la tecla de Windows. ' + libres };
+  if (!e.ctrlKey) return { combo, error: 'Tiene que llevar Ctrl (y, si querés, Shift). ' + libres };
+  if (!letra) return { combo, error: 'Tiene que ser Ctrl (o Ctrl+Shift) más una letra. ' + libres };
+  if (RA_DE_EDICION.includes(combo)) return { combo, error: 'Esa sirve para escribir y editar (copiar, pegar, deshacer…). ' + libres };
+  if (!RA_LIBRES.includes(combo)) return { combo, error: 'Esa la usa Edge. ' + libres };
+  return { combo, error: '' };
+}
+
+document.addEventListener('keydown', e => {
+  if (!RA.capturando) return;
+  const seccion = document.getElementById('seccion-reportes-ajustes');
+  if (!seccion || seccion.offsetParent === null) { raCancelar(); return; }
+  if (e.key === 'Escape') { e.preventDefault(); raCancelar(); return; }
+  if (e.key === 'Enter' && !e.ctrlKey && !e.shiftKey && !e.altKey && RA.nuevo) { e.preventDefault(); raGuardar(); return; }
+  e.preventDefault();
+  e.stopPropagation();
+  const r = raLeerTecla(e);
+  if (!r) return;
+  document.getElementById('ra-apretada').textContent = r.combo;
+  const motivo = document.getElementById('ra-motivo');
+  if (r.error) {
+    RA.nuevo = null;
+    motivo.style.color = 'var(--red)';
+    motivo.textContent = '✗ ' + r.error;
+  } else if (r.combo === RA.actual) {
+    RA.nuevo = null;
+    motivo.style.color = 'var(--muted)';
+    motivo.textContent = 'Es el que ya está puesto.';
+  } else {
+    RA.nuevo = r.combo;
+    motivo.style.color = 'var(--green)';
+    motivo.textContent = '✓ Sirve. Tocá "Guardar" (o Enter).';
+  }
+  raBotones();
+}, true);
+
+async function raGuardarAtajo(atajo) {
+  if (!RA.conColumna || !RA_LIBRES.includes(atajo)) return;
+  try {
+    const filas = await juegosApi('reportes_ajustes?id=eq.true', 'PATCH', { atajo_copiar: atajo });
+    if (!filas || filas.length !== 1) throw new Error('no se guardó (¿sigue siendo Superadmin?)');
+    const antes = RA.actual;
+    RA.actual = filas[0].atajo_copiar || atajo;
+    RA.capturando = false; RA.nuevo = null;
+    document.getElementById('ra-atajo-actual').textContent = RA.actual;
+    raBotones();
+    showToast(`✅ Atajo guardado: ${RA.actual}`, 'ok');
+    registrarActividad('Cambió el atajo para copiar la imagen del reporte', `${antes} → ${RA.actual}`);
+  } catch (e) {
+    console.error(e);
+    showToast('No se pudo guardar el atajo: ' + (e.message || 'error'), 'err');
+  }
+}
+function raGuardar() { if (RA.nuevo) raGuardarAtajo(RA.nuevo); }
+function raVolverDeFabrica() { if (RA.actual !== RA_DE_FABRICA) raGuardarAtajo(RA_DE_FABRICA); }
+
 async function juegosApi(ruta, metodo = 'GET', cuerpo) {
   const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
   if (metodo !== 'GET') headers['Prefer'] = 'return=representation';   // devuelve lo que cambió: así se sabe si de verdad se guardó
