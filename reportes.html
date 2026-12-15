@@ -530,6 +530,15 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             </div>
           </div>
 
+          <div style="margin:4px 0 14px;">
+            <span style="font-size:11px;color:var(--muted);display:block;margin-bottom:4px;">🎂 Saludo de cumpleaños</span>
+            <input type="text" class="form-input" id="dc-saludo" maxlength="120" style="padding:8px 10px;font-size:13.5px;" placeholder="🎂 ¡Feliz cumpleaños, {nombre}! Te lo desea Quiniela Saguir.">
+            <div id="dc-saludo-nota" style="font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.45;">Va en una franja abajo de la imagen, el día del cumpleaños del titular. Donde dice {nombre} va el nombre para el saludo (se carga en Contactos de subagencias). Si lo dejás vacío, no se saluda a nadie.</div>
+            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;cursor:pointer;">
+              <input type="checkbox" id="dc-ver-saludo" checked style="width:16px;height:16px;accent-color:var(--gold);"> Mostrar el saludo en el ejemplo
+            </label>
+          </div>
+
           <div style="display:flex;gap:10px;align-items:center;margin-top:6px;">
             <button class="btn btn-primary" onclick="guardarDisenoImagen()">💾 Guardar diseño</button>
             <button class="btn btn-ghost" onclick="previsualizarDiseno()">👁 Ver ejemplo</button>
@@ -659,14 +668,13 @@ async function login() {
       document.getElementById('tab-diseno-imagen').style.display = 'block';
       document.getElementById('btn-nueva-subagencia').style.display = 'inline-flex';
       cargarJuegosConfig();
-      cargarDisenoImagenForm();
     }
 
     // cargarImagenConfig() no tiene nada que ver con las subagencias — antes su "await" frenaba
     // que initCarga() (que trae las pestañas de subagencia) ni siquiera arrancara hasta que
     // terminara. Ahora las tres corren al mismo tiempo, sin esperarse entre sí.
-    cargarImagenConfig();
-    cargarAjustesGenerales().then(() => { if (esSuperadmin) cargarFormAjustesGenerales(); });
+    cargarImagenConfig().then(() => { if (esSuperadmin) cargarDisenoImagenForm(); });
+    cargarAjustesGenerales().then(() => { if (esSuperadmin) cargarFormAjustesGenerales(); mostrarAtajoEnBoton(); });
     initCarga();
     cargarSubagenciasContactos();
 
@@ -905,6 +913,166 @@ function htmlCambioReporte(h) {
     if ('monto_final' in c || 'color' in c) filas.push(fila('Total', `${escH(resumenTotal(antes))} → <b>${escH(resumenTotal({ ...antes, ...c }))}</b>`, true));
   }
   return `<div class="resumen-bloque">${cab}${filas.join('')}</div>`;
+}
+
+// =====================
+// ⌨️ ATAJO PARA COPIAR LA IMAGEN (de fábrica Ctrl+Q; lo cambia el Superadmin en el admin)
+// Con una subagencia elegida: guarda, arma la imagen, la copia y abre la ventana para verla.
+// Anda aunque el cursor esté en un importe (con Ctrl no se escribe nada).
+// =====================
+const ATAJO_DE_FABRICA = 'Ctrl+Q';
+function atajoCopiar() {
+  const a = (ajustesGeneralesCache && ajustesGeneralesCache.atajo_copiar) || ATAJO_DE_FABRICA;
+  return /^Ctrl\+(Shift\+)?[A-Z]$/.test(a) ? a : ATAJO_DE_FABRICA;
+}
+function mostrarAtajoEnBoton() {
+  const b = document.querySelector('button[onclick="generarImagenActual()"]');
+  if (b) b.title = `Atajo: ${atajoCopiar()} (guarda, arma la imagen y la deja copiada)`;
+}
+function esElAtajo(e) {
+  const a = atajoCopiar();
+  const letra = a.slice(-1);
+  const conShift = a.includes('Shift+');
+  // Sin Alt: Ctrl+Alt es AltGr en los teclados en español (por ejemplo, AltGr+Q escribe "@")
+  if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey !== conShift) return false;
+  return e.code === 'Key' + letra || (typeof e.key === 'string' && e.key.toUpperCase() === letra);
+}
+let copiandoConAtajo = false;
+document.addEventListener('keydown', e => {
+  if (!esElAtajo(e)) return;
+  if (!usuarioActual || !usuarioActual.token) return;
+  if (document.getElementById('app').style.display !== 'flex') return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (document.getElementById('panel-carga').style.display === 'none') return; // solo en "Carga de reporte"
+  copiarImagenConAtajo();
+}, true);
+
+async function copiarImagenConAtajo() {
+  if (copiandoConAtajo) return;
+  if (!agenciaSeleccionada) { showToast('Elegí una subagencia primero', 'err'); return; }
+  copiandoConAtajo = true;
+  let lista = null;
+  // La imagen se pide copiar en el mismo momento en que se aprieta el atajo (si no, el navegador no deja),
+  // y se termina de armar después: primero se guarda el reporte, como con "Generar imagen"
+  const imagen = (async () => {
+    lista = await prepararImagenActual();
+    if (!lista) throw new Error('sin imagen');
+    return await new Promise((ok, mal) => lista.canvas.toBlob(b => b ? ok(b) : mal(new Error('sin imagen')), 'image/png'));
+  })();
+  try {
+    let copiada = false;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': imagen })]);
+      copiada = true;
+    } catch (e) {
+      console.error(e);
+      try { await imagen; } catch (e2) { /* no se pudo armar: prepararImagenActual() ya avisó */ }
+    }
+    if (!lista) return;
+    mostrarImagenModal(lista.canvas, lista.nombreArchivo);
+    if (copiada) {
+      showToast(`✅ Copiada la imagen de ${lista.agencia.agencia_id} · ${lista.agencia.nombre_titular || ''} — ${resumenTotal(lista.row)}. Pegala en WhatsApp con Ctrl+V`, 'ok');
+    } else {
+      showToast('La imagen se armó pero no se pudo copiar: tocá "Copiar" en la ventana', 'err');
+    }
+  } finally {
+    copiandoConAtajo = false;
+  }
+}
+
+// =====================
+// 🎂 SALUDO DE CUMPLEAÑOS
+// La base contesta a quién hay que saludar en los reportes de un día (solo el nombre). Las fechas de
+// nacimiento y las edades las ve solo el Superadmin, en Contactos de subagencias.
+// =====================
+const saludosPorFecha = {};   // { 'aaaa-mm-dd': { '670-07': 'Silvia' } }
+async function nombreParaSaludo(agenciaId, fecha) {
+  if (!fecha) return '';
+  if (!saludosPorFecha[fecha]) {
+    try {
+      const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/rpc/saludos_del_dia`, {
+        method: 'POST',
+        headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_fecha: fecha })
+      });
+      if (!res.ok) return ''; // sin el SQL nuevo, o sin conexión: la imagen sale sin saludo
+      const d = await res.json();
+      saludosPorFecha[fecha] = (d && typeof d === 'object' && !Array.isArray(d)) ? d : {};
+    } catch (e) { console.error(e); return ''; }
+  }
+  return saludosPorFecha[fecha][agenciaId] || '';
+}
+function armarSaludo(nombre, cfg) {
+  const frase = (cfg && Object.prototype.hasOwnProperty.call(cfg, 'saludo_cumpleanos')) ? String(cfg.saludo_cumpleanos || '').trim() : '';
+  if (!frase || !nombre) return '';
+  return frase.split('{nombre}').join(nombre);
+}
+
+let cumpleanosCache = {};       // { '670-07': { fecha_nacimiento, nombre_saludo } }
+let cumpleanosDisponible = false;
+async function cargarCumpleanos() {
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/subagencias_cumpleanos?select=agencia_id,fecha_nacimiento,nombre_saludo`, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
+    });
+    cumpleanosDisponible = res.ok;
+    cumpleanosCache = {};
+    if (res.ok) (await res.json() || []).forEach(c => { cumpleanosCache[c.agencia_id] = c; });
+  } catch (e) { console.error(e); cumpleanosDisponible = false; }
+}
+function edadTexto(fecha) {
+  if (!fecha) return '';
+  const [a, m, d] = fecha.split('-').map(Number);
+  if (!a || !m || !d) return '';
+  const hoy = fechaLocalHoy().split('-').map(Number);
+  let edad = hoy[0] - a;
+  if (hoy[1] < m || (hoy[1] === m && hoy[2] < d)) edad--;
+  if (edad < 0) return 'La fecha es posterior a hoy';
+  return `Tiene ${edad} año${edad === 1 ? '' : 's'}`;
+}
+function htmlCumpleanos(agenciaId) {
+  if (!cumpleanosDisponible) {
+    return `<div style="font-size:12px;color:var(--muted);margin:4px 0 2px;">🎂 Para cargar cumpleaños falta correr en Supabase el SQL del atajo y los cumpleaños.</div>`;
+  }
+  const c = cumpleanosCache[agenciaId] || {};
+  const id = escH(agenciaId);
+  return `
+        <div class="field-row">
+          <div class="field-label">🎂 Cumpleaños</div>
+          <div class="field-input-wrap" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <input type="date" class="form-input" id="sub-cumple-${id}" value="${escH(c.fecha_nacimiento || '')}" max="${fechaLocalHoy()}" style="width:auto;"
+              oninput="document.getElementById('sub-edad-${id}').textContent = edadTexto(this.value)">
+            <span id="sub-edad-${id}" style="font-size:12.5px;color:var(--muted);">${escH(edadTexto(c.fecha_nacimiento))}</span>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field-label">Nombre para el saludo</div>
+          <div class="field-input-wrap"><input type="text" class="form-input" id="sub-saludo-${id}" maxlength="40" placeholder="Ej: Silvia" value="${escH(c.nombre_saludo || '')}"></div>
+        </div>`;
+}
+// true: guardado (o nada que guardar) · false: no se pudo · 'futuro': fecha posterior a hoy
+async function guardarCumpleanos(agenciaId) {
+  if (!cumpleanosDisponible) return true;
+  const inpFecha = document.getElementById(`sub-cumple-${agenciaId}`), inpNombre = document.getElementById(`sub-saludo-${agenciaId}`);
+  if (!inpFecha || !inpNombre) return true;
+  const fecha = inpFecha.value || null, nombre = inpNombre.value.trim() || null;
+  if (fecha && fecha > fechaLocalHoy()) return 'futuro';
+  const antes = cumpleanosCache[agenciaId] || {};
+  if ((antes.fecha_nacimiento || null) === fecha && (antes.nombre_saludo || null) === nombre) return true;
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/subagencias_cumpleanos?on_conflict=agencia_id`, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`,
+        'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify({ agencia_id: agenciaId, fecha_nacimiento: fecha, nombre_saludo: nombre })
+    });
+    if (!res.ok) return false;
+    Object.keys(saludosPorFecha).forEach(k => delete saludosPorFecha[k]);   // que el próximo reporte lo tome
+    return true;
+  } catch (e) { console.error(e); return false; }
 }
 
 async function logout() {
@@ -1787,6 +1955,7 @@ async function cargarSubagenciasContactos() {
   try {
     await cargarSubagenciasCompartidas();
     subagenciasContactosCache = subagenciasTodasCache;
+    if (usuarioActual && usuarioActual.esSuperadmin) await cargarCumpleanos();
     renderSubagenciasContactos();
   } catch(e) { console.error(e); cont.innerHTML = '<div style="color:var(--red);">Error al cargar subagencias.</div>'; }
 }
@@ -1829,6 +1998,7 @@ function renderSubagenciasContactos() {
           <div class="field-label">Teléfono</div>
           <div class="field-input-wrap"><input type="text" class="form-input" id="sub-telefono-${a.agencia_id}" value="${escH(a.telefono || '')}"></div>
         </div>
+        ${htmlCumpleanos(a.agencia_id)}
         <button class="btn btn-ghost" style="font-size:12px;margin-top:6px;" onclick="guardarSubagencia('${a.agencia_id}')">💾 Guardar cambios</button>
       ` : `
         <div style="font-size:13.5px;">${a.nombre_titular || '(sin nombre)'}</div>
@@ -1872,6 +2042,10 @@ async function crearSubagencia() {
 }
 
 async function guardarSubagencia(agenciaId) {
+  // El cumpleaños se revisa antes de guardar nada
+  const inpCumple = document.getElementById(`sub-cumple-${agenciaId}`);
+  if (inpCumple && inpCumple.validity && inpCumple.validity.badInput) { showToast('La fecha del cumpleaños está incompleta: completala o borrala', 'err'); return; }
+  if (inpCumple && inpCumple.value && inpCumple.value > fechaLocalHoy()) { showToast('La fecha del cumpleaños es posterior a hoy: corregila', 'err'); return; }
   const payload = {
     nombre_titular: document.getElementById(`sub-nombre-${agenciaId}`).value.trim(),
     ciudad: document.getElementById(`sub-ciudad-${agenciaId}`).value.trim(),
@@ -1887,7 +2061,12 @@ async function guardarSubagencia(agenciaId) {
       },
       body: JSON.stringify(payload)
     });
-    if (res.ok) { showToast('✅ Datos guardados', 'ok'); cargarSubagenciasContactos(); cargarSubagenciasSelect(); }
+    if (res.ok) {
+      const cumple = await guardarCumpleanos(agenciaId);
+      if (cumple === 'futuro') { showToast('Los datos se guardaron, pero el cumpleaños no: la fecha es posterior a hoy', 'err'); return; }
+      if (cumple === false) { showToast('Los datos se guardaron, pero el cumpleaños no. Probá de nuevo.', 'err'); return; }
+      showToast('✅ Datos guardados', 'ok'); cargarSubagenciasContactos(); cargarSubagenciasSelect();
+    }
     else showToast('Error al guardar', 'err');
   } catch(e) { console.error(e); showToast('Error de conexión', 'err'); }
 }
@@ -2364,6 +2543,12 @@ function cargarDisenoImagenForm() {
   document.getElementById('dc-tamano-titulo').value = imagenConfigCache.tamano_titulo;
   document.getElementById('dc-tamano-texto').value = imagenConfigCache.tamano_texto;
   document.getElementById('dc-alineacion').value = imagenConfigCache.alineacion_encabezado || 'left';
+  // La frase del saludo (si todavía no se corrió el SQL nuevo, no hay dónde guardarla)
+  const hayFrase = Object.prototype.hasOwnProperty.call(imagenConfigCache, 'saludo_cumpleanos');
+  const inpSaludo = document.getElementById('dc-saludo');
+  inpSaludo.value = hayFrase ? (imagenConfigCache.saludo_cumpleanos || '') : '';
+  inpSaludo.disabled = !hayFrase;
+  if (!hayFrase) inpSaludo.placeholder = 'Falta correr en Supabase el SQL del atajo y los cumpleaños';
 }
 
 function leerFormDiseno() {
@@ -2376,7 +2561,10 @@ function leerFormDiseno() {
     fuente: document.getElementById('dc-fuente').value,
     tamano_titulo: parseInt(document.getElementById('dc-tamano-titulo').value) || 26,
     tamano_texto: parseInt(document.getElementById('dc-tamano-texto').value) || 14,
-    alineacion_encabezado: document.getElementById('dc-alineacion').value
+    alineacion_encabezado: document.getElementById('dc-alineacion').value,
+    // La frase va solo si la base ya la tiene (si no, guardar el diseño daría error)
+    ...(Object.prototype.hasOwnProperty.call(imagenConfigCache, 'saludo_cumpleanos')
+      ? { saludo_cumpleanos: document.getElementById('dc-saludo').value.trim() } : {})
   };
 }
 
@@ -2415,7 +2603,8 @@ function previsualizarDiseno() {
       {label:'Premio (otra subagencia)', amount: 5000},
       {label:'A favor del subagente', amount: -3000},
     ],
-    subtotal: 252000, redondeo: -2000, montoFinal: 250000, color: 'negro'
+    subtotal: 252000, redondeo: -2000, montoFinal: 250000, color: 'negro',
+    saludo: document.getElementById('dc-ver-saludo').checked ? armarSaludo('Silvia', configTemporal) : ''
   });
   imagenConfigCache = anterior; // no se guarda hasta que aprieten "Guardar diseño"
   const wrap = document.getElementById('preview-diseno-wrap');
@@ -2425,7 +2614,7 @@ function previsualizarDiseno() {
   wrap.appendChild(canvas);
 }
 
-function crearCanvasReporte({agenciaId, nombreTitular, ciudad, domicilio, fecha, items, subtotal, redondeo, montoFinal, color}) {
+function crearCanvasReporte({agenciaId, nombreTitular, ciudad, domicilio, fecha, items, subtotal, redondeo, montoFinal, color, saludo}) {
   const cfg = imagenConfigCache;
   const fuente = cfg.fuente || 'sans-serif';
   const tTitulo = cfg.tamano_titulo || 26;
@@ -2438,7 +2627,7 @@ function crearCanvasReporte({agenciaId, nombreTitular, ciudad, domicilio, fecha,
   const lineHeight = Math.round(tTexto * 1.85);
   const headerHeight = 160;
   const footerHeight = 70;
-  const height = headerHeight + Math.max(items.length, 1) * lineHeight + 136 + footerHeight;
+  const height = headerHeight + Math.max(items.length, 1) * lineHeight + 136 + footerHeight + (saludo ? 62 : 0);
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -2536,6 +2725,26 @@ function crearCanvasReporte({agenciaId, nombreTitular, ciudad, domicilio, fecha,
     : `${etiquetaFinal} ${numeroALetras(montoFinal)}`;
   ctx.fillText(textoLetras, padding, y);
 
+  // 🎂 Saludo de cumpleaños: una franja angosta, sin tocar nada de lo de arriba
+  if (saludo) {
+    y += 22;
+    const alto = 40;
+    ctx.save();
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(padding, y, width - 2 * padding, alto, 10); else ctx.rect(padding, y, width - 2 * padding, alto);
+    ctx.globalAlpha = 0.12; ctx.fillStyle = cfg.color_acento; ctx.fill();
+    ctx.globalAlpha = 0.6; ctx.strokeStyle = cfg.color_acento; ctx.lineWidth = 1; ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = cfg.color_acento;
+    // Si la frase es larga, la letra se achica para que entre en un renglón
+    let tam = tTexto + 1;
+    ctx.font = `bold ${tam}px ${fuente}`;
+    while (tam > 9 && ctx.measureText(saludo).width > width - 2 * padding - 24) { tam -= 0.5; ctx.font = `bold ${tam}px ${fuente}`; }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(saludo, width / 2, y + alto / 2 + 1);
+    ctx.restore();
+    y += alto;
+  }
+
   y += 26;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#6b7280'; ctx.font = `10.5px ${fuente}`;
@@ -2579,10 +2788,13 @@ function mostrarImagenModal(canvas, nombreArchivo) {
   document.getElementById('imagen-modal').style.display = 'flex';
 }
 
-async function generarImagenActual() {
-  if (!agenciaSeleccionada) { showToast('Elegí una subagencia primero', 'err'); return; }
+// Guarda el reporte y arma la imagen (con el saludo, si ese día corresponde). Devuelve lo necesario
+// para mostrarla o copiarla, o null si no se pudo (y en ese caso ya avisó por qué).
+async function prepararImagenActual() {
+  if (!agenciaSeleccionada) { showToast('Elegí una subagencia primero', 'err'); return null; }
   const fecha = document.getElementById('fecha-reporte').value;
-  const agenciaId = agenciaSeleccionada.agencia_id;
+  const agencia = agenciaSeleccionada;
+  const agenciaId = agencia.agencia_id;
 
   const btnImagen = document.querySelector('button[onclick="generarImagenActual()"]');
   if (btnImagen) { btnImagen.disabled = true; btnImagen.innerHTML = '<div class="loading"></div>'; }
@@ -2591,34 +2803,41 @@ async function generarImagenActual() {
   // distinto de lo que quedó persistido en Supabase, aunque en pantalla haya algo pegado/tipeado
   // de más que todavía no se guardó. Ya no hace falta una segunda consulta para releer lo mismo
   // que se acaba de guardar — guardarReporteDesdeFormulario() ahora devuelve esos datos directo.
-  const row = await guardarReporteDesdeFormulario();
+  const [row, nombreSaludo] = await Promise.all([guardarReporteDesdeFormulario(), nombreParaSaludo(agenciaId, fecha)]);
 
   if (btnImagen) { btnImagen.disabled = false; btnImagen.innerHTML = '🖼 Generar Imagen'; }
 
   if (!row) {
     showToast('No se pudo guardar antes de generar la imagen — no se generó nada', 'err');
-    return;
+    return null;
   }
 
   try {
     const canvas = crearCanvasReporte({
       agenciaId,
-      nombreTitular: agenciaSeleccionada.nombre_titular,
-      ciudad: agenciaSeleccionada.ciudad,
-      domicilio: agenciaSeleccionada.domicilio,
+      nombreTitular: agencia.nombre_titular,
+      ciudad: agencia.ciudad,
+      domicilio: agencia.domicilio,
       fecha,
       items: itemsDesdeRegistro(row),
       subtotal: row.subtotal,
       redondeo: row.redondeo,
       montoFinal: row.monto_final,
-      color: row.color
+      color: row.color,
+      saludo: nombreSaludo ? armarSaludo(nombreSaludo, imagenConfigCache) : ''
     });
-    mostrarImagenModal(canvas, `reporte_${agenciaId}_${fecha}.png`);
     document.getElementById('hint-estado').textContent = '✏️ Reporte guardado — si volvés a entrar hoy a esta subagencia, lo vas a ver para corregirlo.';
+    return { canvas, nombreArchivo: `reporte_${agenciaId}_${fecha}.png`, row, agencia };
   } catch(e) {
     console.error(e);
     showToast('Error al generar la imagen', 'err');
+    return null;
   }
+}
+
+async function generarImagenActual() {
+  const lista = await prepararImagenActual();
+  if (lista) mostrarImagenModal(lista.canvas, lista.nombreArchivo);
 }
 
 async function guardarPdfConDialogo(pdf, nombreArchivo) {
