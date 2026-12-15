@@ -556,6 +556,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 
 <div id="imagen-modal" style="display:none;position:fixed;inset:0;background:rgba(10,12,15,.85);z-index:9998;align-items:center;justify-content:center;padding:20px;">
   <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;max-width:92vw;max-height:92vh;overflow-y:auto;text-align:center;">
+    <div id="imagen-modal-estado" style="display:none;border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin:0 auto 12px;font-size:15px;font-weight:700;line-height:1.35;"></div>
     <img id="imagen-modal-img" style="max-width:100%;border-radius:8px;display:block;margin:0 auto 14px;">
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
       <button class="btn btn-primary" id="imagen-modal-copy">📋 Copiar</button>
@@ -587,11 +588,13 @@ function fechaLocalHoy() {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+let temporizadorToast = null;
 function showToast(msg, tipo) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.className = 'toast show ' + (tipo === 'err' ? 'toast-err' : 'toast-ok');
-  setTimeout(() => { t.className = 'toast'; }, 3000);
+  clearTimeout(temporizadorToast);   // que el tiempo de un aviso viejo no borre antes de tiempo el nuevo
+  temporizadorToast = setTimeout(() => { t.className = 'toast'; }, 3000);
 }
 
 async function login() {
@@ -953,12 +956,17 @@ async function copiarImagenConAtajo() {
   if (!agenciaSeleccionada) { showToast('Elegí una subagencia primero', 'err'); return; }
   copiandoConAtajo = true;
   let lista = null;
+  // Primero se vacía el portapapeles: si pegan antes de que la imagen nueva esté copiada (o si se cortó
+  // la conexión), no sale nada, en vez de la imagen de la subagencia anterior
+  const vacio = empezarImagenNueva();
   // La imagen se pide copiar en el mismo momento en que se aprieta el atajo (si no, el navegador no deja),
   // y se termina de armar después: primero se guarda el reporte, como con "Generar imagen"
   const imagen = (async () => {
     lista = await prepararImagenActual();
     if (!lista) throw new Error('sin imagen');
-    return await new Promise((ok, mal) => lista.canvas.toBlob(b => b ? ok(b) : mal(new Error('sin imagen')), 'image/png'));
+    const b = await new Promise((ok, mal) => lista.canvas.toBlob(b => b ? ok(b) : mal(new Error('sin imagen')), 'image/png'));
+    await vacio;   // la imagen va después del vaciado, nunca antes
+    return b;
   })();
   try {
     let copiada = false;
@@ -970,7 +978,7 @@ async function copiarImagenConAtajo() {
       try { await imagen; } catch (e2) { /* no se pudo armar: prepararImagenActual() ya avisó */ }
     }
     if (!lista) return;
-    mostrarImagenModal(lista.canvas, lista.nombreArchivo);
+    mostrarImagenModal(lista.canvas, lista.nombreArchivo, { etiqueta: etiquetaAgencia(lista.agencia), copiada });
     if (copiada) {
       showToast(`✅ Copiada la imagen de ${lista.agencia.agencia_id} · ${lista.agencia.nombre_titular || ''} — ${resumenTotal(lista.row)}. Pegala en WhatsApp con Ctrl+V`, 'ok');
     } else {
@@ -979,6 +987,36 @@ async function copiarImagenConAtajo() {
   } finally {
     copiandoConAtajo = false;
   }
+}
+
+// Vacía el portapapeles. Así, si se pega antes de que la imagen nueva esté copiada (o si no se pudo
+// copiar), no se pega nada, en vez de la imagen anterior (la de otra subagencia).
+function vaciarPortapapeles() {
+  try { return navigator.clipboard.writeText('').catch(e => console.error(e)); }
+  catch (e) { console.error(e); return Promise.resolve(); }
+}
+// Al empezar a armar otra imagen: se cierra la ventana de la anterior, se saca el aviso anterior y se vacía
+// el portapapeles. Así, mientras tanto, nada dice "Copiada" de otra subagencia ni se pega la imagen anterior.
+function empezarImagenNueva() {
+  turnoModal++;
+  document.getElementById('imagen-modal').style.display = 'none';
+  const t = document.getElementById('toast');
+  if (t) t.className = 'toast';
+  return vaciarPortapapeles();
+}
+function etiquetaAgencia(ag) {
+  return ag ? `${ag.agencia_id}${ag.nombre_titular ? ' · ' + ag.nombre_titular : ''}` : '';
+}
+// El cartel de arriba de la imagen: si ya está copiada, y de qué subagencia
+function estadoImagenModal(tipo, texto) {
+  const e = document.getElementById('imagen-modal-estado');
+  if (!e) return;
+  const c = { ok: ['rgba(46,196,182,0.14)', 'rgba(46,196,182,0.5)', 'var(--green)'],
+              err: ['rgba(230,57,70,0.12)', 'rgba(230,57,70,0.5)', 'var(--red)'],
+              espera: ['rgba(255,255,255,0.04)', 'var(--border)', 'var(--muted)'] }[tipo];
+  e.style.background = c[0]; e.style.borderColor = c[1]; e.style.color = c[2];
+  e.textContent = texto;
+  e.style.display = 'block';
 }
 
 // =====================
@@ -2755,7 +2793,16 @@ function crearCanvasReporte({agenciaId, nombreTitular, ciudad, domicilio, fecha,
   return canvas;
 }
 
-function mostrarImagenModal(canvas, nombreArchivo) {
+// Cada vez que se abre la ventana con otra imagen, cambia el turno: lo que quedó pendiente de la anterior
+// (una copia, el botón Compartir) ya no toca nada de esta
+let turnoModal = 0;
+function textoCopiada(etiqueta) {
+  return `✅ Copiada${etiqueta ? ' · ' + etiqueta : ''} — ya la podés pegar en WhatsApp (Ctrl+V)`;
+}
+// info: { etiqueta: '670-12 · Titular', copiada: true (ya copiada con el atajo) / false (no se pudo) / sin dato (falta tocar Copiar) }
+function mostrarImagenModal(canvas, nombreArchivo, info = {}) {
+  const turno = ++turnoModal;
+  const etiqueta = info.etiqueta || '';
   const dataUrl = canvas.toDataURL('image/png');
   document.getElementById('imagen-modal-img').src = dataUrl;
   const downloadLink = document.getElementById('imagen-modal-download');
@@ -2765,25 +2812,40 @@ function mostrarImagenModal(canvas, nombreArchivo) {
   const copyBtn = document.getElementById('imagen-modal-copy');
   const shareBtn = document.getElementById('imagen-modal-share');
 
-  canvas.toBlob(blob => {
-    copyBtn.onclick = async () => {
-      try {
-        await navigator.clipboard.write([ new ClipboardItem({ 'image/png': blob }) ]);
-        showToast('✅ Imagen copiada — pegala en WhatsApp Web con Ctrl+V', 'ok');
-      } catch(e) {
-        console.error(e);
-        showToast('No se pudo copiar. Probá con "Descargar" en su lugar.', 'err');
-      }
-    };
+  // La copia sale siempre de ESTA imagen. Antes el botón se preparaba un instante después de mostrarla y,
+  // si se tocaba enseguida, copiaba la imagen anterior (la de otra subagencia).
+  const blob = new Promise((ok, mal) => canvas.toBlob(b => b ? ok(b) : mal(new Error('sin imagen')), 'image/png'));
+  blob.catch(() => {});
+  copyBtn.onclick = async () => {
+    if (turno !== turnoModal) return;
+    estadoImagenModal('espera', '⏳ Copiando…');
+    try {
+      await navigator.clipboard.write([ new ClipboardItem({ 'image/png': blob }) ]);
+      if (turno !== turnoModal) return;
+      estadoImagenModal('ok', textoCopiada(etiqueta));
+      showToast('✅ Imagen copiada — pegala en WhatsApp Web con Ctrl+V', 'ok');
+    } catch(e) {
+      console.error(e);
+      if (turno !== turnoModal) return;
+      estadoImagenModal('err', '✗ No se pudo copiar. Tocá 📋 Copiar de nuevo (o usá ⬇ Descargar).');
+      showToast('No se pudo copiar. Probá con "Descargar" en su lugar.', 'err');
+    }
+  };
 
-    const file = new File([blob], nombreArchivo, {type: 'image/png'});
+  shareBtn.style.display = 'none';
+  shareBtn.onclick = null;
+  blob.then(b => {
+    if (turno !== turnoModal) return;
+    const file = new File([b], nombreArchivo, {type: 'image/png'});
     if (navigator.canShare && navigator.canShare({files: [file]})) {
       shareBtn.style.display = 'inline-flex';
       shareBtn.onclick = () => navigator.share({files: [file], title: nombreArchivo}).catch(()=>{});
-    } else {
-      shareBtn.style.display = 'none';
     }
-  });
+  }, () => {});
+
+  if (info.copiada === true) estadoImagenModal('ok', textoCopiada(etiqueta));
+  else if (info.copiada === false) estadoImagenModal('err', '✗ No se pudo copiar. Tocá 📋 Copiar (o usá ⬇ Descargar).');
+  else estadoImagenModal('espera', `Todavía no está copiada${etiqueta ? ' · ' + etiqueta : ''}: tocá 📋 Copiar`);
 
   document.getElementById('imagen-modal').style.display = 'flex';
 }
@@ -2836,8 +2898,10 @@ async function prepararImagenActual() {
 }
 
 async function generarImagenActual() {
+  // Hasta que toquen "📋 Copiar", si pegan no sale nada (y no la imagen de la subagencia anterior)
+  if (agenciaSeleccionada) empezarImagenNueva();
   const lista = await prepararImagenActual();
-  if (lista) mostrarImagenModal(lista.canvas, lista.nombreArchivo);
+  if (lista) mostrarImagenModal(lista.canvas, lista.nombreArchivo, { etiqueta: etiquetaAgencia(lista.agencia) });
 }
 
 async function guardarPdfConDialogo(pdf, nombreArchivo) {
