@@ -340,6 +340,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                   <span class="fecha-larga" id="j-fecha-larga"></span>
                 </div>
                 <div class="ayuda" id="j-dias-ayuda"></div>
+                <div class="aviso aviso-oro" id="j-aviso-susp" style="display:none;margin:10px 0 0;"></div>
               </div>
             </div>
 
@@ -828,6 +829,8 @@ const COLS_POCEADA = 'id,agencia_id,cliente_id,numeros,fijo,fecha,dias,desde,has
 
 const J = {
   juego: null,          // pestaña elegida
+  suspPoc: {},          // sorteos de la Poceada suspendidos (⚙️ Sorteos del admin): { fecha: el sorteo al que pasan }
+  horaNoct: {},         // la hora de la Nocturna en "Fecha especial", por fecha (la Poceada se sortea a esa hora)
   sesion: 0,            // cambia al salir: lo que llegue después de salir no se usa
   cargado: false,       // ya se trajeron las jugadas y los precios
   cargando: null,
@@ -898,8 +901,19 @@ function jSorteoDesde(g, f, paso) {   // el sorteo anterior (-1) o siguiente (+1
 }
 // Al entrar: el próximo sorteo (hoy, si es día de sorteo y todavía no llegó la hora)
 function jSorteoProximo(g, hoy, minutoAhora) {
-  return esDiaDe(g, hoy) && minutoAhora < JP[g].minuto ? hoy : jSorteoDesde(g, hoy, 1);
+  return esDiaDe(g, hoy) && minutoAhora < jMinutoSorteo(g, hoy) ? hoy : jSorteoDesde(g, hoy, 1);
 }
+// A qué hora se sortea ese juego esa fecha: la Poceada, a la hora de la Nocturna de "Fecha especial" (si dice otra)
+function jMinutoSorteo(g, f) {
+  if (g === 'poceada' && J.horaNoct && J.horaNoct[f]) {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(J.horaNoct[f]));
+    if (m && Number(m[1]) < 24) return Number(m[1]) * 60 + Number(m[2]);
+  }
+  return JP[g].minuto;
+}
+// Poceada: a qué sorteo pasa uno suspendido, y cuáles pasan a uno
+function jSuspendidoA(f) { return (J.suspPoc && J.suspPoc[f]) || null; }
+function jOrigenesDe(f) { return Object.keys(J.suspPoc || {}).filter(o => J.suspPoc[o] === f).sort(); }
 
 // ---- Datos ----
 async function jCargar() {
@@ -907,14 +921,19 @@ async function jCargar() {
   // (si todavía no se corrió migracion_fijas_suspender.sql, esas dos no están: la página anda igual, sin suspender ni cambiar el tipo)
   const opcional = pr => pr.catch(e => { if (esFaltaSQL(e)) return null; throw e; });
   try {
-    const [jue, cli, jug, pre, pfi, sus, cfg] = await Promise.all([
+    const hoyCarga = fISO(new Date());
+    const [jue, cli, jug, pre, pfi, sus, cfg, spo, noc] = await Promise.all([
       api('control_juegos?select=*&order=orden.asc,id.asc'),
       api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`),
       api(`control_juegos_jugadas?agencia_id=eq.${agq()}&select=${COLS_JUGADAS}&order=id.asc`),
       api(`control_juegos_precios?agencia_id=eq.${agq()}&select=*`),
       api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=${COLS_POCEADA}&order=id.asc`),
       opcional(api(`control_suspensiones?agencia_id=eq.${agq()}&select=id,cliente_id,tabla,jugada_id,desde,hasta&order=desde.asc,id.asc`)),
-      opcional(api(`control_fijas_config?agencia_id=eq.${agq()}&select=nueva`))
+      opcional(api(`control_fijas_config?agencia_id=eq.${agq()}&select=nueva`)),
+      // Sorteos de la Poceada suspendidos (si todavía no se corrió su SQL, no hay ninguno)
+      opcional(api(`poceada_suspendidos?fecha=gte.${sumarDias(hoyCarga, -400)}&select=fecha,pasa_a&order=fecha.asc`)),
+      // La hora de la Nocturna de "Fecha especial" de hoy en adelante (si no se puede leer, a la hora de siempre)
+      api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoyCarga, -1)}&fecha_especial=lte.${sumarDias(hoyCarga, 60)}&sorteo=eq.nocturna&select=*`).catch(() => [])
     ]);
     if (ses !== J.sesion) return;
     armarJuegos(jue);
@@ -924,6 +943,10 @@ async function jCargar() {
     J.poc = { fijos: (pfi || []).map(pocNorm), sueltos: {}, anotados: {}, cargando: {}, error: {} };
     J.conSusp = sus !== null && cfg !== null;
     J.susp = sus || [];
+    J.suspPoc = {};
+    (spo || []).forEach(r => { J.suspPoc[r.fecha] = r.pasa_a; });
+    J.horaNoct = {};
+    (noc || []).forEach(r => { if (r.hora_inicio && r.activo !== false) J.horaNoct[r.fecha_especial] = r.hora_inicio; });
     const nv = cfg && cfg[0] ? cfg[0].nueva : null;
     J.config = nv && typeof nv === 'object' && !Array.isArray(nv) ? nv : {};
     J.cargado = true; J.faltaSQL = false; J.error = null;
@@ -1095,10 +1118,28 @@ function pintarJuego() {
   $('j-fecha').value = e.fecha || '';
   $('j-fecha-larga').textContent = e.fecha ? fechaLarga(e.fecha) : '';
   $('j-dias-ayuda').textContent = `${JG.femenino ? 'La' : 'El'} ${JG.nombre} sale ${jDiasPlural(g)}. Acá ves las jugadas que juegan en este sorteo; con ◀ ▶ pasás a otro.`;
+  pintarAvisoSuspendido(g, e.fecha);
   $('j-btn-nueva').style.display = puedeEditar && J.cargado && J.conSusp && jHayConfig(g) ? '' : 'none';
   pintarJuegoClientes();
   pintarJuegoTotal();
   pintarPrecios(g);
+}
+
+// Poceada: si el sorteo está suspendido (pasa a otro) o si le pasan suspendidos, se avisa arriba
+function pintarAvisoSuspendido(g, fecha) {
+  const av = $('j-aviso-susp');
+  const pasa = g === 'poceada' && fecha ? jSuspendidoA(fecha) : null;
+  const origenes = g === 'poceada' && fecha && !pasa ? jOrigenesDe(fecha) : [];
+  if (pasa) {
+    av.innerHTML = `⏸️ <b>Sorteo suspendido</b>: lo que se juega en este sorteo entra en el del ${esc(fechaLarga(pasa).toLowerCase())}. Las jugadas se sacan y se cobran como siempre.
+      <button class="btn-txt" style="margin-left:6px;" onclick="jIrA('${pasa}')">Ir al sorteo del ${esc(fechaCorta(pasa))} ▶</button>`;
+    av.style.display = 'block';
+  } else if (origenes.length) {
+    const lista = origenes.map(fechaCorta);
+    const y = lista.length <= 1 ? lista.join('') : lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1];
+    av.innerHTML = `⏸️ A este sorteo ${lista.length === 1 ? 'pasa el suspendido' : 'pasan los suspendidos'} del ${esc(y)}: lo jugado en ${lista.length === 1 ? 'ese sorteo' : 'esos sorteos'} se carga y se cobra allá, y se controla acá. Los tickets de días sin Poceada (por ejemplo, un lunes o un miércoles) se cargan acá.`;
+    av.style.display = 'block';
+  } else { av.innerHTML = ''; av.style.display = 'none'; }
 }
 
 function pintarJuegoClientes() {
