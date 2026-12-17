@@ -3833,13 +3833,53 @@ function tabResolverSlot(mapa, fecha, key) {
   }
   return actual;
 }
-function tabFechaMasRecienteParaSlot(mapa, slotKey, fechaEf, keyEf) {
-  const anteriorEnElDia = TAB_SORTEOS.indexOf(slotKey) < TAB_SORTEOS.indexOf(keyEf);
+function tabFechaMasRecienteParaSlot(mapa, slotKey, fechaEf, keyEf, horas = {}) {
+  const ini = k => tabInicio(horas, fechaEf, k);
+  const anteriorEnElDia = ini(slotKey) < ini(keyEf)
+    || (ini(slotKey) === ini(keyEf) && TAB_SORTEOS.indexOf(slotKey) < TAB_SORTEOS.indexOf(keyEf));
   let fecha = anteriorEnElDia ? fechaEf : tabDiaAnterior(fechaEf);
   let vueltas = 0;
   while (!tabActivoEn(mapa, fecha, slotKey) && vueltas < 60) { fecha = tabDiaAnterior(fecha); vueltas++; }
   return fecha;
 }
+// Horarios de "Fecha especial" (igual que la TV): un día sin horarios especiales va como siempre
+const TAB_INICIO_ESTANDAR = { previa: 10*60+15, primera: 12*60, matutina: 15*60, vespertina: 18*60, nocturna: 21*60 };
+function tabInicio(horas, fecha, key) {
+  const m = poceadaMinutoDeHora(horas && horas[fecha] && horas[fecha][key]);
+  return m === null ? TAB_INICIO_ESTANDAR[key] : m;
+}
+// El sorteo en curso un día con horarios especiales (o null si hoy va con los de siempre). Ver index.html.
+function tabSorteoEspecial(now, mapa, horas, d) {
+  if (now.getDay() === 0) return null;
+  const hoy = tabFechaStr(now);
+  if (!TAB_SORTEOS.some(k => tabActivoEn(mapa, hoy, k) && tabInicio(horas, hoy, k) !== TAB_INICIO_ESTANDAR[k])) return null;
+  const t = now.getHours() * 60 + now.getMinutes();
+  const empezados = TAB_SORTEOS.filter(k => tabActivoEn(mapa, hoy, k) && tabInicio(horas, hoy, k) <= t)
+    .sort((a, b) => tabInicio(horas, hoy, a) - tabInicio(horas, hoy, b) || TAB_SORTEOS.indexOf(a) - TAB_SORTEOS.indexOf(b));
+  if (!empezados.length) return { fecha: tabDiaAnterior(hoy), key: 'nocturna', live: false };
+  const k = empezados[empezados.length - 1];
+  return { fecha: hoy, key: k, live: t < tabInicio(horas, hoy, k) + d[k] };
+}
+// El sorteo en curso según el horario, igual que la TV: { fecha, key, live }
+function tabSlotNatural(now, mapa, horas, d) {
+  const esp = tabSorteoEspecial(now, mapa, horas, d);
+  if (esp) return esp;
+  const n = tabSorteoNatural(now, d);
+  return { fecha: tabFechaNatural(now), key: n.key, live: n.live };
+}
+// "Carga de números": si hoy tiene horarios de "Fecha especial", el sorteo en curso con esos horarios
+// (como la TV). null si hoy va con los de siempre o si no se pudo consultar.
+async function sorteoDeHoySegunFechaEspecial() {
+  const ahora = new Date();
+  const hoy = tabFechaStr(ahora);
+  const filas = await consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=eq.${hoy}&select=*`, SUPABASE_KEY);
+  if (!filas || !filas.length) return null;
+  const mapa = { [hoy]: {} }, horas = { [hoy]: {} };
+  filas.forEach(r => { mapa[hoy][r.sorteo] = r.activo; if (r.hora_inicio) horas[hoy][r.sorteo] = r.hora_inicio; });
+  const esp = tabSorteoEspecial(ahora, mapa, horas, { previa: 60, primera: 60, matutina: 60, vespertina: 60, nocturna: 60 });
+  return esp && esp.fecha === hoy ? esp.key : null;
+}
+
 function tabSorteoNatural(now, d) {
   const t = now.getHours() * 60 + now.getMinutes();
   if (now.getDay() === 0) return { key:'nocturna', live:false };
@@ -3871,7 +3911,7 @@ async function cargarDatosTablero(fecha, sorteo, agencia = usuarioActual.agencia
     consultarJson(`${SUPABASE_URL}/rest/v1/resultados?fecha=eq.${fecha}&sorteo=eq.${sorteo}&agencia_id=eq.${ag}&order=posicion.asc&select=provincia,posicion,numero`),
     consultarJson(`${SUPABASE_URL}/rest/v1/sorteos_info?fecha=eq.${fecha}&sorteo=eq.${sorteo}&agencia_id=eq.${ag}&select=numero_sorteo`),
     consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_visual?agencia_id=eq.${ag}`),
-    consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=gte.${desde}&fecha_especial=lte.${hasta}&select=fecha_especial,sorteo,activo`),
+    consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=gte.${desde}&fecha_especial=lte.${hasta}&select=*`),
     resolverCantidadPorProvincia(agencia, sorteo, usuarioActual.token),
     consultarJson(`${SUPABASE_URL}/rest/v1/tablero_panel?agencia_id=eq.${ag}&select=*`),
     consultarJson(`${SUPABASE_URL}/rest/v1/tablero_panel_dias?agencia_id=eq.${ag}&fecha=eq.${hoy}&select=titulo,numero,descripcion`),
@@ -3880,10 +3920,14 @@ async function cargarDatosTablero(fecha, sorteo, agencia = usuarioActual.agencia
   if (resultados === null || info === null || config === null || feriados === null || cantidades === null
       || panelMostrarFilas === null || panelHoyFilas === null || panelSemanaFilas === null) return null;
 
-  const mapa = {};
+  const mapa = {}, horas = {};
   feriados.forEach(r => {
     if (!mapa[r.fecha_especial]) mapa[r.fecha_especial] = {};
     mapa[r.fecha_especial][r.sorteo] = r.activo;
+    if (r.hora_inicio) {
+      if (!horas[r.fecha_especial]) horas[r.fecha_especial] = {};
+      horas[r.fecha_especial][r.sorteo] = r.hora_inicio;
+    }
   });
 
   // Configuración de la pantalla — igual que aplicarConfigVisualDesdeFilas de index.html
@@ -3915,7 +3959,7 @@ async function cargarDatosTablero(fecha, sorteo, agencia = usuarioActual.agencia
   // Últimas cabezas: los otros 4 sorteos, como los calcula la TV (saltando feriados y domingos)
   const slots = TAB_SORTEOS.filter(s => s !== sorteo);
   const cabezas = await Promise.all(slots.map(async slot => {
-    const f = tabFechaMasRecienteParaSlot(mapa, slot, fecha, sorteo);
+    const f = tabFechaMasRecienteParaSlot(mapa, slot, fecha, sorteo, horas);
     const rows = await consultarJson(`${SUPABASE_URL}/rest/v1/resultados?fecha=eq.${f}&sorteo=eq.${slot}&agencia_id=eq.${ag}&posicion=eq.1&select=provincia,numero`);
     if (rows === null) return null;
     const traido = {};
@@ -3930,8 +3974,9 @@ async function cargarDatosTablero(fecha, sorteo, agencia = usuarioActual.agencia
   // SORTEANDO solo si este sorteo es el que la TV tiene en curso ahora mismo, dentro de su
   // horario de SORTEANDO; si no, FINALIZADO (igual que la TV).
   const ahora = new Date();
-  const natural = tabSorteoNatural(ahora, dur);
-  const fechaNat = tabFechaNatural(ahora);
+  const nat = tabSlotNatural(ahora, mapa, horas, dur);   // con los horarios de "Fecha especial" si hoy los tiene
+  const natural = { key: nat.key, live: nat.live };
+  const fechaNat = nat.fecha;
   const enCurso = tabResolverSlot(mapa, fechaNat, natural.key);
   const huboFeriado = enCurso.fecha !== fechaNat || enCurso.sorteoKey !== natural.key;
   const live = !huboFeriado && natural.live && enCurso.fecha === fecha && enCurso.sorteoKey === sorteo;
@@ -3952,7 +3997,7 @@ async function cargarDatosTablero(fecha, sorteo, agencia = usuarioActual.agencia
   }
 
   return {
-    fecha, sorteo, numeros, cabezas, nombres, cfg, live, mapa,
+    fecha, sorteo, numeros, cabezas, nombres, cfg, live, mapa, horas,
     conConfig: config.length > 0,
     // Marca arriba a la derecha: prendida si no se configuró (igual que index.html)
     mostrarMarca: parseInt(cfg['mostrar-marca'], 10) !== 0,
@@ -4399,7 +4444,9 @@ async function datosTableroDeLaTV(agencia = usuarioActual.agencia_id) {
   const natural = tabSorteoNatural(ahora, { previa: 60, primera: 60, matutina: 60, vespertina: 60, nocturna: 60 });
   let d = await cargarDatosTablero(tabFechaNatural(ahora), natural.key, agencia);
   if (d) {
-    const slot = tabResolverSlot(d.mapa, d.fecha, d.sorteo);
+    // Si hoy tiene horarios de "Fecha especial" (24/12, 31/12…), el sorteo en curso es con esos horarios
+    const nat = tabSlotNatural(ahora, d.mapa, d.horas, { previa: 60, primera: 60, matutina: 60, vespertina: 60, nocturna: 60 });
+    const slot = tabResolverSlot(d.mapa, nat.fecha, nat.key);
     if (slot.fecha !== d.fecha || slot.sorteoKey !== d.sorteo) d = await cargarDatosTablero(slot.fecha, slot.sorteoKey, agencia);
   }
   return d;
@@ -4517,16 +4564,27 @@ async function initApp() {
   // Estas 3 son independientes entre sí — no hace falta esperar una para arrancar la siguiente.
   // Antes se hacían en fila (await, await, await), sumando el tiempo de las 3; ahora corren
   // al mismo tiempo y se espera solo a la más lenta de las tres.
-  await Promise.all([
+  const sorteoPorHorario = sorteoActual;
+  const [, , , , especial] = await Promise.all([
     cargarNumerosPorProvincia(),
     cargarNombresProvincia(),
     cargarConfigCarga(),
-    verificarBloqueoFechaEspecial() // antes se esperaba aparte, después de las otras tres
+    verificarBloqueoFechaEspecial(), // antes se esperaba aparte, después de las otras tres
+    sorteoDeHoySegunFechaEspecial().catch(() => null)   // un día con horarios de "Fecha especial" (24/12, 31/12…)
   ]);
-  aplicarBloqueoUI(); // un solo armado del formulario, con toda la configuración ya cargada
-  actualizarTitulos();
-  actualizarEstadoDia();
-  cargarExistentes();
+  // Con los horarios de "Fecha especial", la pestaña es la del sorteo en curso con esos horarios (como la TV),
+  // salvo que mientras tanto se haya elegido otra. Es como tocar esa pestaña: trae la cantidad de números por
+  // provincia de ese sorteo, revisa si está sin actividad, arma el formulario y trae lo ya cargado.
+  const tabEsp = especial ? document.querySelectorAll('#tabs-sorteo .tab')[SORTEOS.indexOf(especial)] : null;
+  if (tabEsp && especial !== sorteoActual && sorteoActual === sorteoPorHorario) {
+    await setTab(especial, tabEsp);
+    actualizarEstadoDia();
+  } else {
+    aplicarBloqueoUI(); // un solo armado del formulario, con toda la configuración ya cargada
+    actualizarTitulos();
+    actualizarEstadoDia();
+    cargarExistentes();
+  }
   cargarFrecuenciaCarteles();
   cargarCarteles();
   cargarPanel();
@@ -6490,7 +6548,9 @@ async function revisarTamanos(forzar) {
     const [d0] = await Promise.all([cargarDatosTablero(tabFechaNatural(ahora), natural.key, agencia), cargarFuentesTablero()]);
     let d = d0;
     if (d) {
-      const slot = tabResolverSlot(d.mapa, d.fecha, d.sorteo);
+      // Si hoy tiene horarios de "Fecha especial" (24/12, 31/12…), el sorteo en curso es con esos horarios
+      const nat = tabSlotNatural(ahora, d.mapa, d.horas, { previa: 60, primera: 60, matutina: 60, vespertina: 60, nocturna: 60 });
+      const slot = tabResolverSlot(d.mapa, nat.fecha, nat.key);
       if (slot.fecha !== d.fecha || slot.sorteoKey !== d.sorteo) d = await cargarDatosTablero(slot.fecha, slot.sorteoKey, agencia);
     }
     if (d) {
