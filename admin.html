@@ -1212,7 +1212,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     <!-- CONFIGURACIÓN DE SORTEOS — solo superadmin -->
     <div id="seccion-config" style="display:none;">
       <div style="margin-top:32px;margin-bottom:12px;display:flex;align-items:center;gap:12px;">
-        <button class="seccion-toggle" onclick="toggleSeccionColapsable('contenido-config-sorteos', this, () => { buildConfigGrids(); cargarConfiguraciones(); })">▸</button>
+        <button class="seccion-toggle" onclick="toggleSeccionColapsable('contenido-config-sorteos', this, () => { buildConfigGrids(); cargarConfiguraciones(); cargarPoceadaSuspendidos(); })">▸</button>
         <div style="font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;">⚙️ Configuración de Sorteos</div>
         <span style="background:rgba(124,58,237,0.2);color:#a78bfa;border:1px solid rgba(124,58,237,0.3);padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;">SOLO SUPERADMIN</span>
       </div>
@@ -1262,6 +1262,51 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             <button class="btn btn-primary" style="flex:1" onclick="guardarConfiguracion()">💾 Guardar configuración</button>
             <button class="btn btn-ghost" onclick="limpiarConfiguracion()">🗑 Limpiar</button>
           </div>
+        </div>
+      </div>
+
+      <!-- POCEADA: SORTEOS SUSPENDIDOS (pasan a otro sorteo) — solo superadmin -->
+      <div class="card" style="margin-bottom:16px;" id="card-poceada-suspendidos">
+        <div class="card-header">
+          <div class="card-title">🎱 Poceada: sorteos suspendidos</div>
+          <span style="font-size:12px;color:var(--muted)">Ej: sorteo especial de fin de año</span>
+        </div>
+        <div class="card-body">
+          <div style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:16px;">
+            Cuando Lotería Chaqueña suspende un sorteo de la Poceada y lo junta con otro (por ejemplo, el martes 22 y el jueves 24 pasan al sábado 26).
+            El suspendido no cuenta en la TV: la Poceada anterior sigue a la vista hasta el sorteo al que pasa. En 📌 Fijas sus jugadas se sacan y se cobran como siempre,
+            y en el 🧾 Control se controlan en el sorteo al que pasa. Solo de hoy en adelante: lo que ya pasó no se toca.
+          </div>
+          <div id="ps-editando" style="display:none;background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);color:var(--gold);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px;"></div>
+          <div class="grid2-mobile1" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+            <div>
+              <label class="form-label">Sorteo que se suspende</label>
+              <input type="date" class="form-input" id="ps-fecha" oninput="psActualizarDias()" onchange="psActualizarDias()">
+              <div id="ps-fecha-dia" style="font-size:12px;color:var(--muted);margin-top:5px;min-height:16px;"></div>
+            </div>
+            <div>
+              <label class="form-label">Pasa al sorteo del</label>
+              <input type="date" class="form-input" id="ps-pasa" oninput="psActualizarDias()" onchange="psActualizarDias()">
+              <div id="ps-pasa-dia" style="font-size:12px;color:var(--muted);margin-top:5px;min-height:16px;"></div>
+            </div>
+          </div>
+          <div style="margin-bottom:16px;">
+            <label class="form-label">Descripción</label>
+            <input type="text" class="form-input" id="ps-descripcion" maxlength="80" placeholder="Ej: Circular 055">
+          </div>
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px;">
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Para guardar o borrar, escribí la palabra <strong style="color:var(--gold)">CONFIRMAR</strong>:</div>
+            <input type="text" class="form-input" id="ps-confirmacion" placeholder="Escribí CONFIRMAR" style="text-transform:uppercase;letter-spacing:2px;">
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button class="btn btn-primary" style="flex:1" id="ps-btn-guardar" onclick="guardarPoceadaSuspendido()">💾 Guardar</button>
+            <button class="btn btn-ghost" onclick="limpiarPoceadaSuspendido()">🗑 Limpiar</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px;">
+            <div class="form-label" style="margin:0;">Suspendidos cargados</div>
+            <button class="btn btn-ghost" onclick="cargarPoceadaSuspendidos()" style="font-size:12px;padding:6px 12px;">🔄 Actualizar</button>
+          </div>
+          <div id="ps-lista" style="font-size:13px;color:var(--muted);">Cargando...</div>
         </div>
       </div>
 
@@ -2112,9 +2157,13 @@ const PANEL_CLAVES_VISUAL = ['ancho-panel', 'panel-titulo', 'panel-numero', 'pan
 //   números porque la ubicación siguiente no está cargada, un empleado los completa según el
 //   extracto oficial y la confirma. Si después se corrige la Chaqueña y cambia lo que se
 //   confirmó, deja de verse hasta que se confirme de nuevo.
-// - Se ve desde que queda armada hasta las 21 del próximo sorteo. Se muestra de menor a mayor.
+// - Se ve desde que queda armada hasta la hora del próximo sorteo. Se muestra de menor a mayor.
+// - Si el Superadmin marcó un sorteo como suspendido (pasa a otro: ⚙️ Sorteos → Poceada: sorteos
+//   suspendidos), no cuenta como sorteo: la Poceada anterior sigue a la vista hasta el próximo.
+// - La hora: la de la Nocturna de ese día en "Fecha especial" (por ejemplo, el 31/12 a las 15);
+//   si no hay nada cargado, las 21.
 const POCEADA_DIAS = [2, 4, 6];             // martes, jueves y sábado
-const POCEADA_MINUTO_SORTEO = 21 * 60;      // 21:00
+const POCEADA_MINUTO_SORTEO = 21 * 60;      // 21:00, si "Fecha especial" no dice otra hora
 const POCEADA_TAM_DEFECTO = { numeros: 44, ganadores: 20 };
 const POCEADA_NOMBRE_DIA = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
 
@@ -2130,14 +2179,45 @@ function poceadaEtiquetaFecha(fecha) {
   return `${POCEADA_NOMBRE_DIA[poceadaParse(fecha).getDay()]} ${p[2]}/${p[1]}`;
 }
 
-// El sorteo de Poceada que corresponde mostrar: el último martes/jueves/sábado con Nocturna
-// cuyo horario (21 h) ya llegó. hayNocturna(fecha) dice si ese día hubo Nocturna.
-function poceadaSorteoVigente(hoy, minutoAhora, hayNocturna) {
+// "21:00" o "21:00:00" → minutos del día (null si no se entiende)
+function poceadaMinutoDeHora(h) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(h || ''));
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return v >= 0 && v < 24 * 60 ? v : null;
+}
+// A qué hora se sortea la Poceada de esa fecha. opc.minutoDe(fecha): la hora de la Nocturna de ese día
+// en "Fecha especial" (en minutos), o null si no hay nada cargado (entonces, a las 21).
+function poceadaMinutoSorteo(fecha, opc = {}) {
+  const m = opc.minutoDe ? opc.minutoDe(fecha) : null;
+  return m === null || m === undefined ? POCEADA_MINUTO_SORTEO : m;
+}
+// "las 21" o "las 15:30"
+function poceadaHoraTexto(minuto) {
+  const h = Math.floor(minuto / 60), m = minuto % 60;
+  return m ? `las ${h}:${String(m).padStart(2, '0')}` : `las ${h}`;
+}
+// El sorteo de Poceada que corresponde mostrar: el último martes/jueves/sábado con Nocturna, que no
+// esté suspendido, cuyo horario ya llegó. hayNocturna(fecha) dice si ese día hubo Nocturna;
+// opc.suspendido(fecha), si el Superadmin lo marcó como suspendido; opc.minutoDe, la hora (arriba).
+function poceadaSorteoVigente(hoy, minutoAhora, hayNocturna, opc = {}) {
   for (let i = 0; i <= 28; i++) {
     const f = poceadaSumarDias(hoy, -i);
     if (!POCEADA_DIAS.includes(poceadaParse(f).getDay())) continue;
-    if (i === 0 && minutoAhora < POCEADA_MINUTO_SORTEO) continue;
+    if (i === 0 && minutoAhora < poceadaMinutoSorteo(f, opc)) continue;
     if (!hayNocturna(f)) continue;
+    if (opc.suspendido && opc.suspendido(f)) continue;
+    return f;
+  }
+  return null;
+}
+// El próximo sorteo de verdad después de esa fecha (salteando los suspendidos y los días sin Nocturna)
+function poceadaProximoSorteo(fecha, hayNocturna = () => true, opc = {}) {
+  for (let i = 1; i <= 35; i++) {
+    const f = poceadaSumarDias(fecha, i);
+    if (!POCEADA_DIAS.includes(poceadaParse(f).getDay())) continue;
+    if (!hayNocturna(f)) continue;
+    if (opc.suspendido && opc.suspendido(f)) continue;
     return f;
   }
   return null;
@@ -2265,22 +2345,30 @@ function poceadaTamDesdeCfg(cfg) {
 }
 function poceadaFechaTexto(f) { const e = poceadaEtiquetaFecha(f); return e.charAt(0) + e.slice(1).toLowerCase(); } // "Martes 24/11"
 function poceadaTurnoTexto(t) { const x = POCEADA_TURNOS.find(y => y[0] === t); return x ? x[1] : t; }
-function poceadaProximoSorteo(fecha) {
-  for (let i = 1; i <= 7; i++) { const f = poceadaSumarDias(fecha, i); if (POCEADA_DIAS.includes(poceadaParse(f).getDay())) return f; }
-  return null;
-}
-
 // Lee lo necesario para saber qué Poceada corresponde ahora, con las mismas reglas que la TV.
 // Devuelve null si alguna consulta falla.
 async function poceadaLeer(agencia, token, ahora = new Date()) {
   const ag = encodeURIComponent(agencia);
   const hoy = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
   const minuto = ahora.getHours() * 60 + ahora.getMinutes();
-  const feriados = await consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=gte.${poceadaSumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=fecha_especial,activo`, token);
-  if (feriados === null) return null;
+  // La Nocturna de "Fecha especial" (si hubo y a qué hora) y los sorteos suspendidos: de 5 semanas para
+  // atrás (para el sorteo vigente) y para adelante (para el próximo)
+  const [feriados, susp] = await Promise.all([
+    consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=gte.${poceadaSumarDias(hoy, -35)}&fecha_especial=lte.${poceadaSumarDias(hoy, 35)}&sorteo=eq.nocturna&select=*`, token),
+    poceadaLeerSuspendidos(poceadaSumarDias(hoy, -35), poceadaSumarDias(hoy, 35), token)
+  ]);
+  if (feriados === null || susp === null) return null;
   const sinNocturna = new Set(feriados.filter(r => r.activo === false).map(r => r.fecha_especial));
-  const sorteo = poceadaSorteoVigente(hoy, minuto, f => !sinNocturna.has(f));
+  const horas = {};
+  feriados.forEach(r => { if (r.hora_inicio) horas[r.fecha_especial] = r.hora_inicio; });
+  const suspendidos = {};
+  susp.forEach(r => { suspendidos[r.fecha] = r.pasa_a; });
+  const opc = { suspendido: f => !!suspendidos[f], minutoDe: f => poceadaMinutoDeHora(horas[f]) };
+  const hayNocturna = f => !sinNocturna.has(f);
+  const sorteo = poceadaSorteoVigente(hoy, minuto, hayNocturna, opc);
   if (!sorteo) return { sorteo: null, hoy };
+  const proximo = poceadaProximoSorteo(sorteo, hayNocturna, opc);
+  const proximoMinuto = proximo ? poceadaMinutoSorteo(proximo, opc) : null;
   const filas = await consultarJson(`${SUPABASE_URL}/rest/v1/tablero_poceada?agencia_id=eq.${ag}&fecha=eq.${sorteo}&select=*`, token);
   if (filas === null) return null;
   const fila = filas[0] || null;
@@ -2291,7 +2379,19 @@ async function poceadaLeer(agencia, token, ahora = new Date()) {
   const nums = Array(20).fill(null);
   rows.forEach(r => { if (r.posicion >= 1 && r.posicion <= 20) nums[r.posicion - 1] = r.numero; });
   const calc = poceadaCalcular(nums);
-  return { sorteo, fila, fechaReal, turno, calc, numeros: poceadaResultado(calc, fila), hoy };
+  return { sorteo, fila, fechaReal, turno, calc, numeros: poceadaResultado(calc, fila), hoy, proximo, proximoMinuto, suspendidos };
+}
+// Los sorteos de la Poceada suspendidos entre esas fechas. Si todavía no se corrió el SQL, no hay ninguno.
+// null si no se pudo consultar.
+async function poceadaLeerSuspendidos(desde, hasta, token = SUPABASE_KEY) {
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/poceada_suspendidos?fecha=gte.${desde}&fecha=lte.${hasta}&select=fecha,pasa_a&order=fecha.asc`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}` } });
+    if (res.status === 404) return [];
+    if (!res.ok) { console.error('Supabase respondió con error', res.status, 'poceada_suspendidos'); return null; }
+    const filas = await res.json();
+    return Array.isArray(filas) ? filas : null;
+  } catch (e) { console.error('Error de red', e); return null; }
 }
 
 async function cargarPoceadaAdmin() {
@@ -2329,14 +2429,14 @@ function renderPoceadaAdmin() {
   if (!p.sorteo) { cont.innerHTML = `<div>No hay ningún sorteo de Poceada en las últimas semanas.</div><div style="margin-top:8px;">${btnActualizar}</div>`; return; }
   const c = p.calc;
   const movido = !!(p.fila && (p.fila.fecha_real || p.fila.sorteo_real));
-  const proximo = poceadaProximoSorteo(p.sorteo);
+  const proximo = p.proximo;
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
     <div style="color:var(--text);font-size:14px;">Sorteo del <b>${poceadaFechaTexto(p.sorteo)}</b>${movido ? ` — se hizo el <b>${poceadaFechaTexto(p.fechaReal)}</b>, <b>${poceadaTurnoTexto(p.turno)}</b>` : ''}</div>${btnActualizar}</div>`;
 
   // Estado
   const caja = (color, fondo, texto) => `<div id="poceada-estado" style="border:1px solid ${color};background:${fondo};color:${color};border-radius:10px;padding:10px 12px;line-height:1.45;margin-bottom:10px;font-weight:600;">${texto}</div>`;
   const verde = ['var(--green,#3ecf8e)', 'rgba(62,207,142,0.08)'], dorado = ['var(--gold)', 'rgba(240,180,41,0.08)'], rojo = ['var(--red)', 'rgba(230,57,70,0.08)'];
-  const hasta = proximo ? ` Se ve en la TV hasta las 21 del próximo sorteo (${poceadaFechaTexto(proximo).toLowerCase()}).` : '';
+  const hasta = proximo ? ` Se ve en la TV hasta ${poceadaHoraTexto(p.proximoMinuto)} del próximo sorteo (${poceadaFechaTexto(proximo).toLowerCase()}).` : '';
   const repetidos = c.detalle ? c.detalle.filter(x => x.repetido).length : 0;
   if (!c.cargada) {
     h += caja(...dorado, `⏳ Esperando que se carguen las ubicaciones 1 a 10 de la Chaqueña (${poceadaTurnoTexto(p.turno)} del ${poceadaFechaTexto(p.fechaReal).toLowerCase()}). Cuando estén, si no hay números repetidos, aparece sola en la TV.`);
@@ -7175,6 +7275,7 @@ function setTabSuperadmin(nombre, el) {
   if (nombre === 'pagosquiniela') pqCargar();
   if (nombre === 'reportes') raCargar();
   else raCancelar();
+  if (nombre === 'sorteos') cargarPoceadaSuspendidos();
 }
 
 // =====================
@@ -7947,6 +8048,180 @@ function buildConfigGrids() {
         style="background:var(--bg);border:1px solid var(--border);color:var(--gold);border-radius:8px;padding:6px 8px;font-family:'Bebas Neue',sans-serif;font-size:18px;text-align:center;width:100%;outline:none;">
     </div>
   `).join('');
+}
+
+// =====================
+// SUPERADMIN → ⚙️ SORTEOS → 🎱 POCEADA: SORTEOS SUSPENDIDOS
+// =====================
+// Un sorteo de la Poceada (martes, jueves o sábado) que Lotería Chaqueña suspende y junta con otro posterior.
+// Lo leen la TV y el admin (no cuenta como sorteo), Fijas (aviso) y el Control (sus tickets se controlan en
+// el sorteo al que pasa). Solo de hoy en adelante; la base revisa lo mismo (y que no haya cadenas).
+const PS = { filas: [], editando: null, faltaSQL: false, error: false, ocupado: false };
+function psHoy() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function psDiaTexto(f) {
+  const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const p = f.split('-');
+  return `${dias[poceadaParse(f).getDay()]} ${p[2]}/${p[1]}/${p[0]}`;
+}
+function psEsFecha(f) { return /^\d{4}-\d{2}-\d{2}$/.test(f || ''); }
+function psEsDiaPoceada(f) { return psEsFecha(f) && POCEADA_DIAS.includes(poceadaParse(f).getDay()); }
+// Lo que está mal (o '' si se puede guardar)
+function psRevisar(fecha, pasa) {
+  const hoy = psHoy();
+  if (!psEsFecha(fecha)) return 'Elegí el sorteo que se suspende';
+  if (!psEsFecha(pasa)) return 'Elegí a qué sorteo pasa';
+  if (!psEsDiaPoceada(fecha)) return `El ${psDiaTexto(fecha).toLowerCase()} no hay Poceada: se suspende un martes, jueves o sábado`;
+  if (!psEsDiaPoceada(pasa)) return `El ${psDiaTexto(pasa).toLowerCase()} no hay Poceada: pasa a un martes, jueves o sábado`;
+  if (fecha < hoy) return 'Ese sorteo ya pasó: solo se puede suspender de hoy en adelante';
+  if (pasa <= fecha) return 'El sorteo al que pasa tiene que ser posterior al suspendido';
+  const otros = PS.filas.filter(r => r.fecha !== PS.editando);
+  if (otros.some(r => r.fecha === fecha)) return `El sorteo del ${psDiaTexto(fecha).toLowerCase()} ya está suspendido: para cambiarlo, tocá ✏️ en la lista`;
+  if (otros.some(r => r.fecha === pasa)) return `El sorteo del ${psDiaTexto(pasa).toLowerCase()} también está suspendido: elegí otro`;
+  if (otros.some(r => r.pasa_a === fecha)) return `Al sorteo del ${psDiaTexto(fecha).toLowerCase()} pasa otro suspendido: no se puede suspender`;
+  return '';
+}
+function psActualizarDias() {
+  const poner = (id, f, esPasa) => {
+    const el = document.getElementById(id);
+    if (!psEsFecha(f)) { el.textContent = ''; return; }
+    const bien = psEsDiaPoceada(f);
+    el.style.color = bien ? 'var(--muted)' : 'var(--red)';
+    el.textContent = bien ? psDiaTexto(f) : `${psDiaTexto(f)}: ese día no hay Poceada`;
+    if (bien && !esPasa && f < psHoy()) { el.style.color = 'var(--red)'; el.textContent += ' — ya pasó'; }
+  };
+  poner('ps-fecha-dia', document.getElementById('ps-fecha').value, false);
+  poner('ps-pasa-dia', document.getElementById('ps-pasa').value, true);
+}
+
+async function cargarPoceadaSuspendidos() {
+  if (!usuarioActual || usuarioActual.rol !== 'superadmin') return;
+  const hoy = psHoy();
+  document.getElementById('ps-fecha').min = hoy;
+  document.getElementById('ps-pasa').min = hoy;
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/poceada_suspendidos?select=*&order=fecha.desc&limit=50`, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
+    });
+    PS.faltaSQL = res.status === 404;
+    PS.error = !res.ok && !PS.faltaSQL;
+    const filas = res.ok ? await res.json() : [];
+    PS.filas = Array.isArray(filas) ? filas : [];
+  } catch (e) {
+    console.error(e);
+    PS.error = true;
+  }
+  pintarPoceadaSuspendidos();
+}
+function pintarPoceadaSuspendidos() {
+  const lista = document.getElementById('ps-lista');
+  document.getElementById('ps-btn-guardar').disabled = PS.faltaSQL;
+  if (PS.faltaSQL) { lista.innerHTML = '<div style="color:var(--red);">Para usar esto falta correr en Supabase el SQL <b>migracion_poceada_suspendidos.sql</b>.</div>'; return; }
+  if (PS.error) { lista.innerHTML = '<div style="color:var(--red);">No se pudo leer la lista. Tocá 🔄 Actualizar.</div>'; return; }
+  if (!PS.filas.length) { lista.innerHTML = '<div>No hay sorteos suspendidos.</div>'; return; }
+  const hoy = psHoy();
+  lista.innerHTML = PS.filas.map(r => {
+    const vigente = r.fecha >= hoy;
+    return `<div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;${vigente ? '' : 'opacity:0.65;'}">
+      <div>
+        <div style="font-weight:600;font-size:14px;color:var(--text);">⏸️ ${escH(psDiaTexto(r.fecha))} → ${escH(psDiaTexto(r.pasa_a))}</div>
+        <div style="font-size:12px;color:var(--muted);">${r.descripcion ? escH(r.descripcion) + ' · ' : ''}${r.actualizado_por ? 'Cargado por ' + escH(r.actualizado_por) : ''}${vigente ? '' : ' · ya pasó'}</div>
+      </div>
+      ${vigente ? `<div style="display:flex;gap:6px;">
+        <button class="btn btn-ghost" style="font-size:12px;padding:5px 12px;" onclick="editarPoceadaSuspendido('${r.fecha}')">✏️ Cambiar</button>
+        <button onclick="borrarPoceadaSuspendido('${r.fecha}')" style="background:rgba(230,57,70,0.1);border:1px solid rgba(230,57,70,0.3);color:#e63946;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:12px;">🗑 Borrar</button>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+function editarPoceadaSuspendido(fecha) {
+  const r = PS.filas.find(x => x.fecha === fecha);
+  if (!r) return;
+  PS.editando = fecha;
+  document.getElementById('ps-fecha').value = r.fecha;
+  document.getElementById('ps-pasa').value = r.pasa_a;
+  document.getElementById('ps-descripcion').value = r.descripcion || '';
+  const av = document.getElementById('ps-editando');
+  av.textContent = `✏️ Cambiando el suspendido del ${psDiaTexto(fecha).toLowerCase()}. Tocá 🗑 Limpiar para no cambiarlo.`;
+  av.style.display = 'block';
+  psActualizarDias();
+  document.getElementById('card-poceada-suspendidos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function limpiarPoceadaSuspendido() {
+  PS.editando = null;
+  ['ps-fecha', 'ps-pasa', 'ps-descripcion', 'ps-confirmacion'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('ps-editando').style.display = 'none';
+  psActualizarDias();
+}
+function psConfirmado() {
+  if (document.getElementById('ps-confirmacion').value.trim().toUpperCase() === 'CONFIRMAR') return true;
+  showToast('Escribí CONFIRMAR para seguir', 'err');
+  return false;
+}
+async function psPedir(ruta, metodo, cuerpo) {
+  const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    method: metodo,
+    headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok) {
+    const msj = data && data.code === '23505' ? 'ese sorteo ya está suspendido (tocá 🔄 Actualizar)'
+      : data && data.code === '23514' && data.message && !/violates/.test(data.message) ? data.message
+      : data && data.code === '42501' ? 'solo el Superadmin puede cambiar esto'
+      : `error ${res.status}`;
+    throw new Error(msj);
+  }
+  if (!Array.isArray(data) || !data.length) throw new Error('no se guardó (¿sigue siendo Superadmin? ¿ya pasó ese sorteo?)');
+  return data;
+}
+async function guardarPoceadaSuspendido() {
+  if (PS.ocupado || PS.faltaSQL) return;
+  const fecha = document.getElementById('ps-fecha').value;
+  const pasa = document.getElementById('ps-pasa').value;
+  const descripcion = document.getElementById('ps-descripcion').value.trim();
+  const mal = psRevisar(fecha, pasa);
+  if (mal) { showToast(mal, 'err'); return; }
+  if (!psConfirmado()) return;
+  PS.ocupado = true;
+  try {
+    const cuerpo = { fecha, pasa_a: pasa, descripcion: descripcion || null };
+    const antes = PS.editando ? PS.filas.find(x => x.fecha === PS.editando) : null;
+    if (antes) await psPedir(`poceada_suspendidos?fecha=eq.${antes.fecha}`, 'PATCH', cuerpo);
+    else await psPedir('poceada_suspendidos', 'POST', [cuerpo]);
+    const que = `${psDiaTexto(fecha)} → ${psDiaTexto(pasa)}${descripcion ? ' (' + descripcion + ')' : ''}`;
+    showToast(`✅ Guardado: el sorteo del ${psDiaTexto(fecha).toLowerCase()} pasa al del ${psDiaTexto(pasa).toLowerCase()}`, 'ok');
+    registrarActividad(antes ? 'Cambió un sorteo suspendido de la Poceada' : 'Suspendió un sorteo de la Poceada',
+      antes ? `Antes: ${psDiaTexto(antes.fecha)} → ${psDiaTexto(antes.pasa_a)} · Ahora: ${que}` : que);
+    limpiarPoceadaSuspendido();
+    await cargarPoceadaSuspendidos();
+    if (typeof cargarPoceadaAdmin === 'function') cargarPoceadaAdmin();
+  } catch (e) {
+    console.error(e);
+    showToast('No se pudo guardar: ' + e.message, 'err');
+  }
+  PS.ocupado = false;
+}
+async function borrarPoceadaSuspendido(fecha) {
+  if (PS.ocupado) return;
+  const r = PS.filas.find(x => x.fecha === fecha);
+  if (!r) return;
+  if (fecha < psHoy()) { showToast('Ese sorteo ya pasó: no se puede borrar', 'err'); return; }
+  if (!psConfirmado()) return;
+  PS.ocupado = true;
+  try {
+    await psPedir(`poceada_suspendidos?fecha=eq.${fecha}`, 'DELETE');
+    showToast(`✅ Borrado: el sorteo del ${psDiaTexto(fecha).toLowerCase()} vuelve a ser normal`, 'ok');
+    registrarActividad('Borró un sorteo suspendido de la Poceada', `${psDiaTexto(r.fecha)} → ${psDiaTexto(r.pasa_a)}${r.descripcion ? ' (' + r.descripcion + ')' : ''}`);
+    if (PS.editando === fecha) limpiarPoceadaSuspendido();
+    else document.getElementById('ps-confirmacion').value = '';
+    await cargarPoceadaSuspendidos();
+    if (typeof cargarPoceadaAdmin === 'function') cargarPoceadaAdmin();
+  } catch (e) {
+    console.error(e);
+    showToast('No se pudo borrar: ' + e.message, 'err');
+  }
+  PS.ocupado = false;
 }
 
 async function guardarConfiguracion() {
