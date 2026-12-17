@@ -390,6 +390,8 @@ let slotEfectivo = { fecha: null, key: null, label: null, live: false };
 
 // mapaSorteosActivos['2026-07-09']['previa'] = false  → construido desde configuracion_sorteos
 let mapaSorteosActivos = {};
+// mapaHorasSorteos['2026-12-31']['nocturna'] = '15:00' → la hora de "Fecha especial" (la usa la Poceada)
+let mapaHorasSorteos = {};
 
 const LABELS_SORTEO = { previa:'PREVIA', primera:'PRIMERA', matutina:'MATUTINA', vespertina:'VESPERTINA', nocturna:'NOCTURNA' };
 
@@ -436,17 +438,22 @@ async function cargarMapaSorteosActivos(hastaFecha) {
   const desde = new Date(parseInt(partes[0]), parseInt(partes[1]) - 1, parseInt(partes[2]));
   desde.setDate(desde.getDate() - 30);
   const desdeStr = fechaLocalStr(desde);
-  const rows = await consultarSupabase(`configuracion_sorteos?fecha_especial=gte.${desdeStr}&fecha_especial=lte.${hastaFecha}&select=fecha_especial,sorteo,activo`);
+  const rows = await consultarSupabase(`configuracion_sorteos?fecha_especial=gte.${desdeStr}&fecha_especial=lte.${hastaFecha}&select=*`);
   // Si no se pudo consultar, se sigue usando el mapa anterior. Antes se vaciaba primero y,
   // en un día feriado, la pantalla saltaba por un ciclo al sorteo del día como si fuera un
   // día normal (con todo en guiones) y volvía en el ciclo siguiente.
   if (rows === null) return false;
-  const nuevo = {};
+  const nuevo = {}, horas = {};
   rows.forEach(r => {
     if (!nuevo[r.fecha_especial]) nuevo[r.fecha_especial] = {};
     nuevo[r.fecha_especial][r.sorteo] = r.activo;
+    if (r.hora_inicio) {
+      if (!horas[r.fecha_especial]) horas[r.fecha_especial] = {};
+      horas[r.fecha_especial][r.sorteo] = r.hora_inicio;
+    }
   });
   mapaSorteosActivos = nuevo;
+  mapaHorasSorteos = horas;
   return true;
 }
 
@@ -803,9 +810,13 @@ function ajustarTextoPanel(cuerpo, contenido, numero, descripcion, lim) {
 //   números porque la ubicación siguiente no está cargada, un empleado los completa según el
 //   extracto oficial y la confirma. Si después se corrige la Chaqueña y cambia lo que se
 //   confirmó, deja de verse hasta que se confirme de nuevo.
-// - Se ve desde que queda armada hasta las 21 del próximo sorteo. Se muestra de menor a mayor.
+// - Se ve desde que queda armada hasta la hora del próximo sorteo. Se muestra de menor a mayor.
+// - Si el Superadmin marcó un sorteo como suspendido (pasa a otro: ⚙️ Sorteos → Poceada: sorteos
+//   suspendidos), no cuenta como sorteo: la Poceada anterior sigue a la vista hasta el próximo.
+// - La hora: la de la Nocturna de ese día en "Fecha especial" (por ejemplo, el 31/12 a las 15);
+//   si no hay nada cargado, las 21.
 const POCEADA_DIAS = [2, 4, 6];             // martes, jueves y sábado
-const POCEADA_MINUTO_SORTEO = 21 * 60;      // 21:00
+const POCEADA_MINUTO_SORTEO = 21 * 60;      // 21:00, si "Fecha especial" no dice otra hora
 const POCEADA_TAM_DEFECTO = { numeros: 44, ganadores: 20 };
 const POCEADA_NOMBRE_DIA = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
 
@@ -821,14 +832,45 @@ function poceadaEtiquetaFecha(fecha) {
   return `${POCEADA_NOMBRE_DIA[poceadaParse(fecha).getDay()]} ${p[2]}/${p[1]}`;
 }
 
-// El sorteo de Poceada que corresponde mostrar: el último martes/jueves/sábado con Nocturna
-// cuyo horario (21 h) ya llegó. hayNocturna(fecha) dice si ese día hubo Nocturna.
-function poceadaSorteoVigente(hoy, minutoAhora, hayNocturna) {
+// "21:00" o "21:00:00" → minutos del día (null si no se entiende)
+function poceadaMinutoDeHora(h) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(h || ''));
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return v >= 0 && v < 24 * 60 ? v : null;
+}
+// A qué hora se sortea la Poceada de esa fecha. opc.minutoDe(fecha): la hora de la Nocturna de ese día
+// en "Fecha especial" (en minutos), o null si no hay nada cargado (entonces, a las 21).
+function poceadaMinutoSorteo(fecha, opc = {}) {
+  const m = opc.minutoDe ? opc.minutoDe(fecha) : null;
+  return m === null || m === undefined ? POCEADA_MINUTO_SORTEO : m;
+}
+// "las 21" o "las 15:30"
+function poceadaHoraTexto(minuto) {
+  const h = Math.floor(minuto / 60), m = minuto % 60;
+  return m ? `las ${h}:${String(m).padStart(2, '0')}` : `las ${h}`;
+}
+// El sorteo de Poceada que corresponde mostrar: el último martes/jueves/sábado con Nocturna, que no
+// esté suspendido, cuyo horario ya llegó. hayNocturna(fecha) dice si ese día hubo Nocturna;
+// opc.suspendido(fecha), si el Superadmin lo marcó como suspendido; opc.minutoDe, la hora (arriba).
+function poceadaSorteoVigente(hoy, minutoAhora, hayNocturna, opc = {}) {
   for (let i = 0; i <= 28; i++) {
     const f = poceadaSumarDias(hoy, -i);
     if (!POCEADA_DIAS.includes(poceadaParse(f).getDay())) continue;
-    if (i === 0 && minutoAhora < POCEADA_MINUTO_SORTEO) continue;
+    if (i === 0 && minutoAhora < poceadaMinutoSorteo(f, opc)) continue;
     if (!hayNocturna(f)) continue;
+    if (opc.suspendido && opc.suspendido(f)) continue;
+    return f;
+  }
+  return null;
+}
+// El próximo sorteo de verdad después de esa fecha (salteando los suspendidos y los días sin Nocturna)
+function poceadaProximoSorteo(fecha, hayNocturna = () => true, opc = {}) {
+  for (let i = 1; i <= 35; i++) {
+    const f = poceadaSumarDias(fecha, i);
+    if (!POCEADA_DIAS.includes(poceadaParse(f).getDay())) continue;
+    if (!hayNocturna(f)) continue;
+    if (opc.suspendido && opc.suspendido(f)) continue;
     return f;
   }
   return null;
@@ -891,9 +933,35 @@ let poceadaVista = { sorteo: null, parte: null }; // lo último armado, y de qu�
 // Lo último traído: de qué sorteo, su renglón guardado y los números de la Chaqueña de donde sale
 let poceadaDatos = { sorteo: null, fila: null, fechaReal: null, turno: null, nums: null };
 
+// Sorteos de la Poceada suspendidos por el Superadmin: { '2026-12-22': '2026-12-26' } (el sorteo al que pasan)
+let poceadaSuspendidos = {};
+// Se traen junto con la Poceada (solo si el tilde está prendido). Si todavía no se corrió el SQL de los
+// suspendidos, no hay ninguno. Si no se pudo consultar, quedan los que ya estaban (y se reintenta).
+async function cargarSuspendidosPoceada(hoy) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/poceada_suspendidos?fecha=gte.${poceadaSumarDias(hoy, -35)}&fecha=lte.${hoy}&select=fecha,pasa_a`, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+    });
+    if (res.status === 404) { poceadaSuspendidos = {}; return true; }
+    if (!res.ok) { console.error('Supabase respondió con error', res.status, 'poceada_suspendidos'); return false; }
+    const filas = await res.json();
+    if (!Array.isArray(filas)) return false;
+    const nuevo = {};
+    filas.forEach(r => { nuevo[r.fecha] = r.pasa_a; });
+    poceadaSuspendidos = nuevo;
+    return true;
+  } catch (e) {
+    console.error('Error de red consultando poceada_suspendidos', e);
+    return false;
+  }
+}
+const poceadaOpciones = {
+  suspendido: f => !!poceadaSuspendidos[f],
+  minutoDe: f => poceadaMinutoDeHora(mapaHorasSorteos[f] && mapaHorasSorteos[f].nocturna)
+};
 function poceadaSorteoVigenteAhora(hoy) {
   const ahora = new Date();
-  return poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => activoEn(f, 'nocturna'));
+  return poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => activoEn(f, 'nocturna'), poceadaOpciones);
 }
 
 // Arma lo que se ve con lo último traído (no consulta nada)
@@ -910,6 +978,11 @@ function armarPoceada() {
 // prendido. Si una consulta falla, queda lo último traído DEL MISMO sorteo (nunca el anterior).
 // Devuelve false si algo falló (para reintentar pronto).
 async function cargarPoceada(hoy) {
+  const okSusp = poceadaMostrar ? await cargarSuspendidosPoceada(hoy) : true;
+  const ok = await cargarPoceadaDelSorteo(hoy);
+  return okSusp && ok;
+}
+async function cargarPoceadaDelSorteo(hoy) {
   const sorteo = poceadaMostrar ? poceadaSorteoVigenteAhora(hoy) : null;
   if (!sorteo) { poceadaDatos = { sorteo: null, fila: null, fechaReal: null, turno: null, nums: null }; armarPoceada(); return true; }
   const otroSorteo = poceadaDatos.sorteo !== sorteo;
@@ -1474,7 +1547,8 @@ function calcularSlotEfectivo() {
 //   (de los 5 sorteos, así al cambiar de sorteo ya está) y la Poceada. También al instante
 //   cuando cambia el día (a la medianoche). Si algo de esto falla, se reintenta al minuto.
 // - La Poceada se trae al instante cuando le toca un sorteo nuevo (martes, jueves y sábado a
-//   las 21); y si sale del sorteo que está en pantalla, se arma con esos mismos números.
+//   las 21, o a la hora de la Nocturna de "Fecha especial"; los suspendidos no cuentan); y si sale
+//   del sorteo que está en pantalla, se arma con esos mismos números.
 const CARGA_LENTA_CADA_MS = 5 * 60 * 1000;
 const CARGA_LENTA_REINTENTO_MS = 60 * 1000;
 let cargaLenta = { hoy: null, proxima: 0 };   // de qué día es lo traído, y cuándo toca traerlo de nuevo
