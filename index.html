@@ -495,7 +495,11 @@ function diaAnterior(fechaStr) {
 // ocurre más temprano en el día que el que está en pantalla, ya pasó HOY; si no, hay que
 // ir al día anterior. Si ese día está inactivo (feriado), sigue retrocediendo día por día.
 function fechaMasRecienteParaSlot(slotKey, fechaEfectiva, keyEfectivo) {
-  const esAnteriorEnElDia = sorteoKeys.indexOf(slotKey) < sorteoKeys.indexOf(keyEfectivo);
+  // "Más temprano en el día" según los horarios de ese día (los de "Fecha especial" si tiene; con los de
+  // siempre es el orden de siempre: Previa, Primera, Matutina, Vespertina, Nocturna)
+  const ini = k => inicioSorteo(fechaEfectiva, k);
+  const esAnteriorEnElDia = ini(slotKey) < ini(keyEfectivo)
+    || (ini(slotKey) === ini(keyEfectivo) && sorteoKeys.indexOf(slotKey) < sorteoKeys.indexOf(keyEfectivo));
   let fecha = esAnteriorEnElDia ? fechaEfectiva : diaAnterior(fechaEfectiva);
   let vueltas = 0;
   while (!activoEn(fecha, slotKey) && vueltas < 60) {
@@ -542,6 +546,35 @@ function esNumeroRecienCargado(provKey, idx) {
   if (!ts) return false;
   const minutosTranscurridos = (Date.now() - ts) / 60000;
   return minutosTranscurridos < duracionVerdeMin;
+}
+
+// =====================
+// HORARIOS DE "FECHA ESPECIAL" (por ejemplo, el 24/12 y el 31/12: Primera 13:00 y Nocturna 15:00)
+// =====================
+// Un día sin horarios especiales va exactamente como siempre (getSorteoActual / getFechaConsulta).
+const INICIO_ESTANDAR = { previa: 10*60+15, primera: 12*60, matutina: 15*60, vespertina: 18*60, nocturna: 21*60 };
+// A qué hora empieza ese sorteo ese día (en minutos): la de "Fecha especial" si la tiene, si no la de siempre
+function inicioSorteo(fecha, key) {
+  const m = poceadaMinutoDeHora(mapaHorasSorteos[fecha] && mapaHorasSorteos[fecha][key]);
+  return m === null ? INICIO_ESTANDAR[key] : m;
+}
+// ¿Ese día algún sorteo que se hace empieza a otra hora que la de siempre?
+function tieneHorarioEspecial(fecha) {
+  return sorteoKeys.some(k => activoEn(fecha, k) && inicioSorteo(fecha, k) !== INICIO_ESTANDAR[k]);
+}
+// Un día con horarios especiales: el sorteo en curso es el último que se hace ese día y ya empezó (si dos
+// empiezan a la misma hora, el que va después en el día). Si todavía no empezó ninguno, el del día anterior.
+// Devuelve { fecha, key, live }, o null si hoy va con los horarios de siempre.
+function sorteoConHorarioEspecial(now) {
+  if (now.getDay() === 0) return null;
+  const hoy = fechaLocalStr(now);
+  if (!tieneHorarioEspecial(hoy)) return null;
+  const t = now.getHours() * 60 + now.getMinutes();
+  const empezados = sorteoKeys.filter(k => activoEn(hoy, k) && inicioSorteo(hoy, k) <= t)
+    .sort((a, b) => inicioSorteo(hoy, a) - inicioSorteo(hoy, b) || sorteoKeys.indexOf(a) - sorteoKeys.indexOf(b));
+  if (!empezados.length) return { fecha: diaAnterior(hoy), key: 'nocturna', live: false };
+  const k = empezados[empezados.length - 1];
+  return { fecha: hoy, key: k, live: t < inicioSorteo(hoy, k) + duracionSorteandoMin[k] };
 }
 
 function getSorteoActual(now = new Date()) {
@@ -1521,8 +1554,10 @@ function getFechaConsulta(now = new Date()) {
 // =====================
 function calcularSlotEfectivo() {
   const ahora = new Date(); // un solo "ahora" para sorteo y fecha
-  const natural = getSorteoActual(ahora);
-  const fechaNatural = getFechaConsulta(ahora);
+  // Un día con horarios de "Fecha especial" (24/12, 31/12…), con esos horarios; si no, como siempre
+  const especial = sorteoConHorarioEspecial(ahora);
+  const natural = especial ? { key: especial.key, live: especial.live } : getSorteoActual(ahora);
+  const fechaNatural = especial ? especial.fecha : getFechaConsulta(ahora);
   const resuelto = resolverSlotEfectivo(fechaNatural, natural.key);
   const huboFeriado = (resuelto.fecha !== fechaNatural || resuelto.sorteoKey !== natural.key);
   slotEfectivo = {
