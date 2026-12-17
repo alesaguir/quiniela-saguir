@@ -245,6 +245,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     .texto-fila{grid-template-columns:1fr;}
     .colores{grid-template-columns:1fr;}
   }
+  .etiq-origen { background: rgba(240,180,41,0.12); color: var(--gold); border-color: rgba(240,180,41,0.35); }
 </style>
 </head>
 <body>
@@ -525,6 +526,7 @@ let puedeQuiniela = false;   // pestaña 🎰 Quiniela (permiso de Quiniela)
 // Todo lo que se trae de la base y lo que se está mirando
 const C = {
   juego: 'poceada',         // pestaña elegida: 'poceada' o 'quiniela'
+  suspPoc: {},              // sorteos de la Poceada suspendidos: { fecha: el sorteo al que pasan }
   clientes: [],             // control_clientes
   fijos: [],                // tickets fijos (todos)
   fecha: null,              // sorteo elegido (martes, jueves o sábado)
@@ -582,17 +584,32 @@ function sorteoDesde(f, paso) {   // el sorteo anterior (-1) o siguiente (+1), s
 function ultimoSorteoHasta(f) { return esDiaPoceada(f) ? f : sorteoDesde(f, -1); }
 function fechaLarga(f) { const p = f.split('-'); return `${NOMBRE_DIA[diaSemana(f)]} ${p[2]}/${p[1]}/${p[0]}`; }
 function fechaCorta(f) { const p = f.split('-'); return `${NOMBRE_DIA[diaSemana(f)].toLowerCase()} ${p[2]}/${p[1]}`; }
-// El sorteo que corresponde mirar al entrar: el último martes/jueves/sábado con Nocturna cuyo horario (21 h) ya llegó
-function poceadaSorteoVigente(hoy, minutoAhora, hayNocturna) {
+// "21:00" o "21:00:00" → minutos del día (null si no se entiende)
+function minutoDeHora(h) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(h || ''));
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return v >= 0 && v < 24 * 60 ? v : null;
+}
+// El sorteo que corresponde mirar al entrar: el último martes/jueves/sábado con Nocturna, no suspendido,
+// cuyo horario ya llegó (el de la Nocturna de ese día en "Fecha especial"; si no hay nada cargado, las 21)
+function poceadaSorteoVigente(hoy, minutoAhora, hayNocturna, opc = {}) {
   for (let i = 0; i <= 28; i++) {
     const f = sumarDias(hoy, -i);
     if (!POCEADA_DIAS.includes(diaSemana(f))) continue;
-    if (i === 0 && minutoAhora < POCEADA_MINUTO_SORTEO) continue;
+    const m = opc.minutoDe ? opc.minutoDe(f) : null;
+    if (i === 0 && minutoAhora < (m === null || m === undefined ? POCEADA_MINUTO_SORTEO : m)) continue;
     if (!hayNocturna(f)) continue;
+    if (opc.suspendido && opc.suspendido(f)) continue;
     return f;
   }
   return null;
 }
+// Sorteos suspendidos por el Superadmin (⚙️ Sorteos): { '2026-12-22': '2026-12-26' } → a qué sorteo pasan
+function suspendidoA(f) { return (C.suspPoc && C.suspPoc[f]) || null; }
+// Los sorteos suspendidos que pasan a este (de más viejo a más nuevo)
+function origenesDe(f) { return Object.keys(C.suspPoc || {}).filter(o => C.suspPoc[o] === f).sort(); }
+function unirY(lista) { return lista.length <= 1 ? lista.join('') : lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1]; }
 function diasTexto(dias) {
   const d = (dias || []).slice().sort().map(x => DIA_CORTO[x]).filter(Boolean);
   return d.length === 3 ? 'Mar, Jue y Sáb' : d.join(' y ');
@@ -870,14 +887,17 @@ async function cargarBase() {
   const ahora = new Date();
   const hoy = fISO(ahora);
   // (con solo el permiso de Quiniela, de la Poceada no se trae nada: solo el diseño de la imagen)
-  const [cfg, clientes, fijos, feriados, susp] = await Promise.all([
+  const [cfg, clientes, fijos, feriados, susp, suspPoc] = await Promise.all([
     api(`control_config?agencia_id=eq.${agq()}&select=*`),
     puedeVerPoceada ? api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`) : Promise.resolve([]),
     puedeVerPoceada ? api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=*&order=id.asc`) : Promise.resolve([]),
     C.fecha || !puedeVerPoceada ? Promise.resolve(null)
-      : api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=fecha_especial,activo`).catch(() => []),
+      : api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=*`).catch(() => []),
     // Lo suspendido en Fijas (un ticket o todo el cliente). Si todavía no se corrió migracion_fijas_suspender.sql, no hay nada suspendido.
     puedeVerPoceada ? api(`control_suspensiones?agencia_id=eq.${agq()}&or=(tabla.is.null,tabla.eq.poceada)&select=cliente_id,tabla,jugada_id,desde,hasta`)
+      .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([]),
+    // Sorteos de la Poceada suspendidos (⚙️ Sorteos del admin). Si todavía no se corrió su SQL, no hay ninguno.
+    puedeVerPoceada ? api(`poceada_suspendidos?fecha=gte.${sumarDias(hoy, -400)}&select=fecha,pasa_a&order=fecha.asc`)
       .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([])
   ]);
   const guardado = limpiarDiseno(cfg && cfg[0] ? cfg[0].diseno : null);
@@ -887,9 +907,15 @@ async function cargarBase() {
   C.clientes = clientes || [];
   C.fijos = fijos || [];
   C.susp = susp || [];
+  const mapa = {};
+  (suspPoc || []).forEach(r => { mapa[r.fecha] = r.pasa_a; });
+  C.suspPoc = mapa;
   if (!C.fecha && puedeVerPoceada) {
     const sinNocturna = new Set((feriados || []).filter(r => r.activo === false).map(r => r.fecha_especial));
-    C.fecha = poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => !sinNocturna.has(f)) || ultimoSorteoHasta(hoy);
+    const horas = {};
+    (feriados || []).forEach(r => { if (r.hora_inicio) horas[r.fecha_especial] = r.hora_inicio; });
+    C.fecha = poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => !sinNocturna.has(f),
+      { suspendido: f => !!suspendidoA(f), minutoDe: f => minutoDeHora(horas[f]) }) || ultimoSorteoHasta(hoy);
   }
 }
 
@@ -913,18 +939,29 @@ async function leerPoceada(fecha) {
 
 // Todo lo de un sorteo: tickets de ese sorteo, datos guardados, importes cambiados y los números
 async function leerDatosSorteo(fecha) {
-  const [sueltos, filas, importes, poc] = await Promise.all([
-    api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=eq.${fecha}&select=*&order=id.asc`),
+  // Suspendido (pasa a otro sorteo): se muestran sus tickets, sin aciertos; se controlan en el sorteo al que pasa
+  const pasa = suspendidoA(fecha);
+  if (pasa) {
+    const sueltos = await api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=eq.${fecha}&select=*&order=id.asc`);
+    return { fecha, suspendido: pasa, sueltos: sueltos || [], sueltosOrigen: {}, fila: null, sugerido: null, importes: {}, poc: null };
+  }
+  const origenes = origenesDe(fecha);
+  const todas = [fecha].concat(origenes);
+  const enFechas = todas.length === 1 ? `fecha=eq.${fecha}` : `fecha=in.(${todas.join(',')})`;
+  const [sueltosTodos, filas, importes, poc] = await Promise.all([
+    api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&${enFechas}&select=*&order=id.asc`),
     api(`control_poceada_sorteos?agencia_id=eq.${agq()}&fecha=lte.${fecha}&select=*&order=fecha.desc&limit=12`),
-    api(`control_poceada_importes?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=*`),
+    api(`control_poceada_importes?agencia_id=eq.${agq()}&${enFechas}&select=*`),
     leerPoceada(fecha)
   ]);
   const fila = (filas || []).find(r => r.fecha === fecha) || null;
   // Para sugerir lo que paga 2 aciertos (el valor de la apuesta): lo del último sorteo anterior que lo tenga
   const ant = (filas || []).find(r => r.fecha < fecha && r.premio2 !== null && r.premio2 !== undefined) || null;
   const imp = {};
-  (importes || []).forEach(r => { imp[r.ticket_id] = Number(r.importe); });
-  return { fecha, sueltos: sueltos || [], fila, sugerido: ant, importes: imp, poc };
+  (importes || []).forEach(r => { imp[`${r.fecha}|${r.ticket_id}`] = Number(r.importe); });
+  const sueltosOrigen = {};
+  origenes.forEach(o => { sueltosOrigen[o] = (sueltosTodos || []).filter(t => t.fecha === o); });
+  return { fecha, sueltos: (sueltosTodos || []).filter(t => t.fecha === fecha), sueltosOrigen, fila, sugerido: ant, importes: imp, poc };
 }
 
 async function irASorteo(fecha, sinPreguntar = false) {
@@ -998,6 +1035,23 @@ function ticketsDe(cid, fecha, sueltos) {
   return C.fijos.filter(t => t.cliente_id === cid && fijoJuegaEn(t, fecha)).sort((a, b) => a.id - b.id)
     .concat((sueltos || []).filter(t => t.cliente_id === cid).sort((a, b) => a.id - b.id));
 }
+// Los tickets que se controlan en un sorteo: si hay sorteos suspendidos que pasan a este, primero los de esos
+// (cada uno por separado, aunque un fijo se repita: es un ticket por sorteo), después los de este sorteo.
+// Los de un suspendido llevan "origen" (la fecha del sorteo para el que se cargaron).
+// sueltosDe(f): los tickets de un solo sorteo cargados para la fecha f.
+function ticketsControl(cid, fecha, sueltosDe) {
+  const lista = [];
+  origenesDe(fecha).forEach(o => { ticketsDe(cid, o, sueltosDe(o)).forEach(t => lista.push(Object.assign({}, t, { origen: o }))); });
+  return lista.concat(ticketsDe(cid, fecha, sueltosDe(fecha)));
+}
+// Los de un sorteo ya leído (d: ver leerDatosSorteo). En un sorteo suspendido, solo los suyos (no se controlan ahí).
+function ticketsSorteo(cid, d) {
+  if (!d) return [];
+  if (d.suspendido) return ticketsDe(cid, d.fecha, d.sueltos);
+  return ticketsControl(cid, d.fecha, f => f === d.fecha ? d.sueltos : ((d.sueltosOrigen || {})[f] || []));
+}
+// El importe cambiado de un ticket se guarda con la fecha del sorteo para el que se cargó
+function claveImporte(t, d) { return `${t.origen || d.fecha}|${t.id}`; }
 function numerosListos(d) { return !!(d && d.poc && !d.poc.error && Array.isArray(d.poc.numeros)); }
 function aciertosDe(t, d) {
   if (!numerosListos(d)) return null;
@@ -1007,12 +1061,12 @@ function aciertosDe(t, d) {
 // Lo que cobra un ticket: el importe cambiado en ese ticket o lo guardado del sorteo. null = falta.
 function importeDe(t, n, d) {
   if (n === null || n < 2) return 0;
-  if (d.importes && d.importes[t.id] !== undefined) return d.importes[t.id];
+  if (d.importes && d.importes[claveImporte(t, d)] !== undefined) return d.importes[claveImporte(t, d)];
   const v = d.fila ? numODeNull(d.fila['premio' + n]) : null;
   return v === null ? null : v;
 }
 function resumenCliente(cid, d) {
-  const tks = ticketsDe(cid, d.fecha, d.sueltos);
+  const tks = ticketsSorteo(cid, d);
   let total = 0, faltan = 0, premiados = 0;
   tks.forEach(t => {
     const n = aciertosDe(t, d);
@@ -1041,18 +1095,25 @@ function pintarSorteo() {
     return;
   }
   if (!C.d) { est.innerHTML = '<div class="ayuda">Cargando…</div>'; return; }
+  if (C.d.suspendido) {
+    est.innerHTML = `<div class="aviso aviso-oro">⏸️ <b>Sorteo suspendido</b>: pasó al del ${esc(fechaLarga(C.d.suspendido).toLowerCase())}. Los tickets cargados para este sorteo se controlan allá (acá se ven sin aciertos). Se corrigen o se borran en 📌 Fijas, como siempre.
+      <div style="margin-top:8px;"><button class="btn btn-primary btn-chico" onclick="irASorteo('${C.d.suspendido}')">Ir al sorteo del ${esc(fechaCorta(C.d.suspendido))} ▶</button></div></div>`;
+    return;
+  }
+  const origenes = origenesDe(C.fecha);
+  const deSuspendidos = origenes.length ? `<div class="aviso aviso-oro" style="margin-top:8px;">⏸️ A este sorteo pasa${origenes.length === 1 ? '' : 'n'} ${origenes.length === 1 ? 'el suspendido' : 'los suspendidos'} del ${esc(unirY(origenes.map(fechaCorta)))}: sus tickets también se controlan acá, cada uno por separado.</div>` : '';
   const p = C.d.poc;
   const movido = p && !p.error && p.fila && (p.fila.fecha_real || p.fila.sorteo_real);
   const dondeSale = p && !p.error ? `${movido ? 'se hizo el ' + fechaCorta(p.fechaReal) + ', ' : ''}Chaqueña ${p.turno === 'nocturna' ? 'Nocturna' : p.turno}` : '';
   if (!p || p.error) {
     est.innerHTML = '<div class="aviso aviso-rojo">⚠️ No se pudieron leer los números de la Poceada. Tocá 🔄 Actualizar.</div>';
   } else if (p.numeros) {
-    est.innerHTML = `<div class="aviso aviso-verde">✅ Números de la Poceada (${esc(dondeSale)}), iguales a los de la TV.</div>`;
+    est.innerHTML = `<div class="aviso aviso-verde">✅ Números de la Poceada (${esc(dondeSale)}), iguales a los de la TV.</div>` + deSuspendidos;
     bol.innerHTML = p.numeros.map(n => `<div class="bolilla">${n}</div>`).join('');
   } else if (!p.calc.cargada) {
-    est.innerHTML = `<div class="aviso aviso-oro">⏳ Todavía no están cargadas las ubicaciones 1 a 10 de la Chaqueña (${esc(dondeSale)}). Cuando se carguen en el admin, aparecen acá solas (tocá 🔄 Actualizar).</div>`;
+    est.innerHTML = `<div class="aviso aviso-oro">⏳ Todavía no están cargadas las ubicaciones 1 a 10 de la Chaqueña (${esc(dondeSale)}). Cuando se carguen en el admin, aparecen acá solas (tocá 🔄 Actualizar).</div>` + deSuspendidos;
   } else {
-    est.innerHTML = `<div class="aviso aviso-oro">⚠️ Hay números repetidos en la Chaqueña y falta completarlos en el admin (Panel de la derecha → Poceada → "Guardar y publicar en pantalla"). Hasta entonces no se pueden controlar los tickets.</div>`;
+    est.innerHTML = `<div class="aviso aviso-oro">⚠️ Hay números repetidos en la Chaqueña y falta completarlos en el admin (Panel de la derecha → Poceada → "Guardar y publicar en pantalla"). Hasta entonces no se pueden controlar los tickets.</div>` + deSuspendidos;
   }
 }
 
@@ -1064,7 +1125,7 @@ function borradorDesde(d) {
   return b;
 }
 // Lo que escribió la persona y no guardó (lo sugerido solo, sin tocar, no cuenta)
-function datosSinGuardar() { return !!(C.borrador && C.borrador.tocado) && hayCambiosDatos(); }
+function datosSinGuardar() { return !!(C.borrador && C.borrador.tocado) && !(C.d && C.d.suspendido) && hayCambiosDatos(); }
 function hayCambiosDatos() {
   if (!C.d || !C.borrador) return false;
   const f = C.d.fila, b = C.borrador;
@@ -1078,7 +1139,7 @@ function hayCambiosDatos() {
 }
 function pintarDatos() {
   const b = C.borrador;
-  const listo = !!(C.d && b);
+  const listo = !!(C.d && b && !C.d.suspendido);
   ['numero', 'p2', 'p3', 'p4', 'p5'].forEach(k => {
     const el = $(k === 'numero' ? 'dt-numero' : 'dt-' + k);
     if (document.activeElement !== el) el.value = listo ? b[k] : '';
@@ -1092,6 +1153,12 @@ function pintarDatos() {
 function pintarEstadoDatos() {
   const est = $('dt-estado'), ay = $('dt-ayuda');
   if (!C.d || !C.borrador) { est.textContent = ''; ay.textContent = ''; return; }
+  if (C.d.suspendido) {
+    est.textContent = '⏸️ Sorteo suspendido'; est.style.color = 'var(--gold)';
+    ay.textContent = `Los datos van en el sorteo del ${fechaCorta(C.d.suspendido)}, que es donde se controlan estos tickets.`;
+    $('btn-guardar-datos').disabled = true; $('btn-deshacer-datos').disabled = true;
+    return;
+  }
   const cambios = hayCambiosDatos();
   const f = C.d.fila;
   if (!f) { est.textContent = '✏️ Todavía no guardaste los datos de este sorteo'; est.style.color = 'var(--gold)'; }
@@ -1119,7 +1186,7 @@ function deshacerDatos() {
   pintarDatos(); pintarClientes(); programarVista();
 }
 async function guardarDatos() {
-  if (!puedeEditar || !C.d || !C.borrador || C.ocupado) return;
+  if (!puedeEditar || !C.d || !C.borrador || C.ocupado || C.d.suspendido) return;
   const b = C.borrador, fecha = C.fecha;
   const fila = { agencia_id: AG(), fecha, numero_sorteo: b.numero ? b.numero : null };
   for (const n of [2, 3, 4, 5]) {
@@ -1150,7 +1217,7 @@ function buscar(v) { C.busqueda = v; pintarClientes(); }
 
 function elegirClientePorDefecto() {
   if (!C.d) return;
-  const conTickets = clientesOrdenados().filter(c => ticketsDe(c.id, C.fecha, C.d.sueltos).length);
+  const conTickets = clientesOrdenados().filter(c => ticketsSorteo(c.id, C.d).length);
   if (C.sel && conTickets.some(c => c.id === C.sel)) return;
   C.sel = conTickets.length ? conTickets[0].id : null;
 }
@@ -1162,10 +1229,11 @@ function pintarClientes() {
   const q = clave(C.busqueda);
   const todos = clientesOrdenados().filter(c => !q || clave(c.nombre).includes(q));
   const con = [], sin = [];
-  todos.forEach(c => { (ticketsDe(c.id, C.fecha, C.d.sueltos).length || C.mostrar.has(c.id) ? con : sin).push(c); });
+  todos.forEach(c => { (ticketsSorteo(c.id, C.d).length || C.mostrar.has(c.id) ? con : sin).push(c); });
   let totalTickets = 0;
-  C.clientes.forEach(c => { totalTickets += ticketsDe(c.id, C.fecha, C.d.sueltos).length; });
-  $('cli-resumen').textContent = `— ${totalTickets === 1 ? '1 ticket' : totalTickets + ' tickets'} en el sorteo del ${fechaCorta(C.fecha)}`;
+  C.clientes.forEach(c => { totalTickets += ticketsSorteo(c.id, C.d).length; });
+  $('cli-resumen').textContent = `— ${totalTickets === 1 ? '1 ticket' : totalTickets + ' tickets'} en el sorteo del ${fechaCorta(C.fecha)}`
+    + (C.d.suspendido ? ` (suspendido: se controlan en el del ${fechaCorta(C.d.suspendido)})` : '');
   let h = '';
   if (!C.clientes.length) h += '<div class="vacio">Todavía no hay clientes: se cargan en 📌 Fijas.</div>';
   else if (!con.length && !sin.length) h += '<div class="vacio">Ningún cliente coincide con la búsqueda.</div>';
@@ -1175,7 +1243,7 @@ function pintarClientes() {
     h += `<div class="sin-tickets"><div class="otros-tit" onclick="C.verSinTickets=!C.verSinTickets;pintarClientes()">${C.verSinTickets ? '▾' : '▸'} Clientes sin tickets en este sorteo (${sin.length})</div>`;
     if (C.verSinTickets || q) {
       sin.forEach(c => {
-        const otros = C.fijos.filter(t => t.cliente_id === c.id).length;
+        const otros = C.fijos.filter(t => t.cliente_id === c.id).length;   // (si jugara en este sorteo o en uno que pasa a este, estaría arriba)
         h += `<div class="sin-fila"><span>${esc(c.nombre)}${otros ? ` <span class="etiq">${otros === 1 ? '1 fijo' : otros + ' fijos'} que no juega${otros === 1 ? '' : 'n'} este sorteo</span>` : ''}</span>
           <span class="acciones"><button class="btn-txt" onclick="verCliente(${c.id})">Ver</button></span></div>`;
       });
@@ -1197,7 +1265,7 @@ function tarjetaCliente(c) {
     <div class="cli-cab" onclick="elegirCliente(${c.id})">
       <div class="cli-nombre">${esc(c.nombre)}<small>${sub}</small></div>
       <div class="acciones" onclick="event.stopPropagation()">
-        ${r.tks.length ? `<button class="btn btn-primary btn-chico" onclick="imagenCliente(${c.id})">🖼 Imagen</button>
+        ${r.tks.length && !d.suspendido ? `<button class="btn btn-primary btn-chico" onclick="imagenCliente(${c.id})">🖼 Imagen</button>
         <button class="btn btn-ghost btn-chico" onclick="variosSorteos(${c.id})" title="Una imagen por cada sorteo">🖼 Varios sorteos</button>` : ''}
       </div>
     </div>
@@ -1206,7 +1274,8 @@ function tarjetaCliente(c) {
   r.tks.forEach((t, i) => { h += filaTicket(t, i + 1, d); });
   h += '</div>';
   // Tickets fijos de este cliente que no juegan este sorteo
-  const otros = C.fijos.filter(t => t.cliente_id === c.id && !fijoJuegaEn(t, C.fecha)).sort((a, b) => a.id - b.id);
+  const juegaAca = t => fijoJuegaEn(t, C.fecha) || (!d.suspendido && origenesDe(C.fecha).some(o => fijoJuegaEn(t, o)));
+  const otros = C.fijos.filter(t => t.cliente_id === c.id && !juegaAca(t)).sort((a, b) => a.id - b.id);
   if (otros.length) {
     const abierto = C.verOtros.has(c.id);
     h += `<div class="otros"><div class="otros-tit" onclick="alternarOtros(${c.id})">${abierto ? '▾' : '▸'} Tickets fijos que no juegan este sorteo (${otros.length})</div>`;
@@ -1232,43 +1301,47 @@ function filaTicket(t, num, d) {
   const set = numerosListos(d) && num !== null ? new Set(d.poc.numeros) : new Set();
   const chips = t.numeros.map(x => `<span class="ch${set.has(x) ? ' ok' : ''}">${x}</span>`).join('');
   let res = '';
-  if (num !== null) {
+  if (num !== null && d.suspendido) res = `<span class="gris">Se controla en el sorteo del ${fechaCorta(d.suspendido)}</span>`;
+  else if (num !== null) {
     if (n === null) res = '<span class="gris">—</span>';
     else if (n >= 2) {
       const v = importeDe(t, n, d);
-      const cambiado = d.importes && d.importes[t.id] !== undefined;
+      const cambiado = d.importes && d.importes[claveImporte(t, d)] !== undefined;
       res = `<b>${n} aciertos</b><br>${v === null ? '<span class="falta">falta el importe (Datos del sorteo)</span>' : `<span class="imp">${fmtPesos(v)}</span>`}${cambiado ? '<span class="etiq etiq-cambio">cambiado</span>' : ''}`;
-      if (puedeEditar) res += ` <button class="btn-ico" title="Cambiar el importe solo de este ticket" onclick="cambiarImporte(${t.id})">✏️ $</button>`;
+      if (puedeEditar) res += ` <button class="btn-ico" title="Cambiar el importe solo de este ticket" onclick="cambiarImporte(${t.id}${t.origen ? `, '${t.origen}'` : ''})">✏️ $</button>`;
     } else res = `<span class="gris">${n === 1 ? '1 acierto · sin premio' : 'Sin aciertos'}</span>`;
   } else res = `<span class="gris">${esc(estadoFijo(t, C.fecha))}</span>`;
   const tipo = t.fijo
     ? `<span class="etiq etiq-fijo">Fijo · ${esc(diasTexto(t.dias))}</span>${t.hasta ? `<br><span style="font-size:10.5px;">hasta el ${fechaCorta(t.hasta)}</span>` : ''}`
     : '<span class="etiq">Solo este sorteo</span>';
+  const deOtro = t.origen ? `<br><span class="etiq etiq-origen">Del sorteo suspendido del ${fechaCorta(t.origen)}</span>` : '';
   return `<div class="tk"><div class="tk-et">${num !== null ? 'Ticket ' + num : ''}</div><div class="tk-nums">${chips}</div>
-    <div class="tk-res">${res}</div><div class="tk-tipo">${tipo}</div><div class="acciones"></div></div>`;
+    <div class="tk-res">${res}</div><div class="tk-tipo">${tipo}${deOtro}</div><div class="acciones"></div></div>`;
 }
 
-function buscarTicket(id) {
-  return C.fijos.find(t => t.id === id) || (C.d ? C.d.sueltos.find(t => t.id === id) : null) || null;
+function buscarTicket(id, origen) {
+  const sueltos = !C.d ? [] : origen ? ((C.d.sueltosOrigen || {})[origen] || []) : C.d.sueltos;
+  return C.fijos.find(t => t.id === id) || sueltos.find(t => t.id === id) || null;
 }
-async function cambiarImporte(id) {
-  const t = buscarTicket(id);
-  if (!t || !puedeEditar || !C.d || C.ocupado) return;
-  const actual = C.d.importes[t.id];
-  const v = await dialogo({ titulo: 'Importe solo de este ticket', texto: `${t.numeros.join(' - ')} · sorteo del ${fechaCorta(C.fecha)}\n\nEscribí el importe para este ticket. Si lo dejás vacío, vale el de "Datos del sorteo".`, conInput: true, valor: actual !== undefined ? fmtNum(actual) : '', aceptar: 'Guardar' });
+async function cambiarImporte(id, origen) {
+  const t = buscarTicket(id, origen);
+  if (!t || !puedeEditar || !C.d || C.ocupado || C.d.suspendido) return;
+  const clave = `${origen || C.fecha}|${t.id}`;
+  const actual = C.d.importes[clave];
+  const v = await dialogo({ titulo: 'Importe solo de este ticket', texto: `${t.numeros.join(' - ')} · sorteo del ${fechaCorta(C.fecha)}${origen ? ` (cargado para el suspendido del ${fechaCorta(origen)})` : ''}\n\nEscribí el importe para este ticket. Si lo dejás vacío, vale el de "Datos del sorteo".`, conInput: true, valor: actual !== undefined ? fmtNum(actual) : '', aceptar: 'Guardar' });
   if (v === null) return;
   const n = parseMonto(v);
   if (Number.isNaN(n)) { showToast('⚠️ El importe no está bien escrito (por ejemplo: 1.500 o 38.500,50)', 'err'); return; }
-  const fecha = C.fecha;
+  const sorteo = C.fecha, fecha = origen || C.fecha;   // fecha: la del sorteo para el que se cargó el ticket
   C.ocupado = true;
   try {
     if (n === null) {
       if (actual !== undefined) await api(`control_poceada_importes?agencia_id=eq.${agq()}&fecha=eq.${fecha}&ticket_id=eq.${t.id}`, { method: 'DELETE' });
-      if (C.d && C.d.fecha === fecha) delete C.d.importes[t.id];
+      if (C.d && C.d.fecha === sorteo) delete C.d.importes[clave];
       showToast('✅ Vuelve a valer el importe de "Datos del sorteo"');
     } else {
       const res = await apiCambiar('control_poceada_importes?on_conflict=agencia_id,fecha,ticket_id', 'POST', [{ agencia_id: AG(), fecha, ticket_id: t.id, importe: n, ...sello() }], true);
-      if (C.d && C.d.fecha === fecha) C.d.importes[t.id] = Number(res[0].importe);
+      if (C.d && C.d.fecha === sorteo) C.d.importes[clave] = Number(res[0].importe);
       showToast(`✅ Importe de este ticket: ${fmtPesos(n)}`);
     }
   } catch (e) { errorGuardar(e); }
@@ -1838,7 +1911,8 @@ function datosImagen(cid, d, estricto) {
   const c = cliente(cid);
   const faltan = [];
   if (!c) return { faltan: ['ese cliente ya no existe'] };
-  const tks = ticketsDe(cid, d.fecha, d.sueltos);
+  if (d.suspendido) return { faltan: [`el sorteo del ${fechaCorta(d.fecha)} se suspendió: la imagen se arma en el del ${fechaCorta(d.suspendido)}`] };
+  const tks = ticketsSorteo(cid, d);
   if (!tks.length) faltan.push(`${c.nombre} no tiene tickets en el sorteo del ${fechaCorta(d.fecha)}`);
   const listos = numerosListos(d);
   if (!listos) faltan.push(`todavía no están los números de la Poceada del ${fechaCorta(d.fecha)}`);
@@ -1891,14 +1965,16 @@ async function dibujarVista() {
       etiqueta = 'Ejemplo (cargá un ticket para ver su imagen)';
       $('btn-vista-imagen').style.display = 'none';
     }
-  } else if (C.d && C.sel && cliente(C.sel) && ticketsDe(C.sel, C.fecha, C.d.sueltos).length) {
+  } else if (C.d && !C.d.suspendido && C.sel && cliente(C.sel) && ticketsSorteo(C.sel, C.d).length) {
     const r = datosImagen(C.sel, C.d, true);
     D = r.D; faltan = r.faltan;
     etiqueta = `${r.cliente.nombre} · sorteo del ${fechaCorta(C.fecha)}`;
     $('btn-vista-imagen').style.display = '';
   } else {
     D = datosEjemplo();
-    etiqueta = 'Ejemplo (elegí un cliente con tickets para ver su imagen)';
+    etiqueta = C.juego !== 'quiniela' && C.d && C.d.suspendido
+      ? `Ejemplo (el sorteo del ${fechaCorta(C.fecha)} se suspendió: las imágenes se arman en el del ${fechaCorta(C.d.suspendido)})`
+      : 'Ejemplo (elegí un cliente con tickets para ver su imagen)';
     $('btn-vista-imagen').style.display = 'none';
   }
   const r = dibujarImagen($('vista'), D, C.diseno);
@@ -1957,16 +2033,20 @@ function imagenDeLaVista() { if (C.juego === 'quiniela') qImagen(); else if (C.s
 async function variosSorteos(cid) {
   const c = cliente(cid);
   if (!c || !C.fecha) return;
-  const fechas = [C.fecha];
-  while (fechas.length < 6) fechas.push(sorteoDesde(fechas[fechas.length - 1], -1));
+  const fechas = [];
+  let f0 = suspendidoA(C.fecha) ? sorteoDesde(C.fecha, -1) : C.fecha;
+  for (let i = 0; i < 60 && fechas.length < 6; i++) { if (!suspendidoA(f0)) fechas.push(f0); f0 = sorteoDesde(f0, -1); }
+  // desde el más viejo de esos, o de algún suspendido que pase a ellos
+  const desde = fechas.concat(...fechas.map(origenesDe)).sort()[0];
   let sueltos;
   try {
-    sueltos = await api(`control_poceada_tickets?agencia_id=eq.${agq()}&cliente_id=eq.${cid}&fijo=eq.false&fecha=gte.${fechas[5]}&fecha=lte.${C.fecha}&select=*&order=id.asc`);
+    sueltos = await api(`control_poceada_tickets?agencia_id=eq.${agq()}&cliente_id=eq.${cid}&fijo=eq.false&fecha=gte.${desde}&fecha=lte.${fechas[0]}&select=*&order=id.asc`);
   } catch (e) { showToast('❌ No se pudieron traer los tickets: ' + textoError(e), 'err'); return; }
-  const con = fechas.filter(f => ticketsDe(cid, f, sueltos.filter(t => t.fecha === f)).length).reverse();
+  const sueltosDe = f => sueltos.filter(t => t.fecha === f);
+  const con = fechas.filter(f => ticketsControl(cid, f, sueltosDe).length).reverse();
   if (!con.length) { showToast('Ese cliente no tiene tickets en los últimos sorteos', 'err'); return; }
   const extra = `<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">${con.map(f => {
-    const n = ticketsDe(cid, f, sueltos.filter(t => t.fecha === f)).length;
+    const n = ticketsControl(cid, f, sueltosDe).length;
     return `<label class="chk"><input type="checkbox" class="chk-varios" value="${f}" checked> ${fechaLarga(f)} — ${n === 1 ? '1 ticket' : n + ' tickets'}</label>`;
   }).join('')}</div>`;
   const ok = await dialogo({ titulo: `Imágenes de ${c.nombre}`, texto: 'Una imagen por cada sorteo tildado (de los últimos 6 sorteos, solo los que tienen tickets de este cliente).', extra, aceptar: '🖼 Generar' });
