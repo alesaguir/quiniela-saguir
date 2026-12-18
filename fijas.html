@@ -188,6 +188,9 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .tk-form .form-input.nro{width:120px;padding:8px 10px;}
   .tk-form .form-input.tk-txt.largo{width:330px;max-width:100%;}
   .anotado{font-size:11.5px;color:var(--muted);margin-top:3px;}
+  .id-linea{white-space:nowrap;}
+  .id-tk{color:var(--text);font-weight:600;letter-spacing:.3px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .id-mini{font-size:11px;color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums;white-space:nowrap;}
   .anotado .ch{min-width:28px;font-size:16px;line-height:24px;}
   @media (max-width:600px){   /* en el celular, las casillas de números del Telekino ocupan el ancho que hay */
     .tk-form .chk-ancha{flex:1 1 100%;min-width:0;}
@@ -844,6 +847,8 @@ const J = {
   // Poceada (otra tabla, la de siempre): los fijos, todos; los de un solo sorteo, por fecha (se traen al mirar ese sorteo);
   // lo anotado de las automáticas de la Poceada también son tickets de esa tabla (los controla el Control)
   poc: { fijos: [], sueltos: {}, anotados: {}, cargando: {}, error: {} },
+  ids: {},              // ID del ticket de la Poceada, por fecha de sorteo: { ticket_id: fila } (se traen con los de ese sorteo)
+  idCfg: { activo: false, con_barra: false },   // los interruptores del Superadmin (si falta su SQL, apagados)
   susp: [],             // control_suspensiones: jugadas fijas (o clientes enteros) que no juegan desde un sorteo
   config: {},           // cómo viene una jugada nueva en cada juego (control_fijas_config)
   conSusp: false,       // la base ya tiene lo de suspender y cambiar el tipo (migracion_fijas_suspender.sql)
@@ -870,9 +875,15 @@ const jOrdenar = (a, b) => (a._poc ? 0 : 1) - (b._poc ? 0 : 1) || a.id - b.id;
 // Trae los tickets de un solo sorteo de la Poceada entre dos fechas (los sorteos sin tickets quedan vacíos)
 async function jCargarSueltos(d1, d2) {
   const ses = J.sesion;
-  const filas = await api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=gte.${d1}&fecha=lte.${d2}&select=${COLS_POCEADA}&order=id.asc`);
+  const [filas, ids] = await Promise.all([
+    api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=gte.${d1}&fecha=lte.${d2}&select=${COLS_POCEADA}&order=id.asc`),
+    // El ID de los tickets (solo si está prendido; si todavía no se corrió su SQL, no hay ninguno)
+    idActivo() ? api(`control_poceada_ids?agencia_id=eq.${agq()}&fecha=gte.${d1}&fecha=lte.${d2}&select=fecha,ticket_id,id_ticket,actualizado_por`)
+      .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([])
+  ]);
   if (ses !== J.sesion) return false;
-  for (let d = esDiaDe('poceada', d1) ? d1 : jSorteoDesde('poceada', d1, 1); d <= d2; d = jSorteoDesde('poceada', d, 1)) { J.poc.sueltos[d] = []; J.poc.anotados[d] = []; }
+  for (let d = esDiaDe('poceada', d1) ? d1 : jSorteoDesde('poceada', d1, 1); d <= d2; d = jSorteoDesde('poceada', d, 1)) { J.poc.sueltos[d] = []; J.poc.anotados[d] = []; J.ids[d] = {}; }
+  (ids || []).forEach(x => { (J.ids[x.fecha] || (J.ids[x.fecha] = {}))[x.ticket_id] = x; });
   (filas || []).forEach(x => {
     if (x.jugada_id) (J.poc.anotados[x.fecha] || (J.poc.anotados[x.fecha] = [])).push(x);   // lo anotado de una automática
     else (J.poc.sueltos[x.fecha] || (J.poc.sueltos[x.fecha] = [])).push(pocNorm(x));
@@ -922,7 +933,7 @@ async function jCargar() {
   const opcional = pr => pr.catch(e => { if (esFaltaSQL(e)) return null; throw e; });
   try {
     const hoyCarga = fISO(new Date());
-    const [jue, cli, jug, pre, pfi, sus, cfg, spo, noc] = await Promise.all([
+    const [jue, cli, jug, pre, pfi, sus, cfg, spo, noc, idc] = await Promise.all([
       api('control_juegos?select=*&order=orden.asc,id.asc'),
       api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`),
       api(`control_juegos_jugadas?agencia_id=eq.${agq()}&select=${COLS_JUGADAS}&order=id.asc`),
@@ -933,7 +944,9 @@ async function jCargar() {
       // Sorteos de la Poceada suspendidos (si todavía no se corrió su SQL, no hay ninguno)
       opcional(api(`poceada_suspendidos?fecha=gte.${sumarDias(hoyCarga, -400)}&select=fecha,pasa_a&order=fecha.asc`)),
       // La hora de la Nocturna de "Fecha especial" de hoy en adelante (si no se puede leer, a la hora de siempre)
-      api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoyCarga, -1)}&fecha_especial=lte.${sumarDias(hoyCarga, 60)}&sorteo=eq.nocturna&select=*`).catch(() => [])
+      api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoyCarga, -1)}&fecha_especial=lte.${sumarDias(hoyCarga, 60)}&sorteo=eq.nocturna&select=*`).catch(() => []),
+      // ID del ticket de la Poceada: los interruptores del Superadmin (si todavía no se corrió su SQL, apagados)
+      opcional(api(`poceada_id_config?agencia_id=eq.${agq()}&select=activo,con_barra`))
     ]);
     if (ses !== J.sesion) return;
     armarJuegos(jue);
@@ -941,6 +954,8 @@ async function jCargar() {
     J.jugadas = (jug || []).map(jugNorm); J.precios = pre || [];
     J.tickets = {}; J.ticketsCargando = {}; J.ticketsError = {};
     J.poc = { fijos: (pfi || []).map(pocNorm), sueltos: {}, anotados: {}, cargando: {}, error: {} };
+    J.ids = {};
+    J.idCfg = { activo: !!(idc && idc[0] && idc[0].activo), con_barra: !!(idc && idc[0] && idc[0].con_barra) };
     J.conSusp = sus !== null && cfg !== null;
     J.susp = sus || [];
     J.suspPoc = {};
@@ -1001,6 +1016,104 @@ function jTicketsDe(k, fecha, todos = false) {
 function jOlvidarTickets(ids) {
   Object.keys(J.tickets).forEach(f => { J.tickets[f] = J.tickets[f].filter(x => !ids.has(x.jugada_id)); });
   Object.keys(J.poc.anotados).forEach(f => { J.poc.anotados[f] = J.poc.anotados[f].filter(x => !ids.has(x.jugada_id)); });
+}
+
+// ---- ID del ticket de la Poceada (lo prende el Superadmin: ⬟ Superadmin → ⚙️ Sorteos → 🎫 Poceada: ID del ticket) ----
+// El ID se anota por ticket y por sorteo (un fijo es un ticket nuevo en cada sorteo). Solo números: los 18 de antes
+// de la barra y, si el Superadmin lo pidió, también los 4 de después. Se muestra separado de a 3, como en el ticket.
+const idActivo = () => !!(J.idCfg && J.idCfg.activo);
+const idConBarra = () => !!(J.idCfg && J.idCfg.con_barra);
+// Lo escrito → { id } (solo números), { vacio } o { error }
+function idLeer(txt, conBarra) {
+  const s = String(txt || '').trim();
+  if (!s) return { vacio: true };
+  if (/[^0-9\s.\-\/]/.test(s)) return { error: 'el ID va solo con números (se pueden separar con espacios)' };
+  const partes = s.split('/');
+  if (partes.length > 2) return { error: 'el ID tiene una sola barra' };
+  const antes = partes[0].replace(/\D/g, ''), despues = partes.length === 2 ? partes[1].replace(/\D/g, '') : null;
+  if (despues === null) {
+    if (antes.length === 18) return conBarra ? { error: 'al ID le faltan los 4 números de después de la barra' } : { id: antes };
+    if (conBarra && antes.length === 22) return { id: antes };
+    return { error: `el ID tiene ${antes.length} números y van ${conBarra ? '22 (18 antes de la barra y 4 después)' : '18 (los de antes de la barra)'}` };
+  }
+  if (antes.length !== 18) return { error: `antes de la barra del ID van 18 números y escribiste ${antes.length}` };
+  if (!conBarra) return { id: antes };   // los de después de la barra no se usan
+  if (despues.length !== 4) return { error: `después de la barra del ID van 4 números y escribiste ${despues.length}` };
+  return { id: antes + despues };
+}
+function idTexto(id) {
+  const s = String(id || '');
+  return s.slice(0, 18).replace(/(\d{3})(?=\d)/g, '$1 ') + (s.length > 18 ? '/' + s.slice(18) : '');
+}
+// Dos ID son el mismo si coinciden los 18 de antes de la barra (y los 4 de después, si los dos los tienen)
+function idMismo(a, b) { return String(a).slice(0, 18) === String(b).slice(0, 18) && (a.length === 18 || b.length === 18 || a === b); }
+function idDe(ticketId, fecha) { const m = J.ids[fecha]; return m ? (m[ticketId] || null) : null; }
+function idLinea(ticketId, fecha) {
+  const x = idDe(ticketId, fecha);
+  return `<div class="anotado id-linea">🎫 ${x ? `ID <span class="id-tk">${esc(idTexto(x.id_ticket))}</span>` : '<i>sin ID</i>'}</div>`;
+}
+// Mientras se escribe: cuántos números van y cómo queda
+function idPintarAyuda(txt, conBarra) {
+  const el = $('id-ayuda');
+  if (!el) return;
+  const r = idLeer(txt, conBarra);
+  if (r.vacio) { el.textContent = conBarra ? 'Van 22 números: 18 antes de la barra y 4 después.' : 'Van los 18 números de antes de la barra.'; el.style.color = 'var(--muted)'; return; }
+  if (r.error) { el.textContent = 'Todavía no: ' + r.error + '.'; el.style.color = 'var(--gold)'; return; }
+  el.textContent = '✔ Queda así: ' + idTexto(r.id); el.style.color = 'var(--ok)';
+}
+// ¿Ese ID ya está anotado en otro ticket? (texto de dónde está, o null). "ignorar": tickets de este mismo guardado.
+async function jIdRepetido(id, fecha, ticketId, ignorar = new Set()) {
+  let filas;
+  try {
+    filas = await api(`control_poceada_ids?agencia_id=eq.${agq()}&id_ticket=like.${id.slice(0, 18)}*&select=fecha,ticket_id,id_ticket,control_poceada_tickets(cliente_id)`);
+  } catch (e) { console.error(e); return null; }   // si no se puede revisar acá, lo revisa la base al guardar
+  const otro = (filas || []).find(x => idMismo(x.id_ticket, id) && !(x.fecha === fecha && x.ticket_id === ticketId) && !ignorar.has(x.ticket_id));
+  if (!otro) return null;
+  const c = otro.control_poceada_tickets ? cliente(otro.control_poceada_tickets.cliente_id) : null;
+  return `en ${c ? 'un ticket de ' + c.nombre : 'otro ticket'} (sorteo del ${fechaCorta(otro.fecha)})`;
+}
+function jIdError(e) {
+  console.error(e);
+  if (['23505', '23514', '23503'].includes(e && e.code) && e.message) showToast('❌ No se guardó el ID: ' + e.message, 'err');
+  else errorGuardar(e);
+}
+// Un ticket de la Poceada (fijo o de un solo sorteo): escribir, corregir o borrar su ID en este sorteo
+async function jEditarId(k) {
+  const t = jBuscarJugada(k), e = jEst();
+  if (!t || !t._poc || !puedeEditar || !idActivo() || C.ocupado) return;
+  const fecha = e.fecha, actual = idDe(t.id, fecha), conBarra = idConBarra();
+  const c = cliente(t.cliente_id);
+  const p = dialogo({ titulo: '🎫 ID del ticket', conInput: true, aceptar: 'Guardar', valor: actual ? idTexto(actual.id_ticket) : '',
+    texto: `${c ? c.nombre + ' · ' : ''}${t.numeros.join(' - ')} · sorteo del ${fechaCorta(fecha)}\n\nEscribí ${conBarra ? 'los 22 números de "ID TICKET" (18 antes de la barra y 4 después)' : 'los 18 números de "ID TICKET" (los de antes de la barra)'}, seguidos o con espacios. Para borrarlo, dejalo vacío.`,
+    extra: '<div class="ayuda" id="id-ayuda" style="margin-top:8px;min-height:18px;"></div>' });
+  const inp = $('modal-input');
+  inp.oninput = () => idPintarAyuda(inp.value, conBarra);
+  idPintarAyuda(inp.value, conBarra);
+  const v = await p;
+  inp.oninput = null;
+  if (v === null) return;
+  const r = idLeer(v, conBarra);
+  if (r.error) { showToast(`⚠️ No se guardó: ${r.error}.`, 'err'); return; }
+  if (r.vacio ? !actual : (actual && actual.id_ticket === r.id)) return;
+  const nombre = c ? c.nombre : '?', nums = t.numeros.join(' ');
+  C.ocupado = true;
+  try {
+    if (r.vacio) {
+      await api(`control_poceada_ids?agencia_id=eq.${agq()}&fecha=eq.${fecha}&ticket_id=eq.${t.id}`, { method: 'DELETE' });
+      if (J.ids[fecha]) delete J.ids[fecha][t.id];
+      showToast('🗑 Se borró el ID del ticket');
+      registrarActividad('Fijas Poceada', `Borró el ID del ticket de ${nombre} (${nums}) del sorteo del ${fechaCorta(fecha)}`);
+    } else {
+      const otro = await jIdRepetido(r.id, fecha, t.id);
+      if (otro) { showToast(`⚠️ No se guardó: ese ID ya está anotado ${otro}.`, 'err'); return; }
+      const fila = await apiCambiar('control_poceada_ids?on_conflict=agencia_id,fecha,ticket_id', 'POST', [{ agencia_id: AG(), fecha, ticket_id: t.id, id_ticket: r.id, ...sello() }], true);
+      (J.ids[fecha] || (J.ids[fecha] = {}))[t.id] = fila[0];
+      showToast(`✅ ID guardado: ${idTexto(r.id)}`);
+      registrarActividad('Fijas Poceada', `${actual ? 'Cambió' : 'Anotó'} el ID del ticket de ${nombre} (${nums}) del sorteo del ${fechaCorta(fecha)}: ${idTexto(r.id)}`);
+    }
+  } catch (err) { jIdError(err); }
+  finally { C.ocupado = false; }
+  pintarJuego();
 }
 
 // ---- Pestañas ----
@@ -1290,15 +1403,22 @@ function jFila(t, num, pr) {
     det += `<div class="anotado">${tks.length ? `Anotados ${tks.length} de ${q}: ` + tks.map(x => x.numero_carton ? `N° ${esc(x.numero_carton)}` : `cartón ${x.orden}`).join(', ') : 'Cartones: sin anotar'}</div>`;
   } else if (anotable && q > 1) {
     det += `<div class="anotado">${tks.length ? `Anotadas ${tks.length} de ${q}:` : 'Sin anotar'}</div>`;
-    tks.forEach(x => { det += `<div class="anotado anotado-fila"><span>${x.orden}:</span>${chips(x.numeros)}${chipPlus(x.plus)}</div>`; });
-  }
+    const conId = g === 'poceada' && idActivo();
+    tks.forEach(x => {
+      const xi = conId ? idDe(x.id, e.fecha) : null;
+      det += `<div class="anotado anotado-fila"><span>${x.orden}:</span>${chips(x.numeros)}${chipPlus(x.plus)}${conId ? `<span class="id-mini">🎫 ${xi ? esc(idTexto(xi.id_ticket)) : '<i>sin ID</i>'}</span>` : ''}</div>`;
+    });
+  } else if (anotable && q === 1 && g === 'poceada' && idActivo() && tks.length) det += idLinea(tks[0].id, e.fecha);
+  // Un ticket de la Poceada que juega este sorteo: su ID
+  if (num !== null && t._poc && idActivo()) det += idLinea(t.id, e.fecha);
   if (t.nota) det += `<span class="j-nota">📝 ${esc(t.nota)}</span>`;
   const tipo = pide ? '<span class="etiq etiq-pide">🙋 Cuando pide</span>'
     : esFija(t) ? `<span class="etiq etiq-fijo">Fija · ${esc(jDiasTexto(t.dias))}</span>${t.hasta ? `<br><span style="font-size:10.5px;">hasta el ${fechaCorta(t.hasta)}</span>` : ''}`
     : `<span class="etiq">Solo este sorteo</span>${t.origen_id ? '<br><span class="etiq etiq-pide" style="margin-top:3px;">🙋 la pidió</span>' : ''}`;
   let acc = '';
   if (puedeEditar) {
-    if (anotable && !sinTraer) acc += `<button class="btn-txt" title="Anotar lo que salió en el ticket de este sorteo" onclick="jAnotar('${t.k}')">✏️ ${tele ? 'Cartones' : 'Números'}</button>`;
+    if (anotable && !sinTraer) acc += `<button class="btn-txt" title="Anotar lo que salió en el ticket de este sorteo${g === 'poceada' && idActivo() ? ' (y el ID de cada ticket)' : ''}" onclick="jAnotar('${t.k}')">✏️ ${tele ? 'Cartones' : 'Números'}</button>`;
+    if (num !== null && t._poc && idActivo()) acc += `<button class="btn-txt" title="El ID del ticket de este sorteo (ID TICKET)" onclick="jEditarId('${t.k}')">🎫 ID</button>`;
     if (pide && !jJugadaDesde(t, e.fecha)) acc += `<button class="btn-txt" title="Jugarla en este sorteo (${fechaCorta(e.fecha)})" onclick="jJugarPide('${t.k}')">▶ Jugar este sorteo</button>`;
     acc += `<button class="btn-ico" title="Corregir" onclick="jCorregir('${t.k}')">✏️</button>`;
     // (las que están en "Suspendidas en este sorteo")
@@ -1356,6 +1476,15 @@ function pintarJuegoTotal() {
   if (susp.length) {
     const nc = new Set(susp.map(t => t.cliente_id)).size;
     h += `<div class="ayuda susp" style="margin-bottom:6px;">⏸️ No se cuentan ${susp.length === 1 ? '1 jugada suspendida' : susp.length + ' jugadas suspendidas'} (${nc === 1 ? 'de 1 cliente' : 'de ' + nc + ' clientes'}).</div>`;
+  }
+  if (g === 'poceada' && idActivo() && r.n) {
+    // Cada ticket: los de la tabla de la Poceada y cada automática (anotada o no)
+    let total = 0, con = 0;
+    lista.forEach(t => {
+      if (t._poc) { total++; if (idDe(t.id, e.fecha)) con++; }
+      else if (t.automatica) { total += jCant(t); (jTicketsDe(t.k, e.fecha) || []).forEach(x => { if (idDe(x.id, e.fecha)) con++; }); }
+    });
+    h += `<div class="ayuda" style="margin-bottom:6px;${con < total ? 'color:var(--gold);' : ''}">🎫 ID anotado en ${con} de ${total === 1 ? '1 ticket' : total + ' tickets'}${con < total ? ` (faltan ${total - con})` : ' ✔'}.</div>`;
   }
   if (r.n) h += filas;
   cont.innerHTML = h;
@@ -1655,7 +1784,8 @@ function jAnotar(k) {
   for (let i = 1; i <= jCant(t); i++) {
     const x = tks.find(r => r.orden === i);
     if (JG.cartones) filas.push({ nro: x && x.numero_carton ? x.numero_carton : '', txt: x ? x.numeros.join(' ') : '' });
-    else filas.push({ nums: x ? x.numeros.slice() : Array(JG.cant).fill(''), plus: x && x.plus !== null && x.plus !== undefined ? String(x.plus) : '' });
+    else filas.push({ nums: x ? x.numeros.slice() : Array(JG.cant).fill(''), plus: x && x.plus !== null && x.plus !== undefined ? String(x.plus) : '',
+      id: t.juego === 'poceada' && x && idDe(x.id, e.fecha) ? idTexto(idDe(x.id, e.fecha).id_ticket) : '' });
   }
   e.anotar = { id: k, fecha: e.fecha, filas };
   e.edit = null;
@@ -1673,14 +1803,16 @@ function jFormularioAnotar(t) {
         <label class="chk chk-ancha">Números <input class="form-input tk-txt largo" id="jat-${i}" maxlength="80" placeholder="los ${JG.cant} números, separados por espacios" value="${esc(f.txt)}" oninput="jEst().anotar.filas[${i}].txt=this.value"></label></div>`;
     });
   } else {
+    const conId = t.juego === 'poceada' && idActivo();
     a.filas.forEach((f, i) => {
       const plus = JG.plus ? `<label class="chk">${esc(JG.plus.nombre)} <input class="form-input chico" id="jap-${i}" inputmode="numeric" maxlength="2" placeholder="—" value="${esc(f.plus)}" oninput="jEst().anotar.filas[${i}].plus=jSoloCifras(this, 2)"></label>` : '';
-      h += varias ? `<div class="carton-fila"><span style="min-width:62px;color:var(--muted);">Ticket ${i + 1}</span>${jCasillas('anotar', i, f.nums)}${plus}</div>` : jCasillas('anotar', i, f.nums) + plus;
+      const id = conId ? `<label class="chk chk-ancha">🎫 ID <input class="form-input tk-txt largo" id="jai-${i}" inputmode="numeric" maxlength="40" placeholder="${idConBarra() ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(f.id || '')}" oninput="jEst().anotar.filas[${i}].id=this.value"></label>` : '';
+      h += varias ? `<div class="carton-fila"><span style="min-width:62px;color:var(--muted);">Ticket ${i + 1}</span>${jCasillas('anotar', i, f.nums)}${plus}${id}</div>` : jCasillas('anotar', i, f.nums) + plus + id;
     });
   }
   h += `<span class="acciones"><button class="btn btn-primary btn-chico" onclick="jGuardarAnotado()">💾 Guardar</button>
     <button class="btn btn-ghost btn-chico" onclick="jEst().anotar=null;pintarJuegoClientes()">Cancelar</button></span>
-    <div class="ayuda" style="flex-basis:100%;">${tele ? `De cada cartón podés anotar el número de cartón, los ${JG.cant} números o las dos cosas. Para borrar lo anotado de un cartón, dejá las dos casillas vacías.` : `Para borrar lo anotado${varias ? ' de un ticket' : ''}, dejá ${varias ? 'sus' : 'las'} casillas vacías y guardá.`} Queda guardado para controlar más adelante.</div>
+    <div class="ayuda" style="flex-basis:100%;">${tele ? `De cada cartón podés anotar el número de cartón, los ${JG.cant} números o las dos cosas. Para borrar lo anotado de un cartón, dejá las dos casillas vacías.` : `Para borrar lo anotado${varias ? ' de un ticket' : ''}, dejá ${varias ? 'sus' : 'las'} casillas vacías y guardá.${t.juego === 'poceada' && idActivo() ? ` El ID va con los números de su ticket: ${idConBarra() ? 'los 22 números de "ID TICKET"' : 'los 18 números de "ID TICKET" (los de antes de la barra)'}.` : ''}`} Queda guardado para controlar más adelante.</div>
   </div>`;
   return h;
 }
@@ -1702,6 +1834,7 @@ async function jGuardarAnotado() {
     : { agencia_id: AG(), jugada_id: t.id, juego: t.juego, fecha };
   const antes = jTicketsDe(t.k, fecha, true) || [];
   const poner = [], sacar = [];
+  const idsPoner = [];   // Poceada: el ID de cada ticket (por fila; null = sin ID)
   if (JG.cartones) {
     for (let i = 0; i < a.filas.length; i++) {
       const f = a.filas[i], orden = i + 1;
@@ -1716,6 +1849,16 @@ async function jGuardarAnotado() {
   } else {
     for (let i = 0; i < a.filas.length; i++) {
       const f = a.filas[i], orden = i + 1, donde = a.filas.length > 1 ? ` (ticket ${orden})` : '';
+      // El ID del ticket (Poceada, si está prendido): va con los números de su ticket
+      if (poc && idActivo()) {
+        const ri = idLeer(f.id, idConBarra());
+        if (ri.error) { showToast(`⚠️ No se guardó${donde}: ${ri.error}.`, 'err'); return; }
+        const sinNumeros = f.nums.every(x => !String(x || '').trim());
+        if (!ri.vacio && sinNumeros) { showToast(`⚠️ No se guardó${donde}: para guardar el ID, escribí también los números de ese ticket.`, 'err'); return; }
+        const otraFila = ri.vacio ? -1 : idsPoner.findIndex(x => x && idMismo(x, ri.id));
+        if (otraFila >= 0) { showToast(`⚠️ No se guardó: el mismo ID está en el ticket ${otraFila + 1} y en el ${orden}.`, 'err'); return; }
+        idsPoner[i] = ri.vacio ? null : ri.id;
+      }
       if (f.nums.every(x => !String(x || '').trim()) && !String(f.plus || '').trim()) { if (antes.some(x => x.orden === orden)) sacar.push(orden); continue; }
       const r = jRevisarNumeros(t.juego, f.nums);
       if (r.error) { showToast(`⚠️ No se guardó${donde}: ${r.error}`, 'err'); return; }
@@ -1731,7 +1874,20 @@ async function jGuardarAnotado() {
   if (!poner.length && !sacar.length) { e.anotar = null; pintarJuegoClientes(); return; }
   const lista = poc ? 'anotados' : 'tickets';
   const guardados = () => (poc ? J.poc.anotados : J.tickets);
+  const conId = poc && idActivo();
   C.ocupado = true;
+  // Antes de guardar: que ningún ID esté anotado en otro ticket (de este mismo guardado no cuenta)
+  if (conId) {
+    const propios = new Set(antes.map(x => x.id));
+    for (let i = 0; i < idsPoner.length; i++) {
+      if (!idsPoner[i]) continue;
+      const x = antes.find(r => r.orden === i + 1);
+      const ya = x ? idDe(x.id, fecha) : null;
+      if (ya && ya.id_ticket === idsPoner[i]) continue;
+      const otro = await jIdRepetido(idsPoner[i], fecha, x ? x.id : -1, propios);
+      if (otro) { C.ocupado = false; showToast(`⚠️ No se guardó${idsPoner.length > 1 ? ` (ticket ${i + 1})` : ''}: ese ID ya está anotado ${otro}.`, 'err'); return; }
+    }
+  }
   try {
     if (poner.length) {
       const nuevos = poc
@@ -1743,8 +1899,40 @@ async function jGuardarAnotado() {
     if (sacar.length) {
       await apiCambiar(`${poc ? 'control_poceada_tickets' : 'control_juegos_tickets'}?agencia_id=eq.${agq()}&jugada_id=eq.${t.id}&fecha=eq.${fecha}&orden=in.(${sacar.join(',')})`, 'DELETE', undefined);
       if (guardados()[fecha]) guardados()[fecha] = guardados()[fecha].filter(x => !(x.jugada_id === t.id && sacar.includes(x.orden)));
+      // (el ID de esos tickets se borra solo con el ticket)
+      if (poc && J.ids[fecha]) antes.filter(x => sacar.includes(x.orden)).forEach(x => { delete J.ids[fecha][x.id]; });
     }
     e.anotar = null;
+    // El ID de cada ticket: el que se escribió se guarda; el que se borró, se borra
+    if (conId) {
+      try {
+        const ahora = (J.poc.anotados[fecha] || []).filter(x => x.jugada_id === t.id);
+        const ponerId = [], sacarId = [];
+        idsPoner.forEach((id, i) => {
+          const x = ahora.find(r => r.orden === i + 1);
+          if (!x) return;
+          const ya = idDe(x.id, fecha);
+          if (id && !(ya && ya.id_ticket === id)) ponerId.push({ agencia_id: AG(), fecha, ticket_id: x.id, id_ticket: id, ...sello() });
+          else if (!id && ya) sacarId.push(x.id);
+        });
+        if (sacarId.length) {
+          await api(`control_poceada_ids?agencia_id=eq.${agq()}&fecha=eq.${fecha}&ticket_id=in.(${sacarId.join(',')})`, { method: 'DELETE' });
+          sacarId.forEach(id => { if (J.ids[fecha]) delete J.ids[fecha][id]; });
+        }
+        if (ponerId.length) {
+          const filasId = await apiCambiar('control_poceada_ids?on_conflict=agencia_id,fecha,ticket_id', 'POST', ponerId, true);
+          filasId.forEach(x => { (J.ids[fecha] || (J.ids[fecha] = {}))[x.ticket_id] = x; });
+          const c = cliente(t.cliente_id);
+          registrarActividad('Fijas Poceada', `Anotó el ID de ${ponerId.length === 1 ? '1 automática' : ponerId.length + ' automáticas'} de ${c ? c.nombre : '?'} del sorteo del ${fechaCorta(fecha)}: ${filasId.map(x => idTexto(x.id_ticket)).join(', ')}`);
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(`❌ Se guardaron los números, pero no el ID: ${err && err.message ? err.message : textoError(err)}. Abrí ✏️ Números y probá de nuevo.`, 'err');
+        C.ocupado = false;
+        pintarJuego();
+        return;
+      }
+    }
     showToast(poner.length ? `✅ Anotado en el sorteo del ${fechaCorta(fecha)}` : '🗑 Se borró lo anotado');
   } catch (err) { errorGuardar(err); }
   C.ocupado = false;
