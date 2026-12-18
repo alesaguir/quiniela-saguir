@@ -169,6 +169,28 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .tk-nums{display:flex;gap:5px;}
   .ch{display:inline-block;min-width:36px;text-align:center;font-family:'Bebas Neue',sans-serif;font-size:22px;line-height:32px;border:1px solid #2c313b;border-radius:8px;color:#9aa0ab;background:var(--surface);}
   .ch.ok{background:var(--ok);border-color:var(--ok);color:#06140d;}
+  /* ID del ticket y premios por ID */
+  .id-tk{font-size:11.5px;color:var(--muted);margin-top:3px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .id-tk b{color:var(--text);font-weight:600;letter-spacing:.3px;}
+  .gano-id{color:var(--gold);font-weight:700;font-size:13.5px;margin-top:4px;}
+  .gano-id.grande{font-size:21px;margin:8px 0 4px;}
+  .gano-aviso{font-size:14px;line-height:1.6;}
+  .pid-fila{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px;}
+  .pid-form{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:8px 12px;margin-top:12px;}
+  .pid-form .ancho{grid-column:1 / -1;}
+  @media (max-width: 640px){ .pid-form{grid-template-columns:minmax(0,1fr);} }
+  /* 🔎 Controlar un ticket */
+  .grilla.solo{grid-template-columns:minmax(0,1fr);}
+  .grilla.solo .col-derecha{display:none;}
+  .bolilla.acierto{background:var(--ok);border-color:var(--ok);color:#06140d;}
+  .t-nums{display:flex;gap:10px;flex-wrap:wrap;}
+  .t-casilla{width:66px;text-align:center;font-family:'Bebas Neue',sans-serif;font-size:30px;letter-spacing:1px;padding:6px 0;}
+  .t-res-nums{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px;}
+  .t-res-nums .ch{min-width:54px;font-size:30px;line-height:46px;}
+  .t-res-linea{font-size:16px;margin:4px 0;}
+  .t-res-linea .imp{font-family:'Bebas Neue',sans-serif;font-size:30px;color:var(--gold);letter-spacing:.5px;}
+  .t-res-bloque{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06);}
+  .t-res-bloque:last-of-type{border-bottom:none;}
   .tk-res{font-size:13px;line-height:1.3;}
   .tk-res b{color:var(--ok);}
   .tk-res .imp{font-family:'Bebas Neue',sans-serif;font-size:21px;color:var(--gold);letter-spacing:.5px;}
@@ -285,7 +307,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   <div class="content">
     <div id="sin-permiso" style="display:none;" class="access-denied">
       <h2>Sin acceso a esta sección</h2>
-      <div>Tu usuario no tiene el permiso de Control ni el de Quiniela. Pedile al Superadmin que te lo active en el panel principal.</div>
+      <div>Tu usuario no tiene el permiso de Control, ni el de Quiniela, ni el de Controlar un ticket. Pedile al Superadmin que te lo active en el panel principal.</div>
     </div>
     <div id="falta-sql" style="display:none;" class="access-denied">
       <h2>Falta preparar la base de datos</h2>
@@ -302,9 +324,10 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
       <div class="juegos">
         <button class="juego-tab activa" id="tab-poceada" onclick="elegirJuego('poceada')">🎱 Poceada</button>
         <button class="juego-tab" id="tab-quiniela" onclick="elegirJuego('quiniela')" style="display:none;">🎰 Quiniela</button>
+        <button class="juego-tab" id="tab-ticket" onclick="elegirJuego('ticket')" style="display:none;">🔎 Controlar un ticket</button>
       </div>
 
-      <div class="grilla">
+      <div class="grilla" id="grilla">
         <div class="col-izquierda">
          <div id="izq-poceada">
           <!-- SORTEO -->
@@ -344,6 +367,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                 <button class="btn btn-ghost btn-chico" id="btn-deshacer-datos" onclick="deshacerDatos()">↺ Volver a lo guardado</button>
                 <span class="estado-op" id="dt-estado"></span>
               </div>
+              <div id="pid-bloque" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);"></div>
             </div>
           </div>
 
@@ -407,6 +431,43 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           <div class="card">
             <div class="card-header"><div class="card-title">🏆 ¿Tiene premio?</div></div>
             <div class="card-body" id="q-resultado"></div>
+          </div>
+         </div>
+
+         <!-- ===== 🔎 CONTROLAR UN TICKET: cualquier ticket de la Poceada, sin Fijas (no se guarda nada) ===== -->
+         <div id="izq-ticket" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🔎 Controlar un ticket de la Poceada</div>
+              <button class="btn btn-ghost btn-chico" onclick="tActualizar()">🔄 Actualizar</button>
+            </div>
+            <div class="card-body">
+              <div class="nav-sorteo">
+                <button class="btn btn-ghost btn-chico" onclick="tMover(-1)" title="Sorteo anterior">◀</button>
+                <input type="date" class="form-input" id="t-fecha" onchange="tElegirFecha(this.value)">
+                <button class="btn btn-ghost btn-chico" onclick="tMover(1)" title="Sorteo siguiente">▶</button>
+                <span class="fecha-larga" id="t-fecha-larga"></span>
+              </div>
+              <div id="t-estado"></div>
+              <div class="bolillas" id="t-bolillas"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🎟 Ticket <small>— escribí los 5 números seguidos (por ejemplo, 4757828999) y tocá Enter</small></div>
+              <button class="btn btn-ghost btn-chico" onclick="tOtro()">🧹 Otro ticket</button>
+            </div>
+            <div class="card-body">
+              <div id="t-casillas"></div>
+              <div class="fila-op" style="margin-top:12px;">
+                <button class="btn btn-primary btn-chico" id="t-btn-controlar" onclick="tControlar()">🔎 Controlar</button>
+                <span class="ayuda">No se guarda nada.</span>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">🏆 ¿Tiene premio?</div></div>
+            <div class="card-body" id="t-resultado"></div>
           </div>
          </div>
         </div>
@@ -522,11 +583,15 @@ let puedeEditar = false;    // datos del sorteo e importes (los clientes y los t
 let puedeDisenar = false;   // diseño de la imagen (solo Superadmin)
 let puedeVerPoceada = false; // pestaña 🎱 Poceada (permiso de Control)
 let puedeQuiniela = false;   // pestaña 🎰 Quiniela (permiso de Quiniela)
+let puedeTicket = false;     // pestaña 🔎 Controlar un ticket (permiso "Controlar un ticket")
 
 // Todo lo que se trae de la base y lo que se está mirando
 const C = {
   juego: 'poceada',         // pestaña elegida: 'poceada' o 'quiniela'
   suspPoc: {},              // sorteos de la Poceada suspendidos: { fecha: el sorteo al que pasan }
+  idCfg: { activo: false, con_barra: false },   // ID del ticket: los interruptores del Superadmin (si falta su SQL, apagados)
+  pid: { editando: null, premio: '', dia: '', id: '' },   // lo que se está escribiendo en "Premios por ID"
+  fechaVigente: null,       // el último sorteo de la Poceada (el que se ve al entrar)
   clientes: [],             // control_clientes
   fijos: [],                // tickets fijos (todos)
   fecha: null,              // sorteo elegido (martes, jueves o sábado)
@@ -698,6 +763,7 @@ async function login() {
       puede_ver_fijas: r.puede_ver_fijas === true,
       puede_editar_fijas: r.puede_editar_fijas === true,
       puede_usar_quiniela: r.puede_usar_quiniela === true,
+      puede_controlar_ticket: r.puede_controlar_ticket === true,
       email,
       token: data.access_token,
       refreshToken: data.refresh_token
@@ -714,8 +780,9 @@ async function login() {
     puedeDisenar = esSuper;
     puedeVerPoceada = puedeEditar || (esNivel2 && usuarioActual.puede_ver_control);
     puedeQuiniela = esSuper || (esNivel2 && usuarioActual.puede_usar_quiniela);
+    puedeTicket = esSuper || (esNivel2 && usuarioActual.puede_controlar_ticket);
     $('btn-ir-fijas').style.display = esSuper || (esNivel2 && (usuarioActual.puede_ver_fijas || usuarioActual.puede_editar_fijas)) ? '' : 'none';
-    const entra = puedeVerPoceada || puedeQuiniela;
+    const entra = puedeVerPoceada || puedeQuiniela || puedeTicket;
     mostrarSolo(entra ? 'cargando' : 'sin-permiso');
     if (entra) await initApp();
   } catch (e) {
@@ -857,11 +924,13 @@ async function initApp() {
   $('dt-botones').style.display = puedeEditar ? 'flex' : 'none';
   $('tab-poceada').style.display = puedeVerPoceada ? '' : 'none';
   $('tab-quiniela').style.display = puedeQuiniela ? '' : 'none';
+  $('tab-ticket').style.display = puedeTicket ? '' : 'none';
   mostrarSolo('contenido');
-  // La pestaña de entrada: la última que se usó en esta compu (si tiene el permiso)
+  // La pestaña de entrada: la última que se usó en esta compu (si tiene el permiso); si no, la primera que tenga
   let guardada = null;
   try { guardada = localStorage.getItem('control_juego'); } catch (e) { guardada = null; }
-  elegirJuego((guardada === 'quiniela' && puedeQuiniela) || !puedeVerPoceada ? 'quiniela' : 'poceada', true);
+  const posibles = [puedeVerPoceada && 'poceada', puedeQuiniela && 'quiniela', puedeTicket && 'ticket'].filter(Boolean);
+  elegirJuego(posibles.includes(guardada) ? guardada : posibles[0], true);
   fuentesListas().then(ok => { $('aviso-letras').style.display = ok ? 'none' : 'block'; programarVista(); });
   if (puedeVerPoceada) await irASorteo(C.fecha, true);
 }
@@ -870,15 +939,19 @@ async function initApp() {
 // PESTAÑAS (🎱 Poceada · 🎰 Quiniela)
 // =====================
 function elegirJuego(j, sinGuardar) {
-  if ((j === 'quiniela' && !puedeQuiniela) || (j === 'poceada' && !puedeVerPoceada)) return;
+  if ((j === 'quiniela' && !puedeQuiniela) || (j === 'poceada' && !puedeVerPoceada) || (j === 'ticket' && !puedeTicket)) return;
   C.juego = j;
   if (!sinGuardar) { try { localStorage.setItem('control_juego', j); } catch (e) { /* sin almacenamiento: no pasa nada */ } }
   $('tab-poceada').classList.toggle('activa', j === 'poceada');
   $('tab-quiniela').classList.toggle('activa', j === 'quiniela');
   $('izq-poceada').style.display = j === 'poceada' ? '' : 'none';
   $('izq-quiniela').style.display = j === 'quiniela' ? '' : 'none';
+  $('tab-ticket').classList.toggle('activa', j === 'ticket');
+  $('izq-ticket').style.display = j === 'ticket' ? '' : 'none';
+  $('grilla').classList.toggle('solo', j === 'ticket');   // sin imagen: a todo el ancho
   if (puedeDisenar) pintarDiseno();
   if (j === 'quiniela') qAbrir();
+  if (j === 'ticket') tAbrir();
   programarVista();
 }
 
@@ -886,20 +959,26 @@ function elegirJuego(j, sinGuardar) {
 async function cargarBase() {
   const ahora = new Date();
   const hoy = fISO(ahora);
-  // (con solo el permiso de Quiniela, de la Poceada no se trae nada: solo el diseño de la imagen)
-  const [cfg, clientes, fijos, feriados, susp, suspPoc] = await Promise.all([
+  // (con solo el permiso de Quiniela, de la Poceada no se trae nada: solo el diseño de la imagen;
+  //  con "Controlar un ticket", los sorteos suspendidos, el último sorteo y los interruptores del ID)
+  const conPoceada = puedeVerPoceada || puedeTicket;
+  const [cfg, clientes, fijos, feriados, susp, suspPoc, idc] = await Promise.all([
     api(`control_config?agencia_id=eq.${agq()}&select=*`),
     puedeVerPoceada ? api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`) : Promise.resolve([]),
     puedeVerPoceada ? api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=*&order=id.asc`) : Promise.resolve([]),
-    C.fecha || !puedeVerPoceada ? Promise.resolve(null)
+    C.fechaVigente || !conPoceada ? Promise.resolve(null)
       : api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=*`).catch(() => []),
     // Lo suspendido en Fijas (un ticket o todo el cliente). Si todavía no se corrió migracion_fijas_suspender.sql, no hay nada suspendido.
     puedeVerPoceada ? api(`control_suspensiones?agencia_id=eq.${agq()}&or=(tabla.is.null,tabla.eq.poceada)&select=cliente_id,tabla,jugada_id,desde,hasta`)
       .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([]),
     // Sorteos de la Poceada suspendidos (⚙️ Sorteos del admin). Si todavía no se corrió su SQL, no hay ninguno.
-    puedeVerPoceada ? api(`poceada_suspendidos?fecha=gte.${sumarDias(hoy, -400)}&select=fecha,pasa_a&order=fecha.asc`)
+    conPoceada ? api(`poceada_suspendidos?fecha=gte.${sumarDias(hoy, -400)}&select=fecha,pasa_a&order=fecha.asc`)
+      .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([]),
+    // ID del ticket: los interruptores del Superadmin (si todavía no se corrió su SQL, apagados)
+    conPoceada ? api(`poceada_id_config?agencia_id=eq.${agq()}&select=activo,con_barra`)
       .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([])
   ]);
+  C.idCfg = { activo: !!(idc && idc[0] && idc[0].activo), con_barra: !!(idc && idc[0] && idc[0].con_barra) };
   const guardado = limpiarDiseno(cfg && cfg[0] ? cfg[0].diseno : null);
   const habiaCambios = hayCambiosDiseno();
   C.config = guardado;
@@ -910,13 +989,14 @@ async function cargarBase() {
   const mapa = {};
   (suspPoc || []).forEach(r => { mapa[r.fecha] = r.pasa_a; });
   C.suspPoc = mapa;
-  if (!C.fecha && puedeVerPoceada) {
+  if (!C.fechaVigente && conPoceada) {
     const sinNocturna = new Set((feriados || []).filter(r => r.activo === false).map(r => r.fecha_especial));
     const horas = {};
     (feriados || []).forEach(r => { if (r.hora_inicio) horas[r.fecha_especial] = r.hora_inicio; });
-    C.fecha = poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => !sinNocturna.has(f),
+    C.fechaVigente = poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => !sinNocturna.has(f),
       { suspendido: f => !!suspendidoA(f), minutoDe: f => minutoDeHora(horas[f]) }) || ultimoSorteoHasta(hoy);
   }
+  if (!C.fecha && puedeVerPoceada) C.fecha = C.fechaVigente;
 }
 
 // Los números de la Poceada de un sorteo, como los arma el admin
@@ -942,17 +1022,22 @@ async function leerDatosSorteo(fecha) {
   // Suspendido (pasa a otro sorteo): se muestran sus tickets, sin aciertos; se controlan en el sorteo al que pasa
   const pasa = suspendidoA(fecha);
   if (pasa) {
-    const sueltos = await api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=eq.${fecha}&select=*&order=id.asc`);
-    return { fecha, suspendido: pasa, sueltos: sueltos || [], sueltosOrigen: {}, fila: null, sugerido: null, importes: {}, poc: null };
+    const [sueltos, idsS] = await Promise.all([
+      api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=eq.${fecha}&select=*&order=id.asc`),
+      leerIds(`fecha=eq.${fecha}`)
+    ]);
+    return { fecha, suspendido: pasa, sueltos: sueltos || [], sueltosOrigen: {}, fila: null, sugerido: null, importes: {}, poc: null, ids: idsS, premios: [] };
   }
   const origenes = origenesDe(fecha);
   const todas = [fecha].concat(origenes);
   const enFechas = todas.length === 1 ? `fecha=eq.${fecha}` : `fecha=in.(${todas.join(',')})`;
-  const [sueltosTodos, filas, importes, poc] = await Promise.all([
+  const [sueltosTodos, filas, importes, poc, ids, premios] = await Promise.all([
     api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&${enFechas}&select=*&order=id.asc`),
     api(`control_poceada_sorteos?agencia_id=eq.${agq()}&fecha=lte.${fecha}&select=*&order=fecha.desc&limit=12`),
     api(`control_poceada_importes?agencia_id=eq.${agq()}&${enFechas}&select=*`),
-    leerPoceada(fecha)
+    leerPoceada(fecha),
+    leerIds(enFechas),          // el ID de cada ticket (si está prendido)
+    leerPremiosId(fecha)        // los ID ganadores de este sorteo (si está prendido)
   ]);
   const fila = (filas || []).find(r => r.fecha === fecha) || null;
   // Para sugerir lo que paga 2 aciertos (el valor de la apuesta): lo del último sorteo anterior que lo tenga
@@ -961,7 +1046,7 @@ async function leerDatosSorteo(fecha) {
   (importes || []).forEach(r => { imp[`${r.fecha}|${r.ticket_id}`] = Number(r.importe); });
   const sueltosOrigen = {};
   origenes.forEach(o => { sueltosOrigen[o] = (sueltosTodos || []).filter(t => t.fecha === o); });
-  return { fecha, sueltos: (sueltosTodos || []).filter(t => t.fecha === fecha), sueltosOrigen, fila, sugerido: ant, importes: imp, poc };
+  return { fecha, sueltos: (sueltosTodos || []).filter(t => t.fecha === fecha), sueltosOrigen, fila, sugerido: ant, importes: imp, poc, ids: ids || {}, premios: premios || [] };
 }
 
 async function irASorteo(fecha, sinPreguntar = false) {
@@ -1149,6 +1234,7 @@ function pintarDatos() {
   $('btn-guardar-datos').disabled = !listo;
   $('btn-deshacer-datos').disabled = !listo;
   pintarEstadoDatos();
+  pintarPremiosId();
 }
 function pintarEstadoDatos() {
   const est = $('dt-estado'), ay = $('dt-ayuda');
@@ -1235,6 +1321,10 @@ function pintarClientes() {
   $('cli-resumen').textContent = `— ${totalTickets === 1 ? '1 ticket' : totalTickets + ' tickets'} en el sorteo del ${fechaCorta(C.fecha)}`
     + (C.d.suspendido ? ` (suspendido: se controlan en el del ${fechaCorta(C.d.suspendido)})` : '');
   let h = '';
+  const ganadores = ganadoresId(C.d);
+  if (ganadores.length) {
+    h += `<div class="aviso aviso-oro gano-aviso" style="margin-bottom:12px;">🏆 <b>Premios por ID en este sorteo</b>${ganadores.map(x => `<br>${esc(textoPremioId(x.p))}: ticket de <b>${esc(x.c.nombre)}</b> (ID ${esc(idTexto(x.id))}) <button class="btn-txt" onclick="verCliente(${x.c.id})">Ver</button>`).join('')}</div>`;
+  }
   if (!C.clientes.length) h += '<div class="vacio">Todavía no hay clientes: se cargan en 📌 Fijas.</div>';
   else if (!con.length && !sin.length) h += '<div class="vacio">Ningún cliente coincide con la búsqueda.</div>';
   else if (!con.length) h += '<div class="vacio">Ningún cliente tiene tickets en este sorteo (se cargan en 📌 Fijas).</div>';
@@ -1261,6 +1351,8 @@ function tarjetaCliente(c) {
     if (r.premiados) sub += ` · <b>${r.premiados === 1 ? '1 con premio' : r.premiados + ' con premio'}</b>` + (r.total ? ` · <b>${fmtPesos(r.total)}</b>` : '') + (r.faltan ? ` · <i>falta el importe</i>` : '');
     else if (r.tks.length) sub += ' · sin premio';
   }
+  const gano = d.suspendido ? [] : r.tks.flatMap(t => premiosDelId(idDelTicket(t, d), d.premios));
+  if (gano.length) sub += ` · <b style="color:var(--gold);">🏆 ${esc(gano.map(p => `${p.premio} (${diaPremio(p.dia)})`).join(', '))}</b>`;
   let h = `<div class="cli${C.sel === c.id ? ' sel' : ''}" id="cli-${c.id}">
     <div class="cli-cab" onclick="elegirCliente(${c.id})">
       <div class="cli-nombre">${esc(c.nombre)}<small>${sub}</small></div>
@@ -1311,12 +1403,15 @@ function filaTicket(t, num, d) {
       if (puedeEditar) res += ` <button class="btn-ico" title="Cambiar el importe solo de este ticket" onclick="cambiarImporte(${t.id}${t.origen ? `, '${t.origen}'` : ''})">✏️ $</button>`;
     } else res = `<span class="gris">${n === 1 ? '1 acierto · sin premio' : 'Sin aciertos'}</span>`;
   } else res = `<span class="gris">${esc(estadoFijo(t, C.fecha))}</span>`;
+  const idT = num !== null ? idDelTicket(t, d) : null;
+  if (num !== null && !d.suspendido) premiosDelId(idT, d.premios).forEach(p => { res += `<div class="gano-id">${esc(textoPremioId(p))}</div>`; });
+  const idHtml = num !== null && idActivo() ? `<div class="id-tk">🎫 ${idT ? `ID <b>${esc(idTexto(idT))}</b>` : '<i>sin ID (se anota en Fijas)</i>'}</div>` : '';
   const tipo = t.fijo
     ? `<span class="etiq etiq-fijo">Fijo · ${esc(diasTexto(t.dias))}</span>${t.hasta ? `<br><span style="font-size:10.5px;">hasta el ${fechaCorta(t.hasta)}</span>` : ''}`
     : '<span class="etiq">Solo este sorteo</span>';
   const deOtro = t.origen ? `<br><span class="etiq etiq-origen">Del sorteo suspendido del ${fechaCorta(t.origen)}</span>` : '';
   return `<div class="tk"><div class="tk-et">${num !== null ? 'Ticket ' + num : ''}</div><div class="tk-nums">${chips}</div>
-    <div class="tk-res">${res}</div><div class="tk-tipo">${tipo}${deOtro}</div><div class="acciones"></div></div>`;
+    <div class="tk-res">${res}</div><div class="tk-tipo">${tipo}${deOtro}${idHtml}</div><div class="acciones"></div></div>`;
 }
 
 function buscarTicket(id, origen) {
@@ -1347,6 +1442,353 @@ async function cambiarImporte(id, origen) {
   } catch (e) { errorGuardar(e); }
   C.ocupado = false;
   pintarClientes(); programarVista();
+}
+
+// =====================
+// ID DEL TICKET Y PREMIOS POR ID (Poceada; lo prende el Superadmin en ⬟ Superadmin → ⚙️ Sorteos)
+// =====================
+// El ID de cada ticket se anota en 📌 Fijas (por ticket y por sorteo). Acá se ve, y se cargan los ID ganadores de
+// cada sorteo (por ejemplo, los autos de la Circular 055) con su premio y su día. Solo números: los 18 de antes de la
+// barra y, si el Superadmin lo pidió, también los 4 de después. Se muestra separado de a 3, como en el ticket.
+const idActivo = () => !!(C.idCfg && C.idCfg.activo);
+function idLeer(txt, conBarra) {
+  const s = String(txt || '').trim();
+  if (!s) return { vacio: true };
+  if (/[^0-9\s.\-\/]/.test(s)) return { error: 'el ID va solo con números (se pueden separar con espacios)' };
+  const partes = s.split('/');
+  if (partes.length > 2) return { error: 'el ID tiene una sola barra' };
+  const antes = partes[0].replace(/\D/g, ''), despues = partes.length === 2 ? partes[1].replace(/\D/g, '') : null;
+  if (despues === null) {
+    if (antes.length === 18) return conBarra ? { error: 'al ID le faltan los 4 números de después de la barra' } : { id: antes };
+    if (conBarra && antes.length === 22) return { id: antes };
+    return { error: `el ID tiene ${antes.length} números y van ${conBarra ? '22 (18 antes de la barra y 4 después)' : '18 (los de antes de la barra)'}` };
+  }
+  if (antes.length !== 18) return { error: `antes de la barra del ID van 18 números y escribiste ${antes.length}` };
+  if (!conBarra) return { id: antes };   // los de después de la barra no se usan
+  if (despues.length !== 4) return { error: `después de la barra del ID van 4 números y escribiste ${despues.length}` };
+  return { id: antes + despues };
+}
+function idTexto(id) {
+  const s = String(id || '');
+  return s.slice(0, 18).replace(/(\d{3})(?=\d)/g, '$1 ') + (s.length > 18 ? '/' + s.slice(18) : '');
+}
+// Dos ID son el mismo si coinciden los 18 de antes de la barra (y los 4 de después, si los dos los tienen)
+function idMismo(a, b) { return String(a).slice(0, 18) === String(b).slice(0, 18) && (a.length === 18 || b.length === 18 || a === b); }
+// El ID de un ticket en un sorteo ya leído (con la fecha del sorteo para el que se sacó, como el importe)
+function idDelTicket(t, d) { return idActivo() && d && d.ids ? (d.ids[claveImporte(t, d)] || null) : null; }
+function premiosDelId(id, premios) { return id ? (premios || []).filter(p => idMismo(p.id_ticket, id)) : []; }
+// "lunes 21"
+function diaPremio(f) { const p = String(f).split('-'); return `${NOMBRE_DIA[diaSemana(f)].toLowerCase()} ${Number(p[2])}`; }
+// El texto de un premio por ID ("🚗 Ganó el Auto 0 km del lunes 21"): el del diseño de la imagen
+function textoPremioId(p, tpl) {
+  const t = typeof tpl === 'string' ? tpl : ((C.diseno && C.diseno.textos && typeof C.diseno.textos.premio_id === 'string') ? C.diseno.textos.premio_id : '🚗 Ganó el [PREMIO] del [DIA]');
+  return t.replace(/\[PREMIO\]/gi, p.premio).replace(/\[DIA\]/gi, diaPremio(p.dia)).replace(/\s+/g, ' ').trim();
+}
+// Mientras se escribe un ID: cuántos números van y cómo queda
+function idAyudaTexto(txt) {
+  const conBarra = !!(C.idCfg && C.idCfg.con_barra);
+  const r = idLeer(txt, conBarra);
+  if (r.vacio) return { txt: conBarra ? 'Van 22 números: 18 antes de la barra y 4 después.' : 'Van los 18 números de antes de la barra.', color: 'var(--muted)' };
+  if (r.error) return { txt: 'Todavía no: ' + r.error + '.', color: 'var(--gold)' };
+  return { txt: '✔ Queda así: ' + idTexto(r.id), color: 'var(--ok)' };
+}
+function leerIds(filtro) {
+  if (!idActivo()) return Promise.resolve({});
+  return api(`control_poceada_ids?agencia_id=eq.${agq()}&${filtro}&select=fecha,ticket_id,id_ticket`)
+    .then(filas => { const m = {}; (filas || []).forEach(r => { m[`${r.fecha}|${r.ticket_id}`] = r.id_ticket; }); return m; })
+    .catch(e => { if (esFaltaSQL(e)) return {}; throw e; });
+}
+function leerPremiosId(fecha) {
+  if (!idActivo()) return Promise.resolve([]);
+  return api(`control_poceada_premios_id?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=*&order=dia.asc,id.asc`)
+    .catch(e => { if (esFaltaSQL(e)) return []; throw e; });
+}
+// Los premios por ID que ganaron tickets de clientes en este sorteo: [{ c, t, p, id }]
+function ganadoresId(d) {
+  if (!idActivo() || !d || d.suspendido || !(d.premios || []).length) return [];
+  const lista = [];
+  clientesOrdenados().forEach(c => {
+    ticketsSorteo(c.id, d).forEach(t => {
+      const id = idDelTicket(t, d);
+      premiosDelId(id, d.premios).forEach(p => lista.push({ c, t, p, id }));
+    });
+  });
+  return lista;
+}
+
+// ---- Datos del sorteo → 🏆 Premios por ID ----
+function pintarPremiosId() {
+  const bl = $('pid-bloque');
+  const d = C.d;
+  if (!idActivo() || !d || d.suspendido) { bl.style.display = 'none'; bl.innerHTML = ''; return; }
+  bl.style.display = 'block';
+  const premios = d.premios || [];
+  const dueno = p => {
+    for (const c of clientesOrdenados()) for (const t of ticketsSorteo(c.id, d)) if (idMismo(p.id_ticket, idDelTicket(t, d) || 'x')) return c;
+    return null;
+  };
+  let h = `<div class="op-titulo" style="margin-top:0;">🏆 Premios por ID del ticket</div>
+    <div class="ayuda">Cuando Lotería Chaqueña sortea un premio por el ID del ticket (por ejemplo, un auto 0 km por día). El Control avisa si el ID ganador es de un cliente.</div>`;
+  if (!premios.length) h += '<div class="ayuda" style="margin-top:8px;">Todavía no hay premios por ID en este sorteo.</div>';
+  premios.forEach(p => {
+    const c = dueno(p);
+    h += `<div class="pid-fila"><span><b>${esc(p.premio)}</b> · ${esc(fechaCorta(p.dia))} · ID ${esc(idTexto(p.id_ticket))}</span>
+      <span>${c ? `<b style="color:var(--gold);">🏆 Es de ${esc(c.nombre)}</b>` : '<span class="ayuda">No es de ningún cliente de Fijas</span>'}</span>
+      ${puedeEditar ? `<span class="acciones"><button class="btn-ico" title="Corregir" onclick="editarPremioId(${p.id})">✏️</button><button class="btn-ico" title="Borrar" onclick="borrarPremioId(${p.id})">🗑</button></span>` : ''}</div>`;
+  });
+  if (puedeEditar) {
+    const f = C.pid, a = idAyudaTexto(f.id);
+    h += `<div class="pid-form" onkeydown="if(event.key==='Enter'){event.preventDefault();guardarPremioId();}">
+      <div class="ancho" style="font-size:13px;font-weight:600;">${f.editando ? '✏️ Corregir el premio' : '➕ Agregar un ID ganador'}</div>
+      <div><label class="form-label">Qué se sorteó</label><input class="form-input" id="pid-premio" maxlength="60" placeholder="Ej: Auto 0 km" value="${esc(f.premio)}" oninput="C.pid.premio=this.value"></div>
+      <div><label class="form-label">Día del sorteo</label><input class="form-input" type="date" id="pid-dia" value="${esc(f.dia)}" onchange="C.pid.dia=this.value" oninput="C.pid.dia=this.value"></div>
+      <div class="ancho"><label class="form-label">ID ganador (ID TICKET)</label><input class="form-input" id="pid-id" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="${C.idCfg.con_barra ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(f.id)}" oninput="C.pid.id=this.value;pintarAyudaPremioId()">
+        <div class="ayuda" id="pid-ayuda" style="color:${a.color};margin-top:4px;">${esc(a.txt)}</div></div>
+      <div class="ancho fila-op"><button class="btn btn-primary btn-chico" onclick="guardarPremioId()">💾 ${f.editando ? 'Guardar el cambio' : 'Guardar premio'}</button>
+        ${f.editando ? '<button class="btn btn-ghost btn-chico" onclick="cancelarPremioId()">Cancelar</button>' : ''}</div>
+    </div>`;
+  }
+  bl.innerHTML = h;
+}
+function pintarAyudaPremioId() { const el = $('pid-ayuda'); if (!el) return; const a = idAyudaTexto(C.pid.id); el.textContent = a.txt; el.style.color = a.color; }
+function editarPremioId(id) {
+  const p = C.d && (C.d.premios || []).find(x => x.id === id);
+  if (!p || !puedeEditar) return;
+  C.pid = { editando: id, premio: p.premio, dia: p.dia, id: idTexto(p.id_ticket) };
+  pintarPremiosId();
+  const el = $('pid-premio'); if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+function cancelarPremioId() { C.pid = { editando: null, premio: '', dia: '', id: '' }; pintarPremiosId(); }
+function errorPremioId(e) {
+  console.error(e);
+  if (['23505', '23514'].includes(e && e.code) && e.message && !/violates|viola/i.test(e.message)) showToast('❌ No se guardó: ' + e.message, 'err');
+  else errorGuardar(e);
+}
+async function guardarPremioId() {
+  if (!puedeEditar || !C.d || C.d.suspendido || C.ocupado || !idActivo()) return;
+  const f = C.pid, fecha = C.fecha;
+  const premio = String(f.premio || '').trim().replace(/\s+/g, ' ');
+  if (!premio) { showToast('⚠️ Escribí qué se sorteó (por ejemplo: Auto 0 km)', 'err'); $('pid-premio').focus(); return; }
+  if (premio.length > 60) { showToast('⚠️ Lo que se sorteó es muy largo (hasta 60 letras)', 'err'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dia || '')) { showToast('⚠️ Elegí el día en que se sorteó', 'err'); $('pid-dia').focus(); return; }
+  const r = idLeer(f.id, C.idCfg.con_barra);
+  if (r.vacio) { showToast('⚠️ Escribí el ID ganador', 'err'); $('pid-id').focus(); return; }
+  if (r.error) { showToast(`⚠️ No se guardó: ${r.error}.`, 'err'); $('pid-id').focus(); return; }
+  if ((C.d.premios || []).some(p => p.id !== f.editando && idMismo(p.id_ticket, r.id))) { showToast('⚠️ Ese ID ganador ya está cargado en este sorteo', 'err'); return; }
+  C.ocupado = true;
+  try {
+    const datos = { premio, dia: f.dia, id_ticket: r.id, ...sello() };
+    const filas = f.editando
+      ? await apiCambiar(`control_poceada_premios_id?id=eq.${f.editando}&agencia_id=eq.${agq()}`, 'PATCH', datos)
+      : await apiCambiar('control_poceada_premios_id', 'POST', [{ agencia_id: AG(), fecha, ...datos }]);
+    if (C.d && C.d.fecha === fecha) {
+      C.d.premios = (C.d.premios || []).filter(p => p.id !== filas[0].id).concat(filas).sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
+    }
+    registrarActividad('Control Poceada', `${f.editando ? 'Corrigió' : 'Cargó'} el premio por ID "${premio}" (${fechaCorta(f.dia)}) del sorteo del ${fechaCorta(fecha)}: ID ${idTexto(r.id)}`);
+    showToast(`✅ Premio por ID guardado: ${premio} · ${fechaCorta(f.dia)}`);
+    // Para cargar el siguiente: el mismo premio, el día siguiente y el ID vacío
+    C.pid = { editando: null, premio, dia: f.editando ? '' : sumarDias(f.dia, 1), id: '' };
+  } catch (e) { errorPremioId(e); }
+  finally { C.ocupado = false; }
+  pintarPremiosId(); pintarClientes(); programarVista();
+  const el = $('pid-id'); if (el && !C.pid.editando && C.pid.dia) el.focus();
+}
+async function borrarPremioId(id) {
+  const p = C.d && (C.d.premios || []).find(x => x.id === id);
+  if (!p || !puedeEditar || C.ocupado) return;
+  const si = await dialogo({ titulo: 'Borrar el premio por ID', texto: `${p.premio} · ${fechaCorta(p.dia)} · ID ${idTexto(p.id_ticket)}\n\n¿Lo borro?`, aceptar: '🗑 Borrar', peligro: true });
+  if (!si) return;
+  const fecha = C.fecha;
+  C.ocupado = true;
+  try {
+    await apiCambiar(`control_poceada_premios_id?id=eq.${id}&agencia_id=eq.${agq()}`, 'DELETE', undefined);
+    if (C.d && C.d.fecha === fecha) C.d.premios = (C.d.premios || []).filter(x => x.id !== id);
+    if (C.pid.editando === id) C.pid = { editando: null, premio: C.pid.premio, dia: '', id: '' };
+    registrarActividad('Control Poceada', `Borró el premio por ID "${p.premio}" (${fechaCorta(p.dia)}) del sorteo del ${fechaCorta(fecha)}: ID ${idTexto(p.id_ticket)}`);
+    showToast('🗑 Premio por ID borrado');
+  } catch (e) { errorGuardar(e); }
+  finally { C.ocupado = false; }
+  pintarPremiosId(); pintarClientes(); programarVista();
+}
+
+// =====================
+// 🔎 CONTROLAR UN TICKET — cualquier ticket de la Poceada (no hace falta que esté en Fijas). No se guarda nada.
+// Con el permiso "Controlar un ticket" (aparte del de Control) o el Superadmin.
+// =====================
+const TK = { fecha: null, d: null, error: null, token: 0, nums: ['', '', '', '', ''], id: '', ultimo: null };
+async function tAbrir() {
+  if (!TK.fecha) TK.fecha = C.fechaVigente || ultimoSorteoHasta(fISO(new Date()));
+  tPintarCasillas();
+  tPintarSorteo(); tPintarResultado();
+  if (!TK.d || TK.d.fecha !== TK.fecha) await tCargar(TK.fecha);
+  const el = $('t-n-0'); if (el && C.juego === 'ticket') el.focus();
+}
+async function tCargar(fecha) {
+  TK.fecha = fecha; TK.d = null; TK.error = null;
+  if (TK.ultimo) TK.ultimo.fecha = fecha;   // el último ticket controlado, con el sorteo elegido
+  tPintarSorteo(); tPintarResultado();
+  const tok = ++TK.token;
+  try {
+    const pasa = suspendidoA(fecha);
+    let d;
+    if (pasa) d = { fecha, suspendido: pasa };
+    else {
+      const [poc, filas, premios] = await Promise.all([
+        leerPoceada(fecha),
+        api(`control_poceada_sorteos?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=fecha,numero_sorteo,premio2,premio3,premio4,premio5`),
+        leerPremiosId(fecha)
+      ]);
+      d = { fecha, poc, fila: (filas && filas[0]) || null, premios: premios || [] };
+    }
+    if (tok !== TK.token) return;
+    TK.d = d;
+  } catch (e) {
+    if (tok !== TK.token) return;
+    console.error(e);
+    TK.error = e;
+  }
+  tPintarSorteo(); tPintarResultado();
+}
+async function tActualizar() {
+  try { await cargarBase(); } catch (e) { showToast('❌ No se pudo actualizar: ' + textoError(e), 'err'); return; }
+  tPintarCasillas();
+  await tCargar(TK.fecha);
+  if (!TK.error) showToast('✅ Datos actualizados');
+}
+function tMover(paso) { tCargar(sorteoDesde(TK.fecha, paso)); }
+function tElegirFecha(v) {
+  if (!v) { $('t-fecha').value = TK.fecha; return; }
+  if (esDiaPoceada(v)) { tCargar(v); return; }
+  const f = sorteoDesde(v, -1);
+  showToast(`Ese día no hay Poceada (es ${NOMBRE_DIA[diaSemana(v)].toLowerCase()}): te muestro el sorteo del ${fechaCorta(f)}`);
+  tCargar(f);
+}
+const tListos = () => !!(TK.d && TK.d.poc && !TK.d.poc.error && Array.isArray(TK.d.poc.numeros));
+function tPintarSorteo() {
+  $('t-fecha').value = TK.fecha || '';
+  $('t-fecha-larga').textContent = TK.fecha ? fechaLarga(TK.fecha) : '';
+  const est = $('t-estado'), bol = $('t-bolillas');
+  bol.innerHTML = '';
+  if (TK.error) { est.innerHTML = `<div class="aviso aviso-rojo">⚠️ No se pudieron traer los datos de este sorteo: ${esc(textoError(TK.error))}. <button class="btn-txt" onclick="tCargar(TK.fecha)">🔄 Volver a intentar</button></div>`; return; }
+  const d = TK.d;
+  if (!d) { est.innerHTML = '<div class="ayuda">Cargando…</div>'; return; }
+  if (d.suspendido) {
+    est.innerHTML = `<div class="aviso aviso-oro">⏸️ <b>Sorteo suspendido</b>: pasó al del ${esc(fechaLarga(d.suspendido).toLowerCase())}. Los tickets de este sorteo se controlan allá.
+      <div style="margin-top:8px;"><button class="btn btn-primary btn-chico" onclick="tCargar('${d.suspendido}')">Ir al sorteo del ${esc(fechaCorta(d.suspendido))} ▶</button></div></div>`;
+    return;
+  }
+  const p = d.poc, nro = d.fila && d.fila.numero_sorteo ? ` · Sorteo N° ${esc(d.fila.numero_sorteo)}` : '';
+  if (!p || p.error) est.innerHTML = '<div class="aviso aviso-rojo">⚠️ No se pudieron leer los números de la Poceada. Tocá 🔄 Actualizar.</div>';
+  else if (p.numeros) {
+    est.innerHTML = `<div class="aviso aviso-verde">✅ Números de la Poceada${nro}${TK.ultimo && TK.ultimo.numeros ? ' — en verde, los que acertó el último ticket' : ''}.</div>`;
+    const ac = new Set(TK.ultimo && TK.ultimo.numeros ? TK.ultimo.numeros : []);
+    bol.innerHTML = p.numeros.map(n => `<div class="bolilla${ac.has(n) ? ' acierto' : ''}">${n}</div>`).join('');
+  } else if (!p.calc.cargada) est.innerHTML = `<div class="aviso aviso-oro">⏳ Todavía no están los números de la Poceada de este sorteo${nro}. Cuando se carguen en el admin, aparecen acá (tocá 🔄 Actualizar).</div>`;
+  else est.innerHTML = '<div class="aviso aviso-oro">⚠️ Hay números repetidos en la Chaqueña y falta completarlos en el admin. Hasta entonces no se pueden controlar los tickets.</div>';
+}
+function tPintarCasillas() {
+  const conId = idActivo();
+  let h = `<div class="t-nums">${[0, 1, 2, 3, 4].map(i => `<input class="form-input t-casilla" id="t-n-${i}" inputmode="numeric" autocomplete="off" aria-label="Número ${i + 1}" value="${esc(TK.nums[i])}" oninput="tNum(${i}, this)" onkeydown="tTecla(event, ${i})" onfocus="this.select()">`).join('')}</div>`;
+  if (conId) {
+    const a = idAyudaTexto(TK.id);
+    h += `<div style="margin-top:14px;"><label class="form-label">🎫 ID del ticket <small>(para ver si ganó un premio por ID; si no, dejalo vacío)</small></label>
+      <input class="form-input" id="t-id" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="${C.idCfg.con_barra ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(TK.id)}" oninput="tId(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();tControlar();}">
+      <div class="ayuda" id="t-id-ayuda" style="color:${a.color};margin-top:4px;">${esc(a.txt)}</div></div>`;
+  }
+  $('t-casillas').innerHTML = h;
+}
+function tSaltar(i) {
+  const el = i < 5 ? $('t-n-' + i) : (idActivo() ? $('t-id') : $('t-btn-controlar'));
+  if (el) { el.focus(); if (el.select) el.select(); }
+}
+// Cada casilla: 2 cifras. Si se escriben o pegan varias seguidas, se reparten de a 2 en las siguientes.
+function tNum(i, el) {
+  const dig = el.value.replace(/\D/g, '');
+  if (dig.length <= 2) {
+    if (el.value !== dig) el.value = dig;
+    TK.nums[i] = dig;
+    if (dig.length === 2) tSaltar(i + 1);
+    return;
+  }
+  let j = i, resto = dig;
+  while (resto.length && j < 5) {
+    const v = resto.slice(0, 2);
+    $('t-n-' + j).value = v; TK.nums[j] = v;
+    resto = resto.slice(2); j++;
+  }
+  tSaltar(TK.nums[j - 1].length === 2 ? j : j - 1);
+}
+function tTecla(ev, i) {
+  if (ev.key === 'Enter') { ev.preventDefault(); tControlar(); return; }
+  if (ev.key === 'Backspace' && !ev.target.value && i > 0) { ev.preventDefault(); const el = $('t-n-' + (i - 1)); el.focus(); el.select(); }
+}
+function tId(el) {
+  TK.id = el.value;
+  const a = idAyudaTexto(TK.id), ay = $('t-id-ayuda');
+  if (ay) { ay.textContent = a.txt; ay.style.color = a.color; }
+}
+function tOtro() {
+  TK.nums = ['', '', '', '', '']; TK.id = '';
+  tPintarCasillas();
+  tSaltar(0);
+}
+function tControlar() {
+  if (TK.error) { showToast('⚠️ No se pudieron traer los datos de este sorteo: tocá 🔄 Actualizar', 'err'); return; }
+  if (!TK.d) { showToast('Esperá un momento: se están trayendo los números del sorteo'); return; }
+  if (TK.d.suspendido) { showToast(`⚠️ Ese sorteo se suspendió: los tickets se controlan en el del ${fechaCorta(TK.d.suspendido)}`, 'err'); return; }
+  const vacios = TK.nums.every(x => !x);
+  const rid = idActivo() ? idLeer(TK.id, C.idCfg.con_barra) : { vacio: true };
+  if (vacios && rid.vacio) { showToast('⚠️ Escribí los números del ticket', 'err'); tSaltar(0); return; }
+  let numeros = null;
+  if (!vacios) {
+    const mal = TK.nums.findIndex(x => x.length !== 2);
+    if (mal >= 0) { showToast('⚠️ Faltan números: el ticket tiene 5 números de 2 cifras (por ejemplo, 4757828999)', 'err'); tSaltar(mal); return; }
+    const repetido = TK.nums.find((x, i) => TK.nums.indexOf(x) !== i);
+    if (repetido) { showToast(`⚠️ El ${repetido} está dos veces: revisá el ticket`, 'err'); return; }
+    numeros = TK.nums.slice();
+  }
+  if (rid.error) { showToast(`⚠️ ${rid.error.charAt(0).toUpperCase() + rid.error.slice(1)}.`, 'err'); tSaltar(5); return; }
+  TK.ultimo = { fecha: TK.fecha, numeros, id: rid.vacio ? null : rid.id, hora: new Date() };
+  tPintarSorteo(); tPintarResultado();
+  // Listo para el ticket siguiente
+  TK.nums = ['', '', '', '', '']; TK.id = '';
+  tPintarCasillas();
+  tSaltar(0);
+}
+function tPintarResultado() {
+  const cont = $('t-resultado'), u = TK.ultimo, d = TK.d;
+  if (!u) { cont.innerHTML = '<div class="ayuda">Escribí los números del ticket y tocá Enter (o 🔎 Controlar).</div>'; return; }
+  if (!d) { cont.innerHTML = '<div class="ayuda">Cargando…</div>'; return; }
+  const hora = `${String(u.hora.getHours()).padStart(2, '0')}:${String(u.hora.getMinutes()).padStart(2, '0')}`;
+  let h = `<div class="ayuda" style="margin-bottom:6px;">Ticket controlado a las ${hora}, con el sorteo del ${esc(fechaLarga(TK.fecha).toLowerCase())}:</div>`;
+  if (d.suspendido) { cont.innerHTML = h + `<div class="aviso aviso-oro">⏸️ Ese sorteo se suspendió: elegí el del ${esc(fechaCorta(d.suspendido))}.</div>`; return; }
+  if (u.numeros) {
+    h += '<div class="t-res-bloque">';
+    if (!tListos()) {
+      h += `<div class="t-res-nums">${u.numeros.map(x => `<span class="ch">${x}</span>`).join('')}</div>
+        <div class="aviso aviso-oro">⏳ Todavía no están los números de la Poceada de este sorteo: no se pueden controlar los números.</div>`;
+    } else {
+      const set = new Set(d.poc.numeros), n = u.numeros.filter(x => set.has(x)).length;
+      h += `<div class="t-res-nums">${u.numeros.map(x => `<span class="ch${set.has(x) ? ' ok' : ''}">${x}</span>`).join('')}</div>`;
+      if (n >= 2) {
+        const v = d.fila ? numODeNull(d.fila['premio' + n]) : null;
+        h += `<div class="t-res-linea"><b style="color:var(--ok);">✅ ${n} aciertos</b> · ${v === null ? `<span style="color:var(--gold);">todavía no está cargado el premio de ${n} aciertos (Datos del sorteo)</span>` : `<span class="imp">${fmtPesos(v)}</span>`}</div>`;
+      } else h += `<div class="t-res-linea" style="color:var(--muted);">${n === 1 ? '1 acierto · sin premio' : 'Sin aciertos · sin premio'}</div>`;
+      h += `<div class="ayuda" style="margin-top:8px;">Los 10 números del sorteo (en verde, los acertados):</div>
+        <div class="t-res-nums">${d.poc.numeros.map(x => `<span class="ch${u.numeros.includes(x) ? ' ok' : ''}" style="min-width:42px;font-size:22px;line-height:34px;">${x}</span>`).join('')}</div>`;
+    }
+    h += '</div>';
+  }
+  if (u.id) {
+    const premios = d.premios || [], gana = premiosDelId(u.id, premios);
+    h += `<div class="t-res-bloque"><div class="t-res-linea">🎫 ID <b>${esc(idTexto(u.id))}</b></div>`;
+    if (gana.length) h += gana.map(p => `<div class="gano-id grande">${esc(textoPremioId(p))}</div>`).join('');
+    else if (premios.length) h += `<div class="t-res-linea" style="color:var(--muted);">No ganó ninguno de los premios por ID de este sorteo (${premios.length === 1 ? '1 cargado' : premios.length + ' cargados'}: ${esc(unirY(premios.map(p => `${p.premio} del ${diaPremio(p.dia)}`)))}).</div>`;
+    else h += '<div class="t-res-linea" style="color:var(--gold);">Todavía no hay premios por ID cargados en este sorteo.</div>';
+    h += '</div>';
+  }
+  h += '<div class="ayuda" style="margin-top:10px;">Control informativo: lo que vale es lo que da la máquina de Lotería Chaqueña. No se guarda nada.</div>';
+  cont.innerHTML = h;
 }
 
 // =====================
@@ -1385,6 +1827,8 @@ const PARTES_IMG = [
   ['ticket_num', 'Número de ticket (1, 2, 3…)', { letra: 'bebas', tam: 48, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true, 'p'],
   ['apostados', 'Números apostados (sin acertar)', { letra: 'bebas', tam: 52, color: '#6d7380', alinear: 'centro', ls: 0 }, false, 'p'],
   ['aciertos', '"2 aciertos"', { letra: 'dmsans-negrita', tam: 38, color: '#3ecf8e', alinear: 'derecha', ls: 0 }, true, 'p'],
+  ['id_ticket', 'ID del ticket (debajo de sus números)', { letra: 'dmsans', tam: 30, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, true, 'p'],
+  ['premio_id', 'Premio por ID ("🚗 Ganó el Auto 0 km…")', { letra: 'dmsans-negrita', tam: 40, color: '#f0b429', alinear: 'izquierda', ls: 0 }, true, 'p'],
   ['q_t_quinielas', 'Ticket: las quinielas (BS. AS.-CIUDAD-…)', { letra: 'roboto', tam: 30, color: '#1c1c1c', alinear: 'centro', ls: 0 }, true, 'q'],
   ['q_t_renglon', 'Ticket: cada renglón (número, ubicación, $ e importe)', { letra: 'roboto', tam: 54, color: '#141414', alinear: 'izquierda', ls: 0 }, false, 'q'],
   ['q_t_total', 'Ticket: el total ("TOTAL: $" y el importe)', { letra: 'roboto-negrita', tam: 54, color: '#141414', alinear: 'izquierda', ls: 0 }, false, 'q'],
@@ -1413,6 +1857,8 @@ const TEXTOS_IMG = [
   ['un_acierto', 'Con 1 acierto (arriba)', '1 acierto', 'p'],
   ['sin_premio', 'Con 1 acierto (abajo)', 'Sin premio', 'p'],
   ['sin_aciertos', 'Con 0 aciertos', 'Sin aciertos', 'p'],
+  ['id_ticket', 'Antes del ID del ticket', 'ID', 'p'],
+  ['premio_id', 'Premio por ID ([PREMIO] = lo que ganó, [DIA] = el día)', '🚗 Ganó el [PREMIO] del [DIA]', 'p'],
   ['total', 'Total: el texto', 'Total de premios de este sorteo', 'p'],
   ['total_cero', 'Total sin premio', 'Sin premio', 'p'],
   ['q_t_total', 'Ticket: antes del total', 'TOTAL: $', 'q'],
@@ -1830,9 +2276,18 @@ function componerImagen(ctx, D, dis, pintar) {
       const hEt = lineasEt.reduce((s, r) => s + r.alto, 0);
       const lineasRes = textosRes[i].filter(([, txt]) => txt).map(([k, txt]) => medir(k, txt, anchoRes));
       const hRes = lineasRes.reduce((s, r) => s + r.alto, 0) + Math.max(0, lineasRes.length - 1) * 2;
-      const hFila = Math.max(bh, hEt, hRes) + 24;
-      const cy = y + hFila / 2;
+      const hFila0 = Math.max(bh, hEt, hRes) + 24;
+      // Debajo de los números: el ID del ticket y, si ganó, el premio por ID
+      const anchoExtra = CW - colEt - 12;
+      const extras = [];
+      if (t.id) { const et = T('id_ticket').trim(); extras.push(medir('id_ticket', (et ? et + ' ' : '') + t.id, anchoExtra)); }
+      (t.premios || []).forEach(p => { const txt = textoPremioId(p, T('premio_id')); if (txt) extras.push(medir('premio_id', txt, anchoExtra)); });
+      const hExtra = extras.length ? extras.reduce((s, r) => s + r.alto, 0) + (extras.length - 1) * 4 + 6 : 0;
+      const hFila = hFila0 + hExtra;
+      const cy = y + hFila0 / 2;
       if (pintar) {
+        let yx = y + hFila0 - 8;
+        extras.forEach(r => { poner(r, M + colEt + 12, anchoExtra, yx); yx += r.alto + 4; });
         let ye = cy - hEt / 2;
         lineasEt.forEach(r => { poner(r, M, colEt - 18, ye); ye += r.alto; });
         const x0 = M + colEt + 12;
@@ -1925,7 +2380,9 @@ function datosImagen(cid, d, estricto) {
     const n = listos ? t.numeros.filter(x => set.has(x)).length : 0;
     let importe = 0;
     if (n >= 2) { importe = importeDe(t, n, d); if (importe === null) faltaPremio.add(n); else total += importe; }
-    return { numeros: t.numeros.slice(), aciertos: new Set(t.numeros.filter(x => set.has(x))), n, importe };
+    const idT = idDelTicket(t, d);
+    return { numeros: t.numeros.slice(), aciertos: new Set(t.numeros.filter(x => set.has(x))), n, importe,
+             id: idT ? idTexto(idT) : '', premios: premiosDelId(idT, d.premios).map(p => ({ premio: p.premio, dia: p.dia })) };
   });
   Array.from(faltaPremio).sort().forEach(n => faltan.push(`falta el premio de ${n} aciertos del ${fechaCorta(d.fecha)} (en "Datos del sorteo")`));
   return {
@@ -1944,6 +2401,12 @@ function datosEjemplo() {
   const b = [sorteados[6], libres[3], libres[4], libres[5], libres[6]];
   const t = nums => { const s = new Set(sorteados); const n = nums.filter(x => s.has(x)).length; return { numeros: nums.slice().sort(), aciertos: new Set(nums.filter(x => s.has(x))), n, importe: n >= 2 ? 1500 : 0 }; };
   const tickets = [t(a), t(b)];
+  if (idActivo()) {   // con el ID del ticket prendido: el ID de cada ticket y un premio por ID en el primero
+    const f0 = C.fecha || '2026-12-26';
+    tickets[0].id = idTexto('000042092810278700' + (C.idCfg.con_barra ? '0001' : ''));
+    tickets[1].id = idTexto('000042072010278850' + (C.idCfg.con_barra ? '0002' : ''));
+    tickets[0].premios = [{ premio: 'Auto 0 km', dia: sumarDias(f0, -5) }];
+  }
   return { numero: (C.d && C.d.fila && C.d.fila.numero_sorteo) || '2394', fecha: C.fecha || '2026-12-10', sorteados, cliente: 'Cliente de ejemplo', tickets, total: tickets.reduce((s, x) => s + (x.importe || 0), 0) };
 }
 
@@ -1951,7 +2414,7 @@ function datosEjemplo() {
 let vistaPendiente = null;
 function programarVista() { clearTimeout(vistaPendiente); vistaPendiente = setTimeout(dibujarVista, 120); }
 async function dibujarVista() {
-  if (!C.diseno) return;
+  if (!C.diseno || C.juego === 'ticket') return;
   await fuentesListas();
   let D, faltan = [], etiqueta;
   if (C.juego === 'quiniela') {
@@ -2950,14 +3413,15 @@ function dialogo({ titulo, texto, conInput = false, valor = '', aceptar = 'Acept
 // Lo de esta página para "Permisos al día" (más abajo)
 const VIGIA = {
   pagina: 'el Control',
-  columnas: 'activo,rol,agencia_id,puede_ver_control,puede_editar_control,puede_usar_quiniela',
+  columnas: 'activo,rol,agencia_id,puede_ver_control,puede_editar_control,puede_usar_quiniela,puede_controlar_ticket',
   ahora: r => {
     const n2 = r.rol === 'admin';
     const poceada = r.rol === 'superadmin' || (n2 && (r.puede_ver_control === true || r.puede_editar_control === true));
     const quiniela = r.rol === 'superadmin' || (n2 && r.puede_usar_quiniela === true);
-    return { entra: poceada || quiniela, poceada, quiniela, editar: r.rol === 'superadmin' || (n2 && r.puede_editar_control === true), rol: r.rol, agencia: r.agencia_id || '670-00' };
+    const ticket = r.rol === 'superadmin' || (n2 && r.puede_controlar_ticket === true);
+    return { entra: poceada || quiniela || ticket, poceada, quiniela, ticket, editar: r.rol === 'superadmin' || (n2 && r.puede_editar_control === true), rol: r.rol, agencia: r.agencia_id || '670-00' };
   },
-  antes: () => ({ poceada: puedeVerPoceada, quiniela: puedeQuiniela, editar: puedeEditar, rol: usuarioActual.rol, agencia: usuarioActual.agencia_id })
+  antes: () => ({ poceada: puedeVerPoceada, quiniela: puedeQuiniela, ticket: puedeTicket, editar: puedeEditar, rol: usuarioActual.rol, agencia: usuarioActual.agencia_id })
 };
 // =====================
 // PERMISOS AL DÍA — Cada minuto (solo con la página a la vista; si no, apenas se vuelve a ella) se revisa
