@@ -180,8 +180,6 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .pid-form .ancho{grid-column:1 / -1;}
   @media (max-width: 640px){ .pid-form{grid-template-columns:minmax(0,1fr);} }
   /* 🔎 Controlar un ticket */
-  .grilla.solo{grid-template-columns:minmax(0,1fr);}
-  .grilla.solo .col-derecha{display:none;}
   .bolilla.acierto{background:var(--ok);border-color:var(--ok);color:#06140d;}
   .t-nums{display:flex;gap:10px;flex-wrap:wrap;}
   .t-casilla{width:66px;text-align:center;font-family:'Bebas Neue',sans-serif;font-size:30px;letter-spacing:1px;padding:6px 0;}
@@ -454,10 +452,12 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           </div>
           <div class="card">
             <div class="card-header">
-              <div class="card-title">🎟 Ticket <small>— escribí los 5 números seguidos (por ejemplo, 4757828999) y tocá Enter</small></div>
+              <div class="card-title">🎟 Ticket <small>— escribí los 5 números seguidos (por ejemplo, 4757828999) y tocá Enter: se suma a la imagen</small></div>
               <button class="btn btn-ghost btn-chico" onclick="tOtro()">🧹 Otro ticket</button>
             </div>
             <div class="card-body">
+              <label class="form-label">👤 Nombre <small>(para la imagen; no se guarda — si lo dejás vacío, la imagen sale sin nombre)</small></label>
+              <input class="form-input" id="t-nombre" maxlength="60" autocomplete="off" placeholder="Ej: Juan Pérez" oninput="tNombre(this)" style="margin-bottom:14px;">
               <div id="t-casillas"></div>
               <div class="fila-op" style="margin-top:12px;">
                 <button class="btn btn-primary btn-chico" id="t-btn-controlar" onclick="tControlar()">🔎 Controlar</button>
@@ -468,6 +468,19 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           <div class="card">
             <div class="card-header"><div class="card-title">🏆 ¿Tiene premio?</div></div>
             <div class="card-body" id="t-resultado"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🖼 Imagen para WhatsApp <small id="t-lista-cuantos"></small></div>
+              <button class="btn btn-ghost btn-chico" onclick="tOtraPersona()" title="Vacía la lista y el nombre, para empezar con otra persona">👤 Otra persona</button>
+            </div>
+            <div class="card-body">
+              <div id="t-lista"></div>
+              <div class="fila-op" style="margin-top:12px;">
+                <button class="btn btn-primary btn-chico" id="t-btn-imagen" onclick="tImagen()">🖼 Generar imagen</button>
+                <span class="ayuda">La imagen se ve a la derecha. No se guarda nada.</span>
+              </div>
+            </div>
           </div>
          </div>
         </div>
@@ -948,7 +961,6 @@ function elegirJuego(j, sinGuardar) {
   $('izq-quiniela').style.display = j === 'quiniela' ? '' : 'none';
   $('tab-ticket').classList.toggle('activa', j === 'ticket');
   $('izq-ticket').style.display = j === 'ticket' ? '' : 'none';
-  $('grilla').classList.toggle('solo', j === 'ticket');   // sin imagen: a todo el ancho
   if (puedeDisenar) pintarDiseno();
   if (j === 'quiniela') qAbrir();
   if (j === 'ticket') tAbrir();
@@ -1615,18 +1627,20 @@ async function borrarPremioId(id) {
 // 🔎 CONTROLAR UN TICKET — cualquier ticket de la Poceada (no hace falta que esté en Fijas). No se guarda nada.
 // Con el permiso "Controlar un ticket" (aparte del de Control) o el Superadmin.
 // =====================
-const TK = { fecha: null, d: null, error: null, token: 0, nums: ['', '', '', '', ''], id: '', ultimo: null };
+const TK = { fecha: null, d: null, error: null, token: 0, nums: ['', '', '', '', ''], id: '', ultimo: null,
+             nombre: '', lista: [] };   // la imagen para WhatsApp: el nombre y los tickets controlados (de un sorteo)
 async function tAbrir() {
   if (!TK.fecha) TK.fecha = C.fechaVigente || ultimoSorteoHasta(fISO(new Date()));
   tPintarCasillas();
-  tPintarSorteo(); tPintarResultado();
+  tPintarSorteo(); tPintarResultado(); tPintarLista();
   if (!TK.d || TK.d.fecha !== TK.fecha) await tCargar(TK.fecha);
   const el = $('t-n-0'); if (el && C.juego === 'ticket') el.focus();
 }
 async function tCargar(fecha) {
+  // Un sorteo por imagen: si se cambia de sorteo, la lista de la imagen (y el último ticket) empiezan de nuevo
+  if (fecha !== TK.fecha && (TK.lista.length || TK.ultimo)) { TK.lista = []; TK.ultimo = null; }
   TK.fecha = fecha; TK.d = null; TK.error = null;
-  if (TK.ultimo) TK.ultimo.fecha = fecha;   // el último ticket controlado, con el sorteo elegido
-  tPintarSorteo(); tPintarResultado();
+  tPintarSorteo(); tPintarResultado(); tPintarLista(); programarVista();
   const tok = ++TK.token;
   try {
     const pasa = suspendidoA(fecha);
@@ -1647,7 +1661,7 @@ async function tCargar(fecha) {
     console.error(e);
     TK.error = e;
   }
-  tPintarSorteo(); tPintarResultado();
+  tPintarSorteo(); tPintarResultado(); tPintarLista(); programarVista();
 }
 async function tActualizar() {
   try { await cargarBase(); } catch (e) { showToast('❌ No se pudo actualizar: ' + textoError(e), 'err'); return; }
@@ -1727,6 +1741,83 @@ function tId(el) {
   const a = idAyudaTexto(TK.id), ay = $('t-id-ayuda');
   if (ay) { ay.textContent = a.txt; ay.style.color = a.color; }
 }
+// ---- 🔎 Controlar un ticket → imagen para WhatsApp ----
+// Cada ticket que se controla (con sus números) se suma a la imagen de esa persona, como el Control con los clientes
+// de Fijas. Un sorteo por imagen: si se cambia de sorteo, la lista empieza de nuevo. No se guarda nada.
+function tClaveTicket(t) { return t.numeros.slice().sort().join('-') + '|' + (t.id || ''); }
+function tSumar(numeros, id) {
+  const t = { numeros: numeros.slice(), id: id || null };
+  if (TK.lista.some(x => tClaveTicket(x) === tClaveTicket(t))) { showToast('Ese ticket ya está en la imagen: no se suma de nuevo'); return; }
+  TK.lista.push(t);
+}
+function tSacar(i) {
+  if (i < 0 || i >= TK.lista.length) return;
+  TK.lista.splice(i, 1);
+  tPintarLista(); programarVista();
+}
+function tOtraPersona() {
+  TK.lista = []; TK.nombre = ''; TK.ultimo = null;
+  $('t-nombre').value = '';
+  tPintarLista(); tPintarSorteo(); tPintarResultado(); programarVista();
+  tOtro();
+}
+function tNombre(el) { TK.nombre = el.value; programarVista(); }
+// Los datos de la imagen (como datosImagen del Control): { faltan, D }
+function tDatosImagen() {
+  const d = TK.d, faltan = [];
+  if (!TK.lista.length) return { faltan: ['controlá al menos un ticket con sus números'] };
+  if (!d) return { faltan: ['todavía se están trayendo los datos del sorteo'] };
+  if (d.suspendido) return { faltan: [`el sorteo del ${fechaCorta(d.fecha)} se suspendió: elegí el del ${fechaCorta(d.suspendido)}`] };
+  const listos = tListos();
+  if (!listos) faltan.push(`todavía no están los números de la Poceada del ${fechaCorta(d.fecha)}`);
+  if (!d.fila || !d.fila.numero_sorteo) faltan.push(`falta el número de sorteo del ${fechaCorta(d.fecha)} (en "Datos del sorteo")`);
+  const set = listos ? new Set(d.poc.numeros) : new Set();
+  let total = 0;
+  const faltaPremio = new Set();
+  const tickets = TK.lista.map(t => {
+    const n = listos ? t.numeros.filter(x => set.has(x)).length : 0;
+    let importe = 0;
+    if (n >= 2) {
+      const v = d.fila ? numODeNull(d.fila['premio' + n]) : null;
+      if (v === null) faltaPremio.add(n); else { importe = v; total += v; }
+    }
+    return { numeros: t.numeros.slice(), aciertos: new Set(t.numeros.filter(x => set.has(x))), n, importe,
+             id: t.id && idActivo() ? idTexto(t.id) : '',
+             premios: t.id && idActivo() ? premiosDelId(t.id, d.premios).map(p => ({ premio: p.premio, dia: p.dia })) : [] };
+  });
+  Array.from(faltaPremio).sort().forEach(n => faltan.push(`falta el premio de ${n} aciertos del ${fechaCorta(d.fecha)} (en "Datos del sorteo")`));
+  return { faltan, D: { numero: d.fila && d.fila.numero_sorteo ? String(d.fila.numero_sorteo) : '', fecha: d.fecha,
+                        sorteados: listos ? d.poc.numeros : null, cliente: String(TK.nombre || '').trim(), tickets, total } };
+}
+function tPintarLista() {
+  const cont = $('t-lista');
+  const n = TK.lista.length;
+  $('t-lista-cuantos').textContent = n ? `— ${n === 1 ? '1 ticket' : n + ' tickets'}` : '';
+  $('t-btn-imagen').disabled = !n;
+  if (!n) { cont.innerHTML = '<div class="ayuda">Cada ticket que controlás (con sus números) se suma acá, para mandarle a esa persona una sola imagen con todos.</div>'; return; }
+  const d = TK.d, listos = tListos(), set = listos ? new Set(d.poc.numeros) : new Set();
+  let total = 0;
+  cont.innerHTML = TK.lista.map((t, i) => {
+    let res = '';
+    if (listos) {
+      const k = t.numeros.filter(x => set.has(x)).length;
+      if (k >= 2) {
+        const v = d.fila ? numODeNull(d.fila['premio' + k]) : null;
+        if (v !== null) total += v;
+        res = `<b style="color:var(--ok);">${k} aciertos</b> · ${v === null ? '<span style="color:var(--gold);">falta el premio</span>' : fmtPesos(v)}`;
+      } else res = `<span class="gris">${k === 1 ? '1 acierto' : 'sin aciertos'}</span>`;
+    }
+    const gana = t.id && idActivo() && d && !d.suspendido ? premiosDelId(t.id, d.premios) : [];
+    return `<div class="pid-fila"><span><b>Ticket ${i + 1}</b> · ${t.numeros.map(x => `<span class="ch${set.has(x) ? ' ok' : ''}" style="min-width:30px;font-size:15px;line-height:22px;">${x}</span>`).join(' ')}</span>
+      <span>${res}${t.id && idActivo() ? `<div class="id-tk">🎫 ID <b>${esc(idTexto(t.id))}</b></div>` : ''}${gana.map(p => `<div class="gano-id">${esc(textoPremioId(p))}</div>`).join('')}</span>
+      <span class="acciones"><button class="btn-ico" title="Sacarlo de la imagen" onclick="tSacar(${i})">🗑</button></span></div>`;
+  }).join('') + (listos ? `<div class="ayuda" style="margin-top:8px;">Total en pesos: <b>${fmtPesos(total)}</b></div>` : '');
+}
+async function tImagen() {
+  const r = tDatosImagen();
+  if (r.faltan.length) { showToast('⚠️ No se puede generar todavía: ' + r.faltan[0] + '.', 'err'); return; }
+  await generarImagenes([r.D]);
+}
 function tOtro() {
   TK.nums = ['', '', '', '', '']; TK.id = '';
   tPintarCasillas();
@@ -1749,7 +1840,8 @@ function tControlar() {
   }
   if (rid.error) { showToast(`⚠️ ${rid.error.charAt(0).toUpperCase() + rid.error.slice(1)}.`, 'err'); tSaltar(5); return; }
   TK.ultimo = { fecha: TK.fecha, numeros, id: rid.vacio ? null : rid.id, hora: new Date() };
-  tPintarSorteo(); tPintarResultado();
+  if (numeros) tSumar(numeros, TK.ultimo.id);   // a la imagen (solo con el ID, sin números, no se suma)
+  tPintarSorteo(); tPintarResultado(); tPintarLista(); programarVista();
   // Listo para el ticket siguiente
   TK.nums = ['', '', '', '', '']; TK.id = '';
   tPintarCasillas();
@@ -2195,7 +2287,8 @@ function componerImagen(ctx, D, dis, pintar) {
     y += filas * bh + (filas - 1) * gap;
   }
 
-  // Cliente
+  // Cliente (sin nombre, no va el recuadro: por ejemplo, un ticket de 🔎 Controlar un ticket sin nombre)
+  if (String(D.cliente || '').trim()) {
   y += 34;
   {
     const padX = 26, padY = 20, inner = CW - 2 * padX - 4;
@@ -2240,6 +2333,7 @@ function componerImagen(ctx, D, dis, pintar) {
       }
       y += h;
     }
+  }
   }
 
   // Números apostados
@@ -2414,10 +2508,22 @@ function datosEjemplo() {
 let vistaPendiente = null;
 function programarVista() { clearTimeout(vistaPendiente); vistaPendiente = setTimeout(dibujarVista, 120); }
 async function dibujarVista() {
-  if (!C.diseno || C.juego === 'ticket') return;
+  if (!C.diseno) return;
   await fuentesListas();
   let D, faltan = [], etiqueta;
-  if (C.juego === 'quiniela') {
+  if (C.juego === 'ticket') {
+    // 🔎 Controlar un ticket: los tickets controlados para esa persona
+    if (TK.lista.length && TK.d && !TK.d.suspendido) {
+      const r = tDatosImagen();
+      D = r.D; faltan = r.faltan;
+      etiqueta = `${String(TK.nombre || '').trim() || 'Sin nombre'} · sorteo del ${fechaCorta(TK.fecha)}`;
+      $('btn-vista-imagen').style.display = '';
+    } else {
+      D = datosEjemplo();
+      etiqueta = 'Ejemplo (controlá un ticket para ver su imagen)';
+      $('btn-vista-imagen').style.display = 'none';
+    }
+  } else if (C.juego === 'quiniela') {
     if (Q.renglones.length) {
       const r = qDatosImagen();
       D = r.D; faltan = r.faltan;
@@ -2491,7 +2597,7 @@ async function imagenCliente(cid) {
   C.sel = cid; pintarClientes(); programarVista();
   await generarImagenes([r.D]);
 }
-function imagenDeLaVista() { if (C.juego === 'quiniela') qImagen(); else if (C.sel) imagenCliente(C.sel); }
+function imagenDeLaVista() { if (C.juego === 'quiniela') qImagen(); else if (C.juego === 'ticket') tImagen(); else if (C.sel) imagenCliente(C.sel); }
 
 async function variosSorteos(cid) {
   const c = cliente(cid);
