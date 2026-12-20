@@ -1473,13 +1473,31 @@ function idLeer(txt, conBarra) {
   if (despues === null) {
     if (antes.length === 18) return conBarra ? { error: 'al ID le faltan los 4 números de después de la barra' } : { id: antes };
     if (conBarra && antes.length === 22) return { id: antes };
-    return { error: `el ID tiene ${antes.length} números y van ${conBarra ? '22 (18 antes de la barra y 4 después)' : '18 (los de antes de la barra)'}` };
+    // La lectura entera del lector de código de barras: ID (18) + los 4 de la barra + el certificado (16)
+    if (antes.length === ID_LECTOR && /^[0-9\s]*$/.test(s)) return { id: antes.slice(0, conBarra ? 22 : 18), lector: true };
+    return { error: `el ID tiene ${antes.length} números y van ${conBarra ? '22 (18 antes de la barra y 4 después)' : '18 (los de antes de la barra)'}${antes.length > 22 ? ID_LECTOR_AVISO : ''}` };
   }
-  if (antes.length !== 18) return { error: `antes de la barra del ID van 18 números y escribiste ${antes.length}` };
+  if (antes.length !== 18) return { error: `antes de la barra del ID van 18 números y escribiste ${antes.length}${antes.length > 22 ? ID_LECTOR_AVISO : ''}` };
+  if (despues.length > 4) return { error: `después de la barra del ID van 4 números y escribiste ${despues.length}${ID_LECTOR_AVISO}` };
   if (!conBarra) return { id: antes };   // los de después de la barra no se usan
   if (despues.length !== 4) return { error: `después de la barra del ID van 4 números y escribiste ${despues.length}` };
   return { id: antes + despues };
 }
+// Lo que escribe el lector de código de barras: todo seguido, sin Enter (ID + los 4 de la barra + el certificado)
+const ID_LECTOR = 38;
+const ID_LECTOR_AVISO = ' — si lo escaneaste, leyó a medias o de más: borrá lo que quedó en la casilla y volvé a escanearlo';
+// Apenas el lector termina de escribir en una casilla del ID, queda solo el ID, separado de a 3 como en el ticket
+function idDelLector(el, conBarra) {
+  const v = String(el.value || '');
+  if (v.includes('/') || /[^0-9\s]/.test(v)) return false;
+  const d = v.replace(/\D/g, '');
+  if (d.length !== ID_LECTOR) return false;
+  el.value = idTexto(d.slice(0, conBarra ? 22 : 18));
+  return true;
+}
+// Al entrar a la casilla del ID (con el mouse o con Tab) queda todo marcado: lo que se escanea reemplaza lo que había
+function idEnfocar(el) { el.select(); el._idRecien = true; }
+function idSoltar(el) { if (el._idRecien) { el._idRecien = false; return false; } return true; }
 function idTexto(id) {
   const s = String(id || '');
   return s.slice(0, 18).replace(/(\d{3})(?=\d)/g, '$1 ') + (s.length > 18 ? '/' + s.slice(18) : '');
@@ -1500,7 +1518,7 @@ function textoPremioId(p, tpl) {
 function idAyudaTexto(txt) {
   const conBarra = !!(C.idCfg && C.idCfg.con_barra);
   const r = idLeer(txt, conBarra);
-  if (r.vacio) return { txt: conBarra ? 'Van 22 números: 18 antes de la barra y 4 después.' : 'Van los 18 números de antes de la barra.', color: 'var(--muted)' };
+  if (r.vacio) return { txt: (conBarra ? 'Van 22 números: 18 antes de la barra y 4 después' : 'Van los 18 números de antes de la barra') + ' (o escaneá el código de barras del ticket).', color: 'var(--muted)' };
   if (r.error) return { txt: 'Todavía no: ' + r.error + '.', color: 'var(--gold)' };
   return { txt: '✔ Queda así: ' + idTexto(r.id), color: 'var(--ok)' };
 }
@@ -1554,7 +1572,7 @@ function pintarPremiosId() {
       <div class="ancho" style="font-size:13px;font-weight:600;">${f.editando ? '✏️ Corregir el premio' : '➕ Agregar un ID ganador'}</div>
       <div><label class="form-label">Qué se sorteó</label><input class="form-input" id="pid-premio" maxlength="60" placeholder="Ej: Auto 0 km" value="${esc(f.premio)}" oninput="C.pid.premio=this.value"></div>
       <div><label class="form-label">Día del sorteo</label><input class="form-input" type="date" id="pid-dia" value="${esc(f.dia)}" onchange="C.pid.dia=this.value" oninput="C.pid.dia=this.value"></div>
-      <div class="ancho"><label class="form-label">ID ganador (ID TICKET)</label><input class="form-input" id="pid-id" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="${C.idCfg.con_barra ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(f.id)}" oninput="C.pid.id=this.value;pintarAyudaPremioId()">
+      <div class="ancho"><label class="form-label">ID ganador (ID TICKET)</label><input class="form-input" id="pid-id" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="${C.idCfg.con_barra ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(f.id)}" onfocus="idEnfocar(this)" onmouseup="return idSoltar(this)" oninput="idDelLector(this, C.idCfg.con_barra);C.pid.id=this.value;pintarAyudaPremioId()">
         <div class="ayuda" id="pid-ayuda" style="color:${a.color};margin-top:4px;">${esc(a.txt)}</div></div>
       <div class="ancho fila-op"><button class="btn btn-primary btn-chico" onclick="guardarPremioId()">💾 ${f.editando ? 'Guardar el cambio' : 'Guardar premio'}</button>
         ${f.editando ? '<button class="btn btn-ghost btn-chico" onclick="cancelarPremioId()">Cancelar</button>' : ''}</div>
@@ -1706,7 +1724,7 @@ function tPintarCasillas() {
   if (conId) {
     const a = idAyudaTexto(TK.id);
     h += `<div style="margin-top:14px;"><label class="form-label">🎫 ID del ticket <small>(para ver si ganó un premio por ID; si no, dejalo vacío)</small></label>
-      <input class="form-input" id="t-id" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="${C.idCfg.con_barra ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(TK.id)}" oninput="tId(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();tControlar();}">
+      <input class="form-input" id="t-id" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="${C.idCfg.con_barra ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(TK.id)}" onfocus="idEnfocar(this)" onmouseup="return idSoltar(this)" oninput="tId(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();tControlar();}">
       <div class="ayuda" id="t-id-ayuda" style="color:${a.color};margin-top:4px;">${esc(a.txt)}</div></div>`;
   }
   $('t-casillas').innerHTML = h;
@@ -1737,6 +1755,7 @@ function tTecla(ev, i) {
   if (ev.key === 'Backspace' && !ev.target.value && i > 0) { ev.preventDefault(); const el = $('t-n-' + (i - 1)); el.focus(); el.select(); }
 }
 function tId(el) {
+  idDelLector(el, C.idCfg.con_barra);   // escaneado: queda solo el ID
   TK.id = el.value;
   const a = idAyudaTexto(TK.id), ay = $('t-id-ayuda');
   if (ay) { ay.textContent = a.txt; ay.style.color = a.color; }
