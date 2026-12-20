@@ -546,9 +546,10 @@ function inputParaCampo(campo, valor) {
         ${opcionesSubagencia(v)}
       </select>`;
     case 'fecha': {
+      // El recibo se hace después del sorteo: el sorteo no puede ser posterior a la fecha de emisión del recibo
       const esFechaSorteo = campo.clave === 'sorteo_fecha';
-      const minFecha = esFechaSorteo ? (document.getElementById('f-fecha-emision')?.value || '') : '';
-      return `<input type="date" class="form-input ${esFechaSorteo ? 'campo-fecha-sorteo' : ''}" value="${escH(v)}" ${minFecha ? `min="${minFecha}"` : ''} onchange="actualizarCampo('${campo.clave}', this.value)">`;
+      const maxFecha = esFechaSorteo ? (document.getElementById('f-fecha-emision')?.value || '') : '';
+      return `<input type="date" class="form-input ${esFechaSorteo ? 'campo-fecha-sorteo' : ''}" value="${escH(v)}" ${maxFecha ? `max="${maxFecha}"` : ''} onchange="actualizarCampo('${campo.clave}', this.value)">`;
     }
     case 'numero':
       return `<input type="text" inputmode="numeric" class="form-input" value="${escH(v)}" oninput="this.value=this.value.replace(/\\D/g,''); actualizarCampo('${campo.clave}', this.value)">`;
@@ -572,17 +573,18 @@ function renderFormulario() {
   actualizarPreviewMontoLetras();
 }
 
+// (El nombre viene de antes: ahora la fecha de emisión es el tope de la Fecha del Sorteo Estímulo)
 function actualizarMinFechaSorteo() {
-  const minFecha = document.getElementById('f-fecha-emision').value;
+  const maxFecha = document.getElementById('f-fecha-emision').value;
   document.querySelectorAll('.campo-fecha-sorteo').forEach(inp => {
-    inp.min = minFecha;
-    // Si ya había una fecha cargada y quedó antes de la nueva fecha de
-    // emisión, se limpia para que no quede un dato inválido sin que se note.
-    if (minFecha && inp.value && inp.value < minFecha) {
+    inp.max = maxFecha;
+    // El recibo no puede ser de antes del sorteo: si la fecha de emisión quedó antes de la
+    // fecha del sorteo ya cargada, esa fecha se limpia para que no quede mal sin que se note.
+    if (maxFecha && inp.value && inp.value > maxFecha) {
       inp.value = '';
-      const clave = camposActivos.find(c => c.clave === 'sorteo_fecha')?.clave;
-      if (clave) actualizarCampo(clave, '');
-      showToast('La Fecha del Sorteo Estímulo se limpió porque quedó anterior a la fecha de emisión.', 'err');
+      const campo = camposActivos.find(c => c.clave === 'sorteo_fecha');
+      if (campo) actualizarCampo(campo.clave, '');
+      showToast(`La ${campo ? campo.etiqueta : 'Fecha del Sorteo Estímulo'} se limpió porque quedó después de la fecha de emisión del recibo.`, 'err');
     }
   });
 }
@@ -707,8 +709,8 @@ function validarFormulario() {
   const campoSorteoFecha = camposActivos.find(c => c.clave === 'sorteo_fecha') || camposActivos.find(c => c.tipo === 'fecha');
   if (campoSorteoFecha) {
     const valorSorteo = valoresActuales[campoSorteoFecha.clave];
-    if (valorSorteo && valorSorteo < fechaEmision) {
-      return `"${campoSorteoFecha.etiqueta}" no puede ser anterior a la fecha de emisión (${fechaEmision}).`;
+    if (valorSorteo && fechaEmision < valorSorteo) {
+      return `La fecha de emisión del recibo no puede ser anterior a la "${campoSorteoFecha.etiqueta}" (${valorSorteo.split('-').reverse().join('/')}): el recibo se hace después del sorteo.`;
     }
   }
   return null;
