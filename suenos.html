@@ -150,6 +150,15 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .modal-titulo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1px;margin-bottom:8px;}
   .modal-texto{font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;white-space:pre-line;}
   .modal-botones{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .su-fila{border-top:1px solid var(--border);padding:10px 0 4px;margin-top:10px;}
+  .su-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+  .su-arch{font-weight:600;font-size:13px;word-break:break-all;}
+  .su-fila .form-linea{margin-bottom:6px;}
+  .su-nombre{min-width:240px;max-width:420px;flex:1;}
+  .su-vista{font-size:13px;line-height:1.55;}
+  .su-vista details{margin-top:4px;}
+  .su-vista summary{cursor:pointer;color:var(--gold);font-size:12.5px;}
+  .su-vista .columnas{column-width:200px;margin-top:6px;max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:6px 10px;background:var(--bg);}
   .colores{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;}
   .color-op{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;}
   .color-op.elegido{border-color:#fff;box-shadow:0 0 0 2px var(--bg) inset;}
@@ -249,8 +258,10 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             <div class="card-title">📚 Listas <small id="l-total"></small></div>
             <div class="botones" id="l-botones"></div>
           </div>
+          <div id="l-subir"></div>
           <div class="card-body" id="l-listas"></div>
         </div>
+        <input type="file" id="su-archivos" multiple accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values" style="display:none" onchange="leerArchivos(this.files)">
         <div id="l-detalle"></div>
       </div>
 
@@ -453,7 +464,7 @@ async function logout() {
   // Se olvida todo lo que se trajo (la copia guardada en la compu queda, para no volver a traerla)
   S.sesion++; S.cargando = null; S.cargado = false; S.faltaSQL = false; S.error = null;
   S.listas = []; S.entradas = new Map(); S.versiones = new Map(); S.grupos = []; S.porNumero = new Map();
-  S.listaSel = null; S.ocupado = false; S.pegar = null; S.filtroLista = ''; S.verTodo = false; S.vista = 'buscar';
+  S.listaSel = null; S.ocupado = false; S.pegar = null; S.subir = null; S.filtroLista = ''; S.verTodo = false; S.vista = 'buscar';
   S.borrador = { numero: '', texto: '' };
   $('q').value = '';
   mostrarVista('buscar');
@@ -540,6 +551,7 @@ const S = {
   filtroLista: '',
   verTodo: false,
   pegar: null,          // { texto } mientras se pega desde Google Sheets
+  subir: null,          // { archivos: [{ archivo, nombre, texto, error }] } mientras se suben archivos
   borrador: { numero: '', texto: '' },   // lo escrito en "Agregar" (no se pierde si la lista se vuelve a dibujar)
   ocupado: false,
   ultimaSync: 0
@@ -800,7 +812,9 @@ function elegirLista(id) {
 }
 function pintarListas() {
   $('l-total').textContent = S.listas.length ? `· ${plural(S.listas.length, 'lista', 'listas')}, ${plural(totalEntradas(), 'significado', 'significados')}` : '';
-  $('l-botones').innerHTML = puedeEditar ? `<button class="btn btn-primary btn-chico" id="btn-nueva-lista" onclick="formLista(null)">➕ Nueva lista</button>` : '';
+  $('l-botones').innerHTML = puedeEditar ? `<button class="btn btn-ghost btn-chico" id="btn-subir" onclick="elegirArchivos()" title="Varios archivos a la vez: una lista por archivo">📂 Subir archivos</button>
+    <button class="btn btn-primary btn-chico" id="btn-nueva-lista" onclick="formLista(null)">➕ Nueva lista</button>` : '';
+  pintarSubir();
   const cont = $('l-listas');
   if (!S.listas.length) {
     cont.innerHTML = `<div class="vacio">Todavía no hay listas.${puedeEditar ? ' Tocá ➕ Nueva lista para crear la primera.' : ''}</div>`;
@@ -1171,6 +1185,232 @@ async function agregarPegado() {
     showToast(`✅ Se agregaron ${plural(agregados, 'significado', 'significados')} a ${l.nombre}`);
   } else if (agregados) showToast(`⚠️ Se agregaron ${agregados} de ${p.nuevos.length}; el resto no se pudo (volvé a pegar: lo que ya está no se repite)`, 'err');
   if (agregados) registrarActividad('Sueños', `Pegó ${agregados} significados en ${l.nombre}`);
+}
+
+// ---- 📂 Subir archivos: varios a la vez, una lista por archivo (solo el Superadmin) ----
+// Cada archivo va a la lista que se llama como el archivo (se puede cambiar antes de cargar). Si ya hay una lista con
+// ese nombre, se agrega ahí sin repetir lo que ya está; si no, se crea una lista nueva con un color que no tiene
+// ninguna otra lista. Nada se guarda hasta tocar ➕ Agregar todo.
+const SUBIR_MAX_BYTES = 2 * 1024 * 1024;
+const SUBIR_EXT = /\.(txt|csv|tsv)$/i;
+function elegirArchivos() {
+  if (!puedeEditar || S.ocupado) return;
+  const inp = $('su-archivos');
+  inp.value = '';
+  inp.click();
+}
+// "los_frutos.txt" → "Los frutos": sin la extensión, los _ como espacios y con mayúscula al principio
+function nombreDeArchivo(n) {
+  let t = limpiarTexto(String(n || '').replace(/\.[^.]*$/, '').replace(/_+/g, ' '));
+  if (t) t = t.charAt(0).toLocaleUpperCase('es') + t.slice(1);
+  return t.slice(0, 60).trim();
+}
+// Lo normal es UTF-8; si no lo es, es como lo guarda el Bloc de notas viejo (ANSI)
+function decodificar(buf) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+}
+// Un .csv (de Google Sheets o Excel: separado con , o con ;) → celdas separadas con tabulador, como al pegar
+function csvATabs(t) {
+  const muestra = t.split('\n').slice(0, 30).join('\n');
+  const sep = (muestra.match(/;/g) || []).length > (muestra.match(/,/g) || []).length ? ';' : ',';
+  const filas = [];
+  let fila = [], celda = '', comillas = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (comillas) {
+      if (c === '"') { if (t[i + 1] === '"') { celda += '"'; i++; } else comillas = false; }
+      else celda += c;
+      continue;
+    }
+    if (c === '"') comillas = true;
+    else if (c === sep) { fila.push(celda); celda = ''; }
+    else if (c === '\r') { /* nada */ }
+    else if (c === '\n') { fila.push(celda); filas.push(fila); fila = []; celda = ''; }
+    else celda += c;
+  }
+  if (celda !== '' || fila.length) { fila.push(celda); filas.push(fila); }
+  return filas.map(f => f.map(c => c.replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n');
+}
+async function leerArchivos(lista) {
+  if (!puedeEditar) return;
+  const elegidos = Array.from(lista || []);
+  if (!elegidos.length) return;
+  const archivos = [];
+  for (const f of elegidos) {
+    const a = { archivo: f.name, nombre: nombreDeArchivo(f.name), texto: '', error: null };
+    if (!SUBIR_EXT.test(f.name)) a.error = 'solo se suben archivos .txt, .csv o .tsv';
+    else if (f.size > SUBIR_MAX_BYTES) a.error = 'es muy grande (más de 2 MB)';
+    else {
+      try {
+        let t = decodificar(await f.arrayBuffer());
+        if (/\.csv$/i.test(f.name)) t = csvATabs(t);
+        a.texto = t;
+      } catch (e) { console.error(e); a.error = 'no se pudo leer'; }
+    }
+    archivos.push(a);
+  }
+  archivos.sort((x, y) => colTexto.compare(x.archivo, y.archivo));
+  S.subir = { archivos };
+  pintarSubir();
+  const m = $('f-subir');
+  if (m && m.scrollIntoView) m.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+// Un color que no tenga ninguna otra lista: primero los de siempre, después otros y, si se acaban, uno calculado
+const COLORES_MAS = ['#06d6a0', '#118ab2', '#ef476f', '#fb8500', '#8338ec', '#3a86ff', '#ff006e', '#ffbe0b', '#90be6d', '#43aa8b',
+  '#f9844a', '#c77dff', '#4cc9f0', '#e9c46a', '#e76f51', '#a8dadc', '#b5838d', '#cdb4db'];
+function hslHex(h, s, l) {
+  s /= 100; l /= 100;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return '#' + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
+function colorLibre(usados) {
+  const c = COLORES.concat(COLORES_MAS).find(x => !usados.has(x.toLowerCase()));
+  if (c) return c;
+  for (let i = 0; i < 720; i++) {
+    const x = hslHex((i * 137.508) % 360, 55 + (i % 3) * 15, 45 + (i % 4) * 8);
+    if (!usados.has(x)) return x;
+  }
+  return COLORES[0];
+}
+// Qué se va a cargar de cada archivo (sin lo que ya está igual en la lista, ni lo repetido entre archivos)
+function planSubir() {
+  const usados = new Set(S.listas.map(l => colorOk(l.color).toLowerCase()));
+  const grupos = new Map();
+  const filas = (S.subir ? S.subir.archivos : []).map(a => {
+    const r = { a, problema: null, bloquea: false, g: null, nuevos: [], iguales: 0, largos: [], salteados: [] };
+    if (a.error) { r.problema = `No se sube: ${a.error}.`; return r; }
+    const nombre = limpiarTexto(a.nombre);
+    if (!nombre) { r.problema = 'Poné el nombre de la lista.'; r.bloquea = true; return r; }
+    if (nombre.length > 60) { r.problema = 'El nombre es muy largo (hasta 60 letras).'; r.bloquea = true; return r; }
+    const leido = leerPegado(a.texto);
+    r.salteados = leido.salteados;
+    if (!leido.pares.length) { r.problema = 'No tiene ningún renglón con número y significado: no se sube.'; return r; }
+    const k = nombre.toLowerCase();
+    let g = grupos.get(k);
+    if (!g) {
+      const l = S.listas.find(x => x.nombre.toLowerCase() === k) || null;
+      g = { nombre: l ? l.nombre : nombre, lista: l, color: l ? colorOk(l.color) : null, nuevos: [], archivos: [],
+            ya: new Set((l ? S.entradas.get(l.id) || [] : []).map(e => e.numero + '|' + normalizar(e.significado))) };
+      grupos.set(k, g);
+    }
+    r.g = g;
+    leido.pares.forEach(p => {
+      if (p.significado.length > 200) { r.largos.push(p); return; }
+      const clave = p.numero + '|' + normalizar(p.significado);
+      if (g.ya.has(clave)) { r.iguales++; return; }
+      g.ya.add(clave);
+      r.nuevos.push(p);
+    });
+    g.nuevos.push(...r.nuevos);
+    g.archivos.push(a.archivo);
+    return r;
+  });
+  const todos = [...grupos.values()];
+  todos.forEach(g => { if (!g.lista && g.nuevos.length) { g.color = colorLibre(usados); usados.add(g.color.toLowerCase()); } });
+  return { filas, conAlgo: todos.filter(g => g.nuevos.length), bloquea: filas.some(r => r.bloquea) };
+}
+function pintarSubir() {
+  const cont = $('l-subir');
+  if (!cont) return;
+  if (!puedeEditar || !S.subir) { cont.innerHTML = ''; return; }
+  cont.innerHTML = `<div class="card-body" style="padding-bottom:0;"><div class="marco" id="f-subir">
+      <div class="marco-tit">📂 Subir archivos</div>
+      <div class="ayuda">Cada archivo va a la lista que se llama como el archivo (podés cambiar el nombre acá). Si ya hay una lista con ese nombre,
+        se agrega ahí sin repetir lo que ya está; si no, se crea una lista nueva, con un color que no tiene ninguna otra lista.
+        En el archivo, un renglón por número, como «32 Dinero» (o un .csv / .tsv bajado de Google Sheets). Nada se guarda hasta que tocás ➕ Agregar todo.</div>
+      ${S.subir.archivos.map((a, i) => `<div class="su-fila" data-i="${i}">
+        <div class="su-cab"><span class="su-arch">📄 ${esc(a.archivo)}</span>
+          <button class="btn-ico" title="No subir este archivo" onclick="quitarArchivo(${i})">✕</button></div>
+        ${a.error ? '' : `<div class="form-linea"><span class="form-label" style="margin:0;">Lista</span>
+          <input class="form-input su-nombre" id="su-n-${i}" maxlength="60" value="${esc(a.nombre)}" oninput="S.subir.archivos[${i}].nombre=this.value;previaSubir()"></div>`}
+        <div class="su-vista" id="su-v-${i}"></div>
+      </div>`).join('')}
+      <div class="pg-vista" id="su-total"></div>
+      <div class="botones" style="margin-top:12px;">
+        <button class="btn btn-primary btn-chico" id="btn-subir-agregar" onclick="agregarSubidos()" disabled>➕ Agregar todo</button>
+        <button class="btn btn-ghost btn-chico" id="btn-subir-cancelar" onclick="cancelarSubir()">Cancelar</button>
+      </div>
+    </div></div>`;
+  previaSubir();
+}
+function previaSubir() {
+  if (!S.subir) return;
+  const p = planSubir();
+  p.filas.forEach((r, i) => {
+    const v = $('su-v-' + i);
+    if (!v) return;
+    if (r.problema) { v.innerHTML = `<span style="color:${r.bloquea ? 'var(--red)' : 'var(--muted)'};">${esc(r.problema)}</span>`; return; }
+    const g = r.g, partes = [], otros = g.archivos.filter(x => x !== r.a.archivo);
+    partes.push(`${etiqueta({ nombre: g.nombre, color: g.color || '#f0b429' })} ${g.lista ? '<b>Ya existe:</b> se agrega ahí.' : '<b>Lista nueva.</b>'}` +
+      (otros.length ? ` <span style="color:var(--muted);">Va junto con ${otros.map(x => '«' + esc(x) + '»').join(', ')}.</span>` : ''));
+    partes.push(`<b>${plural(r.nuevos.length, 'significado nuevo', 'significados nuevos')}</b>` +
+      (r.iguales ? ` · ${plural(r.iguales, 'ya estaba igual', 'ya estaban iguales')} (en la lista o en otro archivo): no se repite${r.iguales === 1 ? '' : 'n'}.` : '.'));
+    if (r.largos.length) partes.push(`<span style="color:var(--red);">${plural(r.largos.length, 'tiene', 'tienen')} el significado muy largo (más de 200 letras): no se agrega${r.largos.length === 1 ? '' : 'n'}.</span>`);
+    if (r.salteados.length) partes.push(`<span style="color:var(--muted);">Renglones salteados (sin número y significado): ${r.salteados.length} — ${r.salteados.slice(0, 3).map(s => '«' + esc(s.slice(0, 40)) + '»').join(', ')}${r.salteados.length > 3 ? '…' : ''}</span>`);
+    v.innerHTML = partes.join('<br>') + (r.nuevos.length ? `<details><summary>Ver los números</summary><div class="columnas">${r.nuevos.slice(0, 400).map(x =>
+      `<div class="ent"><span class="ent-n">${esc(x.numero)}</span><span class="ent-t">${esc(x.significado)}</span></div>`).join('')}${r.nuevos.length > 400 ? `<div class="ayuda">… y ${r.nuevos.length - 400} más</div>` : ''}</div></details>` : '');
+  });
+  const n = p.conAlgo.reduce((s, g) => s + g.nuevos.length, 0), nuevas = p.conAlgo.filter(g => !g.lista).length;
+  const t = $('su-total'), btn = $('btn-subir-agregar');
+  if (t) t.innerHTML = p.bloquea ? '<span style="color:var(--red);">Revisá lo marcado en rojo.</span>'
+    : n ? `En total: <b>${plural(n, 'significado', 'significados')}</b> en ${plural(p.conAlgo.length, 'lista', 'listas')}${nuevas ? ` (${plural(nuevas, 'nueva', 'nuevas')})` : ''}.`
+    : 'No hay nada nuevo para agregar.';
+  if (btn) {
+    btn.disabled = p.bloquea || !n || S.ocupado;
+    btn.textContent = n && !p.bloquea ? `➕ Agregar todo: ${plural(n, 'significado', 'significados')} en ${plural(p.conAlgo.length, 'lista', 'listas')}` : '➕ Agregar todo';
+  }
+}
+function quitarArchivo(i) {
+  if (!S.subir || S.ocupado) return;
+  S.subir.archivos.splice(i, 1);
+  if (!S.subir.archivos.length) S.subir = null;
+  pintarSubir();
+}
+function cancelarSubir() {
+  if (S.ocupado) return;
+  S.subir = null;
+  pintarSubir();
+}
+async function agregarSubidos() {
+  if (!puedeEditar || !S.subir) return;
+  if (S.ocupado) { showToast('Esperá a que termine lo anterior…', 'err'); return; }
+  const p = planSubir();
+  if (p.bloquea || !p.conAlgo.length) return;
+  S.ocupado = true;
+  const btn = $('btn-subir-agregar');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Cargando…'; }
+  const DE_A = 1000;
+  let orden = S.listas.reduce((m, x) => Math.max(m, x.orden || 0), 0);
+  let agregados = 0, hechas = 0, nuevas = 0, fallo = null;
+  for (const g of p.conAlgo) {
+    let n = 0, creada = false;
+    try {
+      let id = g.lista ? g.lista.id : null;
+      if (!id) {
+        const filas = await apiCambiar('suenos_listas', 'POST', [{ agencia_id: AG(), nombre: g.nombre, color: g.color, orden: ++orden }]);
+        id = filas[0].id; creada = true; nuevas++;
+      }
+      for (let i = 0; i < g.nuevos.length; i += DE_A) {
+        const filas = await apiCambiar('suenos_entradas', 'POST', g.nuevos.slice(i, i + DE_A).map(x => ({ agencia_id: AG(), lista_id: id, numero: x.numero, significado: x.significado })));
+        n += filas.length;
+      }
+      hechas++;
+    } catch (e) { console.error(e); fallo = { e, g }; }
+    agregados += n;
+    if (n || creada) registrarActividad('Sueños', `Subió ${g.archivos.map(x => '«' + x + '»').join(', ')}: ${n} significados en ${creada ? 'la lista nueva' : 'la lista'} «${g.nombre}»`);
+    if (fallo) break;
+  }
+  try { await sincronizar(); } catch (e) { console.error(e); }
+  S.ocupado = false;
+  if (!fallo) {
+    S.subir = null;
+    showToast(`✅ Se agregaron ${plural(agregados, 'significado', 'significados')} en ${plural(hechas, 'lista', 'listas')}${nuevas ? ` (${plural(nuevas, 'nueva', 'nuevas')})` : ''}`);
+  } else {
+    showToast(`⚠️ Se cortó en «${fallo.g.nombre}»: ${textoError(fallo.e)}. Lo que se cargó quedó: tocá ➕ Agregar todo de nuevo para cargar el resto (lo que ya está no se repite).`, 'err');
+  }
+  pintar();
 }
 
 // ---- PDF de una lista (el generador de PDF se trae recién la primera vez que se usa) ----
