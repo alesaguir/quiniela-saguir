@@ -1034,13 +1034,31 @@ function idLeer(txt, conBarra) {
   if (despues === null) {
     if (antes.length === 18) return conBarra ? { error: 'al ID le faltan los 4 números de después de la barra' } : { id: antes };
     if (conBarra && antes.length === 22) return { id: antes };
-    return { error: `el ID tiene ${antes.length} números y van ${conBarra ? '22 (18 antes de la barra y 4 después)' : '18 (los de antes de la barra)'}` };
+    // La lectura entera del lector de código de barras: ID (18) + los 4 de la barra + el certificado (16)
+    if (antes.length === ID_LECTOR && /^[0-9\s]*$/.test(s)) return { id: antes.slice(0, conBarra ? 22 : 18), lector: true };
+    return { error: `el ID tiene ${antes.length} números y van ${conBarra ? '22 (18 antes de la barra y 4 después)' : '18 (los de antes de la barra)'}${antes.length > 22 ? ID_LECTOR_AVISO : ''}` };
   }
-  if (antes.length !== 18) return { error: `antes de la barra del ID van 18 números y escribiste ${antes.length}` };
+  if (antes.length !== 18) return { error: `antes de la barra del ID van 18 números y escribiste ${antes.length}${antes.length > 22 ? ID_LECTOR_AVISO : ''}` };
+  if (despues.length > 4) return { error: `después de la barra del ID van 4 números y escribiste ${despues.length}${ID_LECTOR_AVISO}` };
   if (!conBarra) return { id: antes };   // los de después de la barra no se usan
   if (despues.length !== 4) return { error: `después de la barra del ID van 4 números y escribiste ${despues.length}` };
   return { id: antes + despues };
 }
+// Lo que escribe el lector de código de barras: todo seguido, sin Enter (ID + los 4 de la barra + el certificado)
+const ID_LECTOR = 38;
+const ID_LECTOR_AVISO = ' — si lo escaneaste, leyó a medias o de más: borrá lo que quedó en la casilla y volvé a escanearlo';
+// Apenas el lector termina de escribir en una casilla del ID, queda solo el ID, separado de a 3 como en el ticket
+function idDelLector(el, conBarra) {
+  const v = String(el.value || '');
+  if (v.includes('/') || /[^0-9\s]/.test(v)) return false;
+  const d = v.replace(/\D/g, '');
+  if (d.length !== ID_LECTOR) return false;
+  el.value = idTexto(d.slice(0, conBarra ? 22 : 18));
+  return true;
+}
+// Al entrar a la casilla del ID (con el mouse o con Tab) queda todo marcado: lo que se escanea reemplaza lo que había
+function idEnfocar(el) { el.select(); el._idRecien = true; }
+function idSoltar(el) { if (el._idRecien) { el._idRecien = false; return false; } return true; }
 function idTexto(id) {
   const s = String(id || '');
   return s.slice(0, 18).replace(/(\d{3})(?=\d)/g, '$1 ') + (s.length > 18 ? '/' + s.slice(18) : '');
@@ -1057,7 +1075,7 @@ function idPintarAyuda(txt, conBarra) {
   const el = $('id-ayuda');
   if (!el) return;
   const r = idLeer(txt, conBarra);
-  if (r.vacio) { el.textContent = conBarra ? 'Van 22 números: 18 antes de la barra y 4 después.' : 'Van los 18 números de antes de la barra.'; el.style.color = 'var(--muted)'; return; }
+  if (r.vacio) { el.textContent = (conBarra ? 'Van 22 números: 18 antes de la barra y 4 después' : 'Van los 18 números de antes de la barra') + ' (o escaneá el código de barras del ticket).'; el.style.color = 'var(--muted)'; return; }
   if (r.error) { el.textContent = 'Todavía no: ' + r.error + '.'; el.style.color = 'var(--gold)'; return; }
   el.textContent = '✔ Queda así: ' + idTexto(r.id); el.style.color = 'var(--ok)';
 }
@@ -1087,7 +1105,7 @@ async function jEditarId(k) {
     texto: `${c ? c.nombre + ' · ' : ''}${t.numeros.join(' - ')} · sorteo del ${fechaCorta(fecha)}\n\nEscribí ${conBarra ? 'los 22 números de "ID TICKET" (18 antes de la barra y 4 después)' : 'los 18 números de "ID TICKET" (los de antes de la barra)'}, seguidos o con espacios. Para borrarlo, dejalo vacío.`,
     extra: '<div class="ayuda" id="id-ayuda" style="margin-top:8px;min-height:18px;"></div>' });
   const inp = $('modal-input');
-  inp.oninput = () => idPintarAyuda(inp.value, conBarra);
+  inp.oninput = () => { idDelLector(inp, conBarra); idPintarAyuda(inp.value, conBarra); };
   idPintarAyuda(inp.value, conBarra);
   const v = await p;
   inp.oninput = null;
@@ -1806,7 +1824,7 @@ function jFormularioAnotar(t) {
     const conId = t.juego === 'poceada' && idActivo();
     a.filas.forEach((f, i) => {
       const plus = JG.plus ? `<label class="chk">${esc(JG.plus.nombre)} <input class="form-input chico" id="jap-${i}" inputmode="numeric" maxlength="2" placeholder="—" value="${esc(f.plus)}" oninput="jEst().anotar.filas[${i}].plus=jSoloCifras(this, 2)"></label>` : '';
-      const id = conId ? `<label class="chk chk-ancha">🎫 ID <input class="form-input tk-txt largo" id="jai-${i}" inputmode="numeric" maxlength="40" placeholder="${idConBarra() ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(f.id || '')}" oninput="jEst().anotar.filas[${i}].id=this.value"></label>` : '';
+      const id = conId ? `<label class="chk chk-ancha">🎫 ID <input class="form-input tk-txt largo" id="jai-${i}" inputmode="numeric" maxlength="40" placeholder="${idConBarra() ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'} o escaneá" value="${esc(f.id || '')}" onfocus="idEnfocar(this)" onmouseup="return idSoltar(this)" oninput="idDelLector(this, idConBarra());jEst().anotar.filas[${i}].id=this.value"></label>` : '';
       h += varias ? `<div class="carton-fila"><span style="min-width:62px;color:var(--muted);">Ticket ${i + 1}</span>${jCasillas('anotar', i, f.nums)}${plus}${id}</div>` : jCasillas('anotar', i, f.nums) + plus + id;
     });
   }
