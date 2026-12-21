@@ -1008,7 +1008,19 @@ async function cargarBase() {
     C.fechaVigente = poceadaSorteoVigente(hoy, ahora.getHours() * 60 + ahora.getMinutes(), f => !sinNocturna.has(f),
       { suspendido: f => !!suspendidoA(f), minutoDe: f => minutoDeHora(horas[f]) }) || ultimoSorteoHasta(hoy);
   }
-  if (!C.fecha && puedeVerPoceada) C.fecha = C.fechaVigente;
+  await buscarSorteoPorId(conPoceada);
+  if (!C.fecha && puedeVerPoceada) C.fecha = C.fechaPorId || C.fechaVigente;
+}
+// ID del ticket: si hay premios por ID cargados en un sorteo que todavía no se jugó (por ejemplo, los autos de la
+// Circular 055, que van al sábado 26), el Control y 🔎 Controlar un ticket abren en ese sorteo hasta que se juegue.
+// Si no se puede saber (sin el SQL, sin conexión), abren como siempre.
+async function buscarSorteoPorId(conPoceada) {
+  C.fechaPorId = null;
+  if (!conPoceada || !C.idCfg.activo || !C.fechaVigente) return;
+  try {
+    const f = await api(`control_poceada_premios_id?agencia_id=eq.${agq()}&fecha=gt.${C.fechaVigente}&select=fecha&order=fecha.asc&limit=1`);
+    if (f && f[0] && !suspendidoA(f[0].fecha)) C.fechaPorId = f[0].fecha;
+  } catch (e) { if (!esFaltaSQL(e)) console.error(e); }
 }
 
 // Los números de la Poceada de un sorteo, como los arma el admin
@@ -1614,6 +1626,7 @@ async function guardarPremioId() {
     if (C.d && C.d.fecha === fecha) {
       C.d.premios = (C.d.premios || []).filter(p => p.id !== filas[0].id).concat(filas).sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
     }
+    if (C.fechaVigente && fecha > C.fechaVigente && !suspendidoA(fecha) && (!C.fechaPorId || fecha < C.fechaPorId)) C.fechaPorId = fecha;
     registrarActividad('Control Poceada', `${f.editando ? 'Corrigió' : 'Cargó'} el premio por ID "${premio}" (${fechaCorta(f.dia)}) del sorteo del ${fechaCorta(fecha)}: ID ${idTexto(r.id)}`);
     showToast(`✅ Premio por ID guardado: ${premio} · ${fechaCorta(f.dia)}`);
     // Para cargar el siguiente: el mismo premio, el día siguiente y el ID vacío
@@ -1645,14 +1658,23 @@ async function borrarPremioId(id) {
 // 🔎 CONTROLAR UN TICKET — cualquier ticket de la Poceada (no hace falta que esté en Fijas). No se guarda nada.
 // Con el permiso "Controlar un ticket" (aparte del de Control) o el Superadmin.
 // =====================
-const TK = { fecha: null, d: null, error: null, token: 0, nums: ['', '', '', '', ''], id: '', ultimo: null,
+const TK = { fecha: null, auto: false, rafaga: null, esperaEscaneo: null, d: null, error: null, token: 0, nums: ['', '', '', '', ''], id: '', ultimo: null,
              nombre: '', lista: [] };   // la imagen para WhatsApp: el nombre y los tickets controlados (de un sorteo)
+// El sorteo con que abre: el de los autos por ID (si hay uno sin jugar) o el último. "auto": no lo eligió la persona,
+// así que si después se carga un auto, pasa a ese sorteo (si no está a mitad de una imagen).
+function tSorteoInicial() { return C.fechaPorId || C.fechaVigente || ultimoSorteoHasta(fISO(new Date())); }
+function tVolverAlInicial() {
+  if (!TK.fecha) { TK.fecha = tSorteoInicial(); TK.auto = true; return; }
+  if (TK.auto && !TK.lista.length && !TK.ultimo && TK.fecha !== tSorteoInicial()) TK.fecha = tSorteoInicial();
+}
+// Antes del sorteo, con premios por ID cargados: se controla el ID (el cursor empieza ahí)
+const tSoloId = () => !!(idActivo() && TK.d && !TK.d.suspendido && !TK.error && !tListos() && (TK.d.premios || []).length);
 async function tAbrir() {
-  if (!TK.fecha) TK.fecha = C.fechaVigente || ultimoSorteoHasta(fISO(new Date()));
+  tVolverAlInicial();
   tPintarCasillas();
   tPintarSorteo(); tPintarResultado(); tPintarLista();
   if (!TK.d || TK.d.fecha !== TK.fecha) await tCargar(TK.fecha);
-  const el = $('t-n-0'); if (el && C.juego === 'ticket') el.focus();
+  if (C.juego === 'ticket') tSaltar(tSoloId() ? 5 : 0);
 }
 async function tCargar(fecha) {
   // Un sorteo por imagen: si se cambia de sorteo, la lista de la imagen (y el último ticket) empiezan de nuevo
@@ -1683,13 +1705,15 @@ async function tCargar(fecha) {
 }
 async function tActualizar() {
   try { await cargarBase(); } catch (e) { showToast('❌ No se pudo actualizar: ' + textoError(e), 'err'); return; }
+  tVolverAlInicial();
   tPintarCasillas();
   await tCargar(TK.fecha);
   if (!TK.error) showToast('✅ Datos actualizados');
 }
-function tMover(paso) { tCargar(sorteoDesde(TK.fecha, paso)); }
+function tMover(paso) { TK.auto = false; tCargar(sorteoDesde(TK.fecha, paso)); }
 function tElegirFecha(v) {
   if (!v) { $('t-fecha').value = TK.fecha; return; }
+  TK.auto = false;
   if (esDiaPoceada(v)) { tCargar(v); return; }
   const f = sorteoDesde(v, -1);
   showToast(`Ese día no hay Poceada (es ${NOMBRE_DIA[diaSemana(v)].toLowerCase()}): te muestro el sorteo del ${fechaCorta(f)}`);
@@ -1706,7 +1730,7 @@ function tPintarSorteo() {
   if (!d) { est.innerHTML = '<div class="ayuda">Cargando…</div>'; return; }
   if (d.suspendido) {
     est.innerHTML = `<div class="aviso aviso-oro">⏸️ <b>Sorteo suspendido</b>: pasó al del ${esc(fechaLarga(d.suspendido).toLowerCase())}. Los tickets de este sorteo se controlan allá.
-      <div style="margin-top:8px;"><button class="btn btn-primary btn-chico" onclick="tCargar('${d.suspendido}')">Ir al sorteo del ${esc(fechaCorta(d.suspendido))} ▶</button></div></div>`;
+      <div style="margin-top:8px;"><button class="btn btn-primary btn-chico" onclick="TK.auto=false;tCargar('${d.suspendido}')">Ir al sorteo del ${esc(fechaCorta(d.suspendido))} ▶</button></div></div>`;
     return;
   }
   const p = d.poc, nro = d.fila && d.fila.numero_sorteo ? ` · Sorteo N° ${esc(d.fila.numero_sorteo)}` : '';
@@ -1715,6 +1739,10 @@ function tPintarSorteo() {
     est.innerHTML = `<div class="aviso aviso-verde">✅ Números de la Poceada${nro}${TK.ultimo && TK.ultimo.numeros ? ' — en verde, los que acertó el último ticket' : ''}.</div>`;
     const ac = new Set(TK.ultimo && TK.ultimo.numeros ? TK.ultimo.numeros : []);
     bol.innerHTML = p.numeros.map(n => `<div class="bolilla${ac.has(n) ? ' acierto' : ''}">${n}</div>`).join('');
+  } else if (!p.calc.cargada && tSoloId()) {
+    const pr = d.premios;
+    est.innerHTML = `<div class="aviso aviso-oro">⏳ Todavía no están los números de la Poceada de este sorteo${nro}: los números se controlan después del sorteo.
+      <div style="margin-top:6px;">🚗 <b>El ID ya se controla</b>: ${pr.length === 1 ? 'hay 1 premio por ID cargado' : `hay ${pr.length} premios por ID cargados`} (${esc(unirY(pr.map(x => `${x.premio} del ${diaPremio(x.dia)}`)))}). Escaneá el ID del ticket y tocá Enter.</div></div>`;
   } else if (!p.calc.cargada) est.innerHTML = `<div class="aviso aviso-oro">⏳ Todavía no están los números de la Poceada de este sorteo${nro}. Cuando se carguen en el admin, aparecen acá (tocá 🔄 Actualizar).</div>`;
   else est.innerHTML = '<div class="aviso aviso-oro">⚠️ Hay números repetidos en la Chaqueña y falta completarlos en el admin. Hasta entonces no se pueden controlar los tickets.</div>';
 }
@@ -1724,7 +1752,7 @@ function tPintarCasillas() {
   if (conId) {
     const a = idAyudaTexto(TK.id);
     h += `<div style="margin-top:14px;"><label class="form-label">🎫 ID del ticket <small>(para ver si ganó un premio por ID; si no, dejalo vacío)</small></label>
-      <input class="form-input" id="t-id" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="${C.idCfg.con_barra ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(TK.id)}" onfocus="idEnfocar(this)" onmouseup="return idSoltar(this)" oninput="tId(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();tControlar();}">
+      <input class="form-input" id="t-id" inputmode="numeric" autocomplete="off" maxlength="40" placeholder="${C.idCfg.con_barra ? 'los 22 números (18 antes de la barra y 4 después)' : 'los 18 números de antes de la barra'}" value="${esc(TK.id)}" onfocus="idEnfocar(this)" onmouseup="return idSoltar(this)" oninput="tId(this)" onkeydown="tTeclaId(event)">
       <div class="ayuda" id="t-id-ayuda" style="color:${a.color};margin-top:4px;">${esc(a.txt)}</div></div>`;
   }
   $('t-casillas').innerHTML = h;
@@ -1750,12 +1778,57 @@ function tNum(i, el) {
   }
   tSaltar(TK.nums[j - 1].length === 2 ? j : j - 1);
 }
+// El lector de código de barras escribe muy rápido (pocos milisegundos entre número y número); una persona, no.
+// Una "ráfaga" son números seguidos así de rápido: si empieza en las casillas y entre las casillas y el ID suman la
+// lectura entera (38 números), es un escaneo que cayó en las casillas: se pasa entero al ID y las casillas vuelven
+// a como estaban. Escrito a mano, eso no puede pasar (no llegan a 38).
+const RAFAGA_MS = 120;
+function tRafaga(ev, i) {
+  if (!/^[0-9]$/.test(ev.key) || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  const ahora = performance.now(), r = TK.rafaga;
+  if (r && ahora - r.ultimo <= RAFAGA_MS) { r.ultimo = ahora; return; }
+  // Empieza una ráfaga nueva (solo en las casillas de los números)
+  TK.rafaga = i < 5 ? { desde: i, antes: TK.nums.slice(), ultimo: ahora } : null;
+}
+function tTeclaId(ev) {
+  if (ev.key === 'Enter') {
+    ev.preventDefault();
+    if (TK.esperaEscaneo) { clearTimeout(TK.esperaEscaneo.t); tPasarEscaneo(TK.esperaEscaneo); }   // (si el lector manda Enter al final)
+    tControlar();
+    return;
+  }
+  tRafaga(ev, 5);
+}
+// En la casilla del ID: ¿puede ser la cola de un escaneo que empezó en las casillas de los números? (entre las
+// casillas y el ID suman 38). Se decide cuando el lector termina (150 ms sin números nuevos): si siguió escribiendo
+// en el ID, era un escaneo en el ID (y se queda solo el ID, como siempre).
+function tPosibleEscaneo(el) {
+  const r = TK.rafaga;
+  if (!r || performance.now() - r.ultimo > RAFAGA_MS || !/^[0-9]+$/.test(el.value)) return null;
+  const todo = TK.nums.slice(r.desde).join('') + el.value;
+  return todo.length === ID_LECTOR && /^[0-9]+$/.test(todo) ? { r, todo, valor: el.value, el } : null;
+}
+function tPasarEscaneo(e) {
+  TK.esperaEscaneo = null;
+  if (TK.rafaga !== e.r || !e.el.isConnected || e.el.value !== e.valor) return;
+  TK.nums = e.r.antes.slice();
+  TK.id = idTexto(e.todo.slice(0, C.idCfg.con_barra ? 22 : 18));
+  TK.rafaga = null;
+  tPintarCasillas();
+  tSaltar(5);
+  showToast('📟 El escaneo cayó en las casillas de los números: lo pasé al ID');
+}
 function tTecla(ev, i) {
+  tRafaga(ev, i);
   if (ev.key === 'Enter') { ev.preventDefault(); tControlar(); return; }
   if (ev.key === 'Backspace' && !ev.target.value && i > 0) { ev.preventDefault(); const el = $('t-n-' + (i - 1)); el.focus(); el.select(); }
 }
 function tId(el) {
-  idDelLector(el, C.idCfg.con_barra);   // escaneado: queda solo el ID
+  if (TK.esperaEscaneo) { clearTimeout(TK.esperaEscaneo.t); TK.esperaEscaneo = null; }
+  if (!idDelLector(el, C.idCfg.con_barra)) {   // escaneado en el ID: queda solo el ID
+    const e = tPosibleEscaneo(el);             // ¿o empezó en las casillas de los números?
+    if (e) { e.t = setTimeout(() => tPasarEscaneo(e), 150); TK.esperaEscaneo = e; }
+  }
   TK.id = el.value;
   const a = idAyudaTexto(TK.id), ay = $('t-id-ayuda');
   if (ay) { ay.textContent = a.txt; ay.style.color = a.color; }
@@ -1838,9 +1911,9 @@ async function tImagen() {
   await generarImagenes([r.D]);
 }
 function tOtro() {
-  TK.nums = ['', '', '', '', '']; TK.id = '';
+  TK.nums = ['', '', '', '', '']; TK.id = ''; TK.rafaga = null;
   tPintarCasillas();
-  tSaltar(0);
+  tSaltar(tSoloId() ? 5 : 0);
 }
 function tControlar() {
   if (TK.error) { showToast('⚠️ No se pudieron traer los datos de este sorteo: tocá 🔄 Actualizar', 'err'); return; }
@@ -1862,13 +1935,13 @@ function tControlar() {
   if (numeros) tSumar(numeros, TK.ultimo.id);   // a la imagen (solo con el ID, sin números, no se suma)
   tPintarSorteo(); tPintarResultado(); tPintarLista(); programarVista();
   // Listo para el ticket siguiente
-  TK.nums = ['', '', '', '', '']; TK.id = '';
+  TK.nums = ['', '', '', '', '']; TK.id = ''; TK.rafaga = null;
   tPintarCasillas();
-  tSaltar(0);
+  tSaltar(tSoloId() ? 5 : 0);
 }
 function tPintarResultado() {
   const cont = $('t-resultado'), u = TK.ultimo, d = TK.d;
-  if (!u) { cont.innerHTML = '<div class="ayuda">Escribí los números del ticket y tocá Enter (o 🔎 Controlar).</div>'; return; }
+  if (!u) { cont.innerHTML = `<div class="ayuda">${tSoloId() ? 'Escaneá (o escribí) el ID del ticket y tocá Enter: los números se controlan después del sorteo.' : 'Escribí los números del ticket y tocá Enter (o 🔎 Controlar).'}</div>`; return; }
   if (!d) { cont.innerHTML = '<div class="ayuda">Cargando…</div>'; return; }
   const hora = `${String(u.hora.getHours()).padStart(2, '0')}:${String(u.hora.getMinutes()).padStart(2, '0')}`;
   let h = `<div class="ayuda" style="margin-bottom:6px;">Ticket controlado a las ${hora}, con el sorteo del ${esc(fechaLarga(TK.fecha).toLowerCase())}:</div>`;
