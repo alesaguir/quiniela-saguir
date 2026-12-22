@@ -657,24 +657,43 @@ async function registrarActividad(accion, detalle) {
 // =====================
 async function initApp() {
   document.getElementById('mov-fecha').value = fechaLocalISO(new Date());
-  await cargarSubagencias();
-  actualizarTiposSegunAgencia();
-  await cargarJuegosStockConfig();
+  // Todo lo que no depende de otra cosa se pide a la vez (antes, una consulta detrás de la otra)
+  const movs = todosLosMovimientos();
+  await Promise.all([
+    cargarSubagencias().then(() => actualizarTiposSegunAgencia()),   // (esto ya trae el historial de esa agencia)
+    cargarJuegosStockConfig(), cargarConfigColumnasResumen(), cargarControlCarga()
+  ]);
+  if (!usuarioActual) return;
   recalcularCantidad();
-  actualizarStockEnMano();
-  await cargarConfigColumnasResumen();
-  await Promise.all([cargarResumen(), cargarHistorial(), cargarControlCarga(), cargarJuegosHistorialFiltro()]);
+  if (!document.getElementById('historial-filtro-agencia').value) cargarHistorial();   // (si no hay subagencias)
+  await Promise.all([actualizarStockEnMano(movs), cargarResumen(movs), cargarJuegosHistorialFiltro(movs)]);
 }
+
+// Supabase entrega como mucho 1.000 renglones por consulta y no avisa que cortó: con más de 1.000 movimientos, el
+// stock y el resumen darían mal. Esto los trae TODOS: la base dice cuántos hay en total y se piden tandas hasta
+// tenerlos (con menos de 1.000 es una sola consulta).
+const TANDA_FILAS = 1000;
+async function traerMovimientos(columnas, filtros = [], orden = 'creado_en.asc,id.asc') {
+  const todo = [];
+  for (;;) {
+    const q = [`select=${columnas}`, ...filtros, `order=${orden}`, `limit=${TANDA_FILAS}`, `offset=${todo.length}`].join('&');
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/movimientos_stock?${q}`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Prefer': 'count=exact' } });
+    const parte = res.ok ? await res.json() : null, total = parseInt((res.headers.get('content-range') || '').split('/')[1], 10);
+    if (!Array.isArray(parte)) throw new Error(`No se pudieron traer los movimientos (HTTP ${res.status})`);
+    for (const m of parte) todo.push(m);
+    if (parte.length === 0 || (Number.isFinite(total) ? todo.length >= total : parte.length < TANDA_FILAS)) return todo;
+  }
+}
+// Todo lo que usan juntos el stock en mano, el resumen y el filtro de juegos: así se trae una sola vez
+const COLS_MOVS = 'agencia_id,juego,tipo,numero_desde,numero_hasta,cantidad,automatica';
+const todosLosMovimientos = () => { const p = traerMovimientos(COLS_MOVS); p.catch(() => {}); return p; };
 
 // Alimenta el filtro de juego del historial con todos los juegos que
 // alguna vez tuvieron movimientos (activos o no), no solo los activos.
-async function cargarJuegosHistorialFiltro() {
+async function cargarJuegosHistorialFiltro(movs = todosLosMovimientos()) {
   try {
-    const res = await fetchConRenovacion(
-      `${SUPABASE_URL}/rest/v1/movimientos_stock?select=juego`,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } }
-    );
-    const data = await res.json() || [];
+    const data = await movs;
     const juegos = [...new Set(data.map(r => r.juego))].sort();
     document.getElementById('historial-filtro-juego').innerHTML =
       '<option value="">Todos los juegos</option>' + juegos.map(j => `<option value="${escH(j)}">${escH(j)}</option>`).join('');
@@ -721,12 +740,7 @@ async function borrarMasivo() {
       (desde && hasta ? ` entre ${desde} y ${hasta}` : desde ? ` desde ${desde}` : hasta ? ` hasta ${hasta}` : '');
 
   try {
-    const resCount = await fetchConRenovacion(
-      `${SUPABASE_URL}/rest/v1/movimientos_stock${query}${query ? '&' : '?'}select=id`,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } }
-    );
-    const filas = await resCount.json() || [];
-    const cantidad = filas.length;
+    const cantidad = (await traerMovimientos('id', params, 'id.asc')).length;
 
     if (cantidad === 0) {
       showToast('No hay movimientos que coincidan con eso', 'err');
@@ -752,7 +766,8 @@ async function borrarMasivo() {
       document.getElementById('borrar-hasta').disabled = false;
       document.getElementById('borrar-desde').value = '';
       document.getElementById('borrar-hasta').value = '';
-      await Promise.all([cargarResumen(), cargarHistorial(), cargarJuegosHistorialFiltro(), actualizarStockEnMano(), actualizarResumenAgenciaHistorial()]);
+      const movs = todosLosMovimientos();
+      await Promise.all([cargarResumen(movs), cargarHistorial(movs), cargarJuegosHistorialFiltro(movs), actualizarStockEnMano(movs)]);
     } else {
       const errData = await resDelete.json().catch(() => ({}));
       showToast(errData?.message || `Error al borrar (HTTP ${resDelete.status})`, 'err');
@@ -838,13 +853,13 @@ async function cargarSubagencias() {
     const filtroHist = document.getElementById('historial-filtro-agencia');
     const exportSel = document.getElementById('export-agencia-sel');
     sel.innerHTML = subagenciasCache.map(a =>
-      `<option value="${a.agencia_id}">${a.agencia_id}${a.agencia_id==='670-00' ? ' — Agencia Principal' : (a.nombre_titular ? ' — '+a.nombre_titular : '')}</option>`
+      `<option value="${escH(a.agencia_id)}">${escH(a.agencia_id)}${a.agencia_id==='670-00' ? ' — Agencia Principal' : (a.nombre_titular ? ' — '+escH(a.nombre_titular) : '')}</option>`
     ).join('');
     filtroHist.innerHTML = '<option value="">Todas las agencias</option>' + subagenciasCache.map(a =>
-      `<option value="${a.agencia_id}">${a.agencia_id}${a.agencia_id==='670-00' ? ' — Agencia Principal' : (a.nombre_titular ? ' — '+a.nombre_titular : '')}</option>`
+      `<option value="${escH(a.agencia_id)}">${escH(a.agencia_id)}${a.agencia_id==='670-00' ? ' — Agencia Principal' : (a.nombre_titular ? ' — '+escH(a.nombre_titular) : '')}</option>`
     ).join('');
     exportSel.innerHTML = subagenciasCache.map(a =>
-      `<option value="${a.agencia_id}">${a.agencia_id}${a.agencia_id==='670-00' ? ' — Agencia Principal' : (a.nombre_titular ? ' — '+a.nombre_titular : '')}</option>`
+      `<option value="${escH(a.agencia_id)}">${escH(a.agencia_id)}${a.agencia_id==='670-00' ? ' — Agencia Principal' : (a.nombre_titular ? ' — '+escH(a.nombre_titular) : '')}</option>`
     ).join('');
   } catch(e) {
     console.error(e);
@@ -1116,8 +1131,10 @@ function formatearRangosCompactos(numeros) {
 // devolución para saber qué rango es válido devolver.
 let tokenStockEnMano = 0;
 let historialCache = [];
+let tokenHistorial = 0;
+let tokenResumenAgencia = 0;
 let editandoMovimientoId = null;
-async function actualizarStockEnMano() {
+async function actualizarStockEnMano(todos = null) {
   const cont = document.getElementById('stock-en-mano');
   const agencia = document.getElementById('mov-agencia').value;
   const juego = document.getElementById('mov-juego').value;
@@ -1127,11 +1144,8 @@ async function actualizarStockEnMano() {
   const miToken = ++tokenStockEnMano;
   cont.textContent = 'Consultando stock en mano...';
   try {
-    const res = await fetchConRenovacion(
-      `${SUPABASE_URL}/rest/v1/movimientos_stock?agencia_id=eq.${agencia}&juego=eq.${encodeURIComponent(juego)}&select=tipo,numero_desde,numero_hasta&order=creado_en.asc`,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } }
-    );
-    const movs = await res.json() || [];
+    const movs = todos ? (await todos).filter(m => m.agencia_id === agencia && m.juego === juego)
+      : await traerMovimientos('tipo,numero_desde,numero_hasta', [`agencia_id=eq.${agencia}`, `juego=eq.${encodeURIComponent(juego)}`]);
     if (miToken !== tokenStockEnMano) return; // llegó tarde, ya cambiaron agencia/juego
 
     const enMano = new Set();
@@ -1237,7 +1251,8 @@ async function guardarMovimiento() {
       document.getElementById('mov-obs').value = '';
       recalcularCantidad();
       await cargarJuegosStockConfig();
-      await Promise.all([cargarResumen(), cargarHistorial(), actualizarStockEnMano()]);
+      const movs = todosLosMovimientos();
+      await Promise.all([cargarResumen(movs), cargarHistorial(movs), actualizarStockEnMano(movs)]);
     } else {
       const errData = await res.json().catch(()=>({}));
       errBox.textContent = errData?.message || `Error al ${editando ? 'corregir' : 'guardar'} el movimiento.`;
@@ -1255,14 +1270,10 @@ async function guardarMovimiento() {
 // =====================
 // RESUMEN POR AGENCIA + JUEGO
 // =====================
-async function cargarResumen() {
+async function cargarResumen(movs = todosLosMovimientos()) {
   const cont = document.getElementById('tabla-resumen');
   try {
-    const res = await fetchConRenovacion(
-      `${SUPABASE_URL}/rest/v1/movimientos_stock?select=agencia_id,juego,tipo,cantidad,automatica`,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } }
-    );
-    const data = await res.json() || [];
+    const data = await movs;
 
     if (data.length === 0) {
       cont.innerHTML = '<div style="padding:20px;color:var(--muted);">Todavía no hay movimientos cargados.</div>';
@@ -1351,32 +1362,42 @@ async function borrarMovimiento(id) {
     if (res.ok) {
       showToast('🗑 Movimiento borrado', 'ok');
       registrarActividad('Movimiento de stock', `${usuarioActual.nombre} borró el movimiento ${id}`);
-      await Promise.all([cargarResumen(), cargarHistorial()]);
+      const movs = todosLosMovimientos();
+      await Promise.all([cargarResumen(movs), cargarHistorial(movs), actualizarStockEnMano(movs)]);
     } else {
       showToast('Error al borrar', 'err');
     }
   } catch(e) { showToast('Error de conexión', 'err'); }
 }
 
-async function cargarHistorial() {
+async function cargarHistorial(todos = null) {
   const cont = document.getElementById('lista-historial');
   const filtroAgencia = document.getElementById('historial-filtro-agencia').value;
   const filtroJuego = document.getElementById('historial-filtro-juego').value;
   const filtroDesde = document.getElementById('historial-filtro-desde').value;
   const filtroHasta = document.getElementById('historial-filtro-hasta').value;
-  actualizarResumenAgenciaHistorial();
+  const miToken = ++tokenHistorial;
+  actualizarResumenAgenciaHistorial(todos);
   try {
     // Con cualquier filtro puesto no tiene sentido el límite de 100 pensado
     // para la vista general sin filtrar — ahí sí queremos ver todo lo que caiga.
     const hayFiltro = filtroAgencia || filtroJuego || filtroDesde || filtroHasta;
-    const limite = hayFiltro ? 1000 : 100;
-    let url = `${SUPABASE_URL}/rest/v1/movimientos_stock?select=id,agencia_id,juego,tipo,numero_desde,numero_hasta,cantidad,fecha,observacion,creado_en,automatica&order=creado_en.desc&limit=${limite}`;
-    if (filtroAgencia) url += `&agencia_id=eq.${filtroAgencia}`;
-    if (filtroJuego) url += `&juego=eq.${encodeURIComponent(filtroJuego)}`;
-    if (filtroDesde) url += `&fecha=gte.${filtroDesde}`;
-    if (filtroHasta) url += `&fecha=lte.${filtroHasta}`;
-    const res = await fetchConRenovacion(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
-    const data = await res.json() || [];
+    const COLS = 'id,agencia_id,juego,tipo,numero_desde,numero_hasta,cantidad,fecha,observacion,creado_en,automatica';
+    let data;
+    if (hayFiltro) {
+      const filtros = [];
+      if (filtroAgencia) filtros.push(`agencia_id=eq.${filtroAgencia}`);
+      if (filtroJuego) filtros.push(`juego=eq.${encodeURIComponent(filtroJuego)}`);
+      if (filtroDesde) filtros.push(`fecha=gte.${filtroDesde}`);
+      if (filtroHasta) filtros.push(`fecha=lte.${filtroHasta}`);
+      data = await traerMovimientos(COLS, filtros, 'creado_en.desc,id.desc');
+    } else {
+      const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/movimientos_stock?select=${COLS}&order=creado_en.desc,id.desc&limit=100`,
+        { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
+      data = res.ok ? await res.json() : null;
+      if (!Array.isArray(data)) throw new Error('HTTP ' + res.status);
+    }
+    if (miToken !== tokenHistorial) return; // llegó tarde: ya se eligió otra agencia, juego o fecha
 
     if (data.length === 0) {
       cont.innerHTML = '<div style="color:var(--muted);">Sin movimientos para mostrar.</div>';
@@ -1412,7 +1433,7 @@ async function cargarHistorial() {
     }).join('');
   } catch(e) {
     console.error(e);
-    cont.innerHTML = '<div style="color:var(--red);">Error al cargar el historial.</div>';
+    if (miToken === tokenHistorial) cont.innerHTML = '<div style="color:var(--red);">Error al cargar el historial.</div>';
   }
 }
 
@@ -1426,18 +1447,18 @@ async function cargarHistorial() {
 // abajo en "Resumen por agencia y juego" — pero solo de la agencia elegida en
 // el filtro, para tener el panorama a mano sin bajar a buscarla en la tabla
 // grande. Si el filtro está en "Todas las agencias", no muestra nada acá.
-async function actualizarResumenAgenciaHistorial() {
+async function actualizarResumenAgenciaHistorial(todos = null) {
   const cont = document.getElementById('resumen-agencia-historial');
   if (!cont) return;
+  const miToken = ++tokenResumenAgencia;
   const agencia = document.getElementById('historial-filtro-agencia').value;
   if (!agencia) { cont.innerHTML = ''; return; }
 
   try {
-    let url = `${SUPABASE_URL}/rest/v1/movimientos_stock?agencia_id=eq.${agencia}&select=agencia_id,juego,tipo,cantidad,automatica`;
     const juegoFiltro = document.getElementById('historial-filtro-juego').value;
-    if (juegoFiltro) url += `&juego=eq.${encodeURIComponent(juegoFiltro)}`;
-    const res = await fetchConRenovacion(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
-    const data = await res.json() || [];
+    const data = todos ? (await todos).filter(m => m.agencia_id === agencia && (!juegoFiltro || m.juego === juegoFiltro))
+      : await traerMovimientos('agencia_id,juego,tipo,cantidad,automatica', [`agencia_id=eq.${agencia}`].concat(juegoFiltro ? [`juego=eq.${encodeURIComponent(juegoFiltro)}`] : []));
+    if (miToken !== tokenResumenAgencia) return;
 
     if (data.length === 0) {
       cont.innerHTML = '<div style="padding:12px 16px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--border);">Esta agencia todavía no tiene movimientos cargados.</div>';
@@ -1628,11 +1649,10 @@ async function exportarPDFSubagencia() {
   const incluirDetalle = document.getElementById('export-incluir-detalle').checked;
 
   try {
-    let url = `${SUPABASE_URL}/rest/v1/movimientos_stock?agencia_id=eq.${agenciaId}&select=agencia_id,juego,tipo,numero_desde,numero_hasta,cantidad,fecha,observacion,automatica&order=fecha.asc`;
-    if (desde) url += `&fecha=gte.${desde}`;
-    if (hasta) url += `&fecha=lte.${hasta}`;
-    const res = await fetchConRenovacion(url, { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
-    const movs = await res.json() || [];
+    const filtros = [`agencia_id=eq.${agenciaId}`];
+    if (desde) filtros.push(`fecha=gte.${desde}`);
+    if (hasta) filtros.push(`fecha=lte.${hasta}`);
+    const movs = await traerMovimientos('agencia_id,juego,tipo,numero_desde,numero_hasta,cantidad,fecha,observacion,automatica', filtros, 'fecha.asc,id.asc');
 
     if (movs.length === 0) { showToast('No hay movimientos para esa selección', 'err'); return; }
 
@@ -1677,11 +1697,7 @@ async function exportarPDFSubagencia() {
 async function exportarPDFConsolidado() {
   const incluirTotalesSeparados = document.getElementById('export-totales-separados').checked;
   try {
-    const res = await fetchConRenovacion(
-      `${SUPABASE_URL}/rest/v1/movimientos_stock?select=agencia_id,juego,tipo,numero_desde,numero_hasta,cantidad,fecha,observacion,automatica&order=agencia_id.asc,fecha.asc`,
-      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } }
-    );
-    const movs = await res.json() || [];
+    const movs = await traerMovimientos('agencia_id,juego,tipo,numero_desde,numero_hasta,cantidad,fecha,observacion,automatica', [], 'agencia_id.asc,fecha.asc,id.asc');
     if (movs.length === 0) { showToast('No hay movimientos cargados todavía', 'err'); return; }
 
     const resumen = agruparResumenDeMovs(movs);
