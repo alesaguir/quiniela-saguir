@@ -628,13 +628,14 @@ async function registrarActividad(accion, detalle) {
 }
 
 // Llamada a la base. Si falla, tira un error con el mensaje de Supabase.
-async function api(ruta, { method = 'GET', body, prefer } = {}) {
+async function api(ruta, { method = 'GET', body, prefer, cuenta } = {}) {
   const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (prefer) headers['Prefer'] = prefer;
   const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
     method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
   });
+  if (cuenta) cuenta.total = parseInt((res.headers.get('content-range') || '').split('/')[1], 10);
   const txt = await res.text();
   let data = null;
   if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
@@ -645,6 +646,20 @@ async function api(ruta, { method = 'GET', body, prefer } = {}) {
     throw err;
   }
   return data;
+}
+// Supabase entrega como mucho 1.000 renglones por consulta y no avisa que cortó. Esto los trae TODOS: la base dice
+// cuántos hay en total y se piden tandas hasta tenerlos (con menos de 1.000, lo de siempre, es una sola consulta).
+// "ruta" tiene que tener un orden que no se repita (el id).
+const TANDA_FILAS = 1000;
+async function apiTodo(ruta) {
+  const todo = [];
+  for (;;) {
+    const cuenta = {};
+    const parte = await api(`${ruta}&limit=${TANDA_FILAS}&offset=${todo.length}`, { prefer: 'count=exact', cuenta });
+    if (!Array.isArray(parte) || parte.length === 0) return todo;
+    for (const f of parte) todo.push(f);
+    if (Number.isFinite(cuenta.total) ? todo.length >= cuenta.total : parte.length < TANDA_FILAS) return todo;
+  }
 }
 // Cambios: se pide que devuelva lo que cambió, para saber si de verdad se guardó
 async function apiCambiar(ruta, method, body, combinar = false) {
@@ -876,9 +891,9 @@ const jOrdenar = (a, b) => (a._poc ? 0 : 1) - (b._poc ? 0 : 1) || a.id - b.id;
 async function jCargarSueltos(d1, d2) {
   const ses = J.sesion;
   const [filas, ids] = await Promise.all([
-    api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=gte.${d1}&fecha=lte.${d2}&select=${COLS_POCEADA}&order=id.asc`),
+    apiTodo(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=gte.${d1}&fecha=lte.${d2}&select=${COLS_POCEADA}&order=id.asc`),
     // El ID de los tickets (solo si está prendido; si todavía no se corrió su SQL, no hay ninguno)
-    idActivo() ? api(`control_poceada_ids?agencia_id=eq.${agq()}&fecha=gte.${d1}&fecha=lte.${d2}&select=fecha,ticket_id,id_ticket,actualizado_por`)
+    idActivo() ? apiTodo(`control_poceada_ids?agencia_id=eq.${agq()}&fecha=gte.${d1}&fecha=lte.${d2}&select=fecha,ticket_id,id_ticket,actualizado_por&order=fecha.asc,ticket_id.asc`)
       .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([])
   ]);
   if (ses !== J.sesion) return false;
@@ -935,11 +950,11 @@ async function jCargar() {
     const hoyCarga = fISO(new Date());
     const [jue, cli, jug, pre, pfi, sus, cfg, spo, noc, idc] = await Promise.all([
       api('control_juegos?select=*&order=orden.asc,id.asc'),
-      api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`),
-      api(`control_juegos_jugadas?agencia_id=eq.${agq()}&select=${COLS_JUGADAS}&order=id.asc`),
+      apiTodo(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`),
+      apiTodo(`control_juegos_jugadas?agencia_id=eq.${agq()}&select=${COLS_JUGADAS}&order=id.asc`),
       api(`control_juegos_precios?agencia_id=eq.${agq()}&select=*`),
-      api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=${COLS_POCEADA}&order=id.asc`),
-      opcional(api(`control_suspensiones?agencia_id=eq.${agq()}&select=id,cliente_id,tabla,jugada_id,desde,hasta&order=desde.asc,id.asc`)),
+      apiTodo(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=${COLS_POCEADA}&order=id.asc`),
+      opcional(apiTodo(`control_suspensiones?agencia_id=eq.${agq()}&select=id,cliente_id,tabla,jugada_id,desde,hasta&order=desde.asc,id.asc`)),
       opcional(api(`control_fijas_config?agencia_id=eq.${agq()}&select=nueva`)),
       // Sorteos de la Poceada suspendidos (si todavía no se corrió su SQL, no hay ninguno)
       opcional(api(`poceada_suspendidos?fecha=gte.${sumarDias(hoyCarga, -400)}&select=fecha,pasa_a&order=fecha.asc`)),
@@ -988,7 +1003,7 @@ async function jCargarTickets(fecha) {
   const ses = J.sesion;
   J.ticketsCargando[fecha] = true;
   try {
-    const filas = await api(`control_juegos_tickets?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=*`);
+    const filas = await apiTodo(`control_juegos_tickets?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=*&order=jugada_id.asc,orden.asc`);
     if (ses !== J.sesion) return;
     J.tickets[fecha] = filas || [];
     delete J.ticketsError[fecha];
