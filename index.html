@@ -405,16 +405,32 @@ const LABELS_SORTEO = { previa:'PREVIA', primera:'PRIMERA', matutina:'MATUTINA',
 // desaparecer los números justo en los momentos de más uso del día.
 async function consultarSupabase(ruta) {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    return await pedirConLimite(`${SUPABASE_URL}/rest/v1/${ruta}`, {
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+    }, async res => {
+      if (!res.ok) { console.error('Supabase respondió con error', res.status, ruta); return null; }
+      const cuerpo = await res.json();
+      return Array.isArray(cuerpo) ? cuerpo : null;
     });
-    if (!res.ok) { console.error('Supabase respondió con error', res.status, ruta); return null; }
-    const cuerpo = await res.json();
-    return Array.isArray(cuerpo) ? cuerpo : null;
   } catch(e) {
     console.error('Error de red consultando', ruta, e);
     return null;
   }
+}
+
+// Una consulta que queda sin respuesta (el wifi se cortó justo en el medio) se corta sola a los 20 segundos y cuenta
+// como "no se pudo consultar". Antes se la esperaba para siempre y la pantalla quedaba congelada hasta que alguien
+// la recargaba. "leer" recibe la respuesta y devuelve lo que haga falta: también entra en esos 20 segundos.
+const LIMITE_CONSULTA_MS = 20 * 1000;
+async function pedirConLimite(url, opciones, leer) {
+  const corte = typeof AbortController === 'function' ? new AbortController() : null;
+  let reloj = null;
+  const limite = new Promise((_, falla) => {
+    reloj = setTimeout(() => { falla(new Error('sin respuesta en 20 segundos')); if (corte) corte.abort(); }, LIMITE_CONSULTA_MS);
+  });
+  const pedido = (async () => leer(await fetch(url, corte ? { ...opciones, signal: corte.signal } : opciones)))();
+  pedido.catch(() => {}); // si ganó el límite, lo que pase después con ese pedido no importa
+  try { return await Promise.race([pedido, limite]); } finally { clearTimeout(reloj); }
 }
 
 // =====================
@@ -657,7 +673,7 @@ function render() {
       if (isEmpty) cls += ' empty';
       else if (isFirst) cls += ' primero';
       else if (!isEmpty && esNumeroRecienCargado(p, idx)) cls += ' live-num';
-      html += `<div class="${cls}">${num}</div>`;
+      html += `<div class="${cls}">${escaparHtml(num)}</div>`;
     }
     html += '</div>';
   });
@@ -667,12 +683,12 @@ function render() {
   let cabHtml = '';
   cabezasParaMostrar.forEach(s => {
     cabHtml += `<div class="cabezas-section">
-      <div class="cabezas-section-title">${s.sorteo}</div>
-      <div class="cabeza-row"><div class="cabeza-prov">${nombresProvinciaTV.chaquena}</div><div class="cabeza-num">${s.chaquena}</div></div>
-      <div class="cabeza-row"><div class="cabeza-prov">${nombresProvinciaTV.ciudad}</div><div class="cabeza-num">${s.ciudad}</div></div>
-      <div class="cabeza-row"><div class="cabeza-prov">${nombresProvinciaTV.provincia}</div><div class="cabeza-num">${s.provincia}</div></div>
-      <div class="cabeza-row"><div class="cabeza-prov">${nombresProvinciaTV.corrientes}</div><div class="cabeza-num">${s.corrientes}</div></div>
-      <div class="cabeza-row"><div class="cabeza-prov">${nombresProvinciaTV.cordoba}</div><div class="cabeza-num">${s.cordoba}</div></div>
+      <div class="cabezas-section-title">${escaparHtml(s.sorteo)}</div>
+      <div class="cabeza-row"><div class="cabeza-prov">${escaparHtml(nombresProvinciaTV.chaquena)}</div><div class="cabeza-num">${escaparHtml(s.chaquena)}</div></div>
+      <div class="cabeza-row"><div class="cabeza-prov">${escaparHtml(nombresProvinciaTV.ciudad)}</div><div class="cabeza-num">${escaparHtml(s.ciudad)}</div></div>
+      <div class="cabeza-row"><div class="cabeza-prov">${escaparHtml(nombresProvinciaTV.provincia)}</div><div class="cabeza-num">${escaparHtml(s.provincia)}</div></div>
+      <div class="cabeza-row"><div class="cabeza-prov">${escaparHtml(nombresProvinciaTV.corrientes)}</div><div class="cabeza-num">${escaparHtml(s.corrientes)}</div></div>
+      <div class="cabeza-row"><div class="cabeza-prov">${escaparHtml(nombresProvinciaTV.cordoba)}</div><div class="cabeza-num">${escaparHtml(s.cordoba)}</div></div>
     </div>`;
   });
   document.getElementById('cabezas-content').innerHTML = cabHtml;
@@ -972,12 +988,11 @@ let poceadaSuspendidos = {};
 // suspendidos, no hay ninguno. Si no se pudo consultar, quedan los que ya estaban (y se reintenta).
 async function cargarSuspendidosPoceada(hoy) {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/poceada_suspendidos?fecha=gte.${poceadaSumarDias(hoy, -35)}&fecha=lte.${hoy}&select=fecha,pasa_a`, {
+    const { estado, filas } = await pedirConLimite(`${SUPABASE_URL}/rest/v1/poceada_suspendidos?fecha=gte.${poceadaSumarDias(hoy, -35)}&fecha=lte.${hoy}&select=fecha,pasa_a`, {
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
-    });
-    if (res.status === 404) { poceadaSuspendidos = {}; return true; }
-    if (!res.ok) { console.error('Supabase respondió con error', res.status, 'poceada_suspendidos'); return false; }
-    const filas = await res.json();
+    }, async res => ({ estado: res.status, filas: res.ok ? await res.json() : null }));
+    if (estado === 404) { poceadaSuspendidos = {}; return true; }
+    if (filas === null) { console.error('Supabase respondió con error', estado, 'poceada_suspendidos'); return false; }
     if (!Array.isArray(filas)) return false;
     const nuevo = {};
     filas.forEach(r => { nuevo[r.fecha] = r.pasa_a; });
@@ -1258,7 +1273,7 @@ let ultimaCargaTimestamps = {}; // ultimaCargaTimestamps[provincia][idx] = milis
 async function cargarDatosReales(fechaStr, sorteoKey) {
   const rows = await consultarSupabase(`resultados?fecha=eq.${fechaStr}&sorteo=eq.${sorteoKey}&agencia_id=eq.${URL_AGENCIA_ENCODED}&order=posicion.asc&select=provincia,posicion,numero,actualizado_en`);
   // Si no se pudo consultar, queda lo último bueno de ESTA misma fecha+sorteo (si había).
-  if (rows === null) return;
+  if (rows === null) return false;
   const nums = numerosVacios();
   const ts = {};
   provKeys.forEach(p => { ts[p] = Array(20).fill(null); });
@@ -1272,6 +1287,7 @@ async function cargarDatosReales(fechaStr, sorteoKey) {
   // Se descarta lo de otras fechas/sorteos, para no acumular memoria si la TV queda prendida semanas
   Object.keys(cacheNumeros).forEach(k => { if (k !== clave) delete cacheNumeros[k]; });
   cacheNumeros[clave] = { nums, ts };
+  return true;
 }
 
 // Guarda, por slot (previa/primera/etc.), la última "cabeza" que sí se pudo traer bien —
@@ -1279,18 +1295,24 @@ async function cargarDatosReales(fechaStr, sorteoKey) {
 // dato real que ya se conocía.
 let ultimasCabezasConocidas = {};
 
+// Qué cabezas van al costado: de cada sorteo que no está en pantalla, la última fecha en que se hizo
+// Posiciones FIJAS: siempre Previa, Primera, Matutina, Vespertina, Nocturna en ese orden,
+// salvo el que está en pantalla ahora mismo (ese se saca de la lista, no se repite)
+function cabezasQueVan(fechaEfectiva, sorteoEfectivo) {
+  return sorteoKeys.filter(s => s !== sorteoEfectivo)
+    .map(slot => ({ slot, fecha: fechaMasRecienteParaSlot(slot, fechaEfectiva, sorteoEfectivo) }));
+}
+
 async function cargarCabezasReales(fechaEfectiva, sorteoEfectivo) {
   const diasNombres = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-  // Posiciones FIJAS: siempre Previa, Primera, Matutina, Vespertina, Nocturna en ese orden,
-  // salvo el que está en pantalla ahora mismo (ese se saca de la lista, no se repite)
-  const slotsAMostrar = sorteoKeys.filter(s => s !== sorteoEfectivo);
   const clavesVigentes = new Set();
 
   // Las cabezas de los 4 sorteos se traen en UNA sola consulta (antes eran 4, una por
   // sorteo): cada consulta queda registrada en Supabase y cuenta para el límite del plan.
   // Puede traer de más (todas las combinaciones de esas fechas y sorteos); acá se queda
   // con la fecha justa de cada sorteo.
-  const pedidos = slotsAMostrar.map(slot => ({ slot, fecha: fechaMasRecienteParaSlot(slot, fechaEfectiva, sorteoEfectivo) }));
+  const pedidos = cabezasQueVan(fechaEfectiva, sorteoEfectivo);
+  const slotsAMostrar = pedidos.map(p => p.slot);
   const fechas = [...new Set(pedidos.map(p => p.fecha))];
   const todas = await consultarSupabase(`resultados?agencia_id=eq.${URL_AGENCIA_ENCODED}&posicion=eq.1&fecha=in.(${fechas.join(',')})&sorteo=in.(${slotsAMostrar.join(',')})&select=fecha,sorteo,provincia,numero`);
 
@@ -1325,15 +1347,17 @@ async function cargarCabezasReales(fechaEfectiva, sorteoEfectivo) {
 
   Object.keys(ultimasCabezasConocidas).forEach(k => { if (!clavesVigentes.has(k)) delete ultimasCabezasConocidas[k]; });
   cabezasParaMostrar = datosPorSlot;
+  return todas !== null;
 }
 
 // =====================
 async function cargarNumeroSorteo(fechaStr, sorteoKey) {
   const rows = await consultarSupabase(`sorteos_info?fecha=eq.${fechaStr}&sorteo=eq.${sorteoKey}&agencia_id=eq.${URL_AGENCIA_ENCODED}&select=numero_sorteo`);
-  if (rows === null) return; // no se pudo consultar: queda el último conocido de esta fecha+sorteo
+  if (rows === null) return false; // no se pudo consultar: queda el último conocido de esta fecha+sorteo
   const clave = `${fechaStr}_${sorteoKey}`;
   Object.keys(cacheNumeroSorteo).forEach(k => { if (k !== clave) delete cacheNumeroSorteo[k]; });
   cacheNumeroSorteo[clave] = (rows[0] && rows[0].numero_sorteo) ? rows[0].numero_sorteo : '';
+  return true;
 }
 
 // =====================
@@ -1360,13 +1384,16 @@ function resolverCantidadTV(sorteoKey, prog, filasConfig) {
 // =====================
 // CARTELES — bloque rotativo que tapa la pantalla cada tantos minutos
 // =====================
-let cartelesConfig = { frecuenciaMin: 60, lista: [] };
+let cartelesConfig = { frecuenciaMin: 60, lista: [], filas: [], marca: null }; // marca: la de la configuración cuando se trajeron
 let proximaRotacionCarteles = null; // timestamp en ms
 let bloqueCartelesEnCurso = false;
 
 function esperarMs(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
 async function cargarConfigCarteles() {
+  // Se rearma siempre la lista (las fechas de cada cartel), pero solo se consulta si algo cambió desde la última vez
+  if (cartelesConfig.marca !== null && nov.l !== null && cartelesConfig.marca === nov.l) { elegirCartelesDeHoy(); return; }
+  const marca = nov.l;
   const [filasFrec, filasCarteles] = await Promise.all([
     consultarSupabase(`configuracion_visual?agencia_id=eq.${URL_AGENCIA_ENCODED}&clave=eq.carteles_frecuencia&select=valor`),
     consultarSupabase(`carteles?agencia_id=eq.${URL_AGENCIA_ENCODED}&activo=eq.true&order=posicion.asc`)
@@ -1375,37 +1402,43 @@ async function cargarConfigCarteles() {
   if (filasFrec !== null) {
     cartelesConfig.frecuenciaMin = (filasFrec[0] && parseInt(filasFrec[0].valor, 10)) || 60;
   }
-  if (filasCarteles !== null) {
-    // Un cartel sin ninguna línea con texto no entra en la rotación; tampoco uno que todavía
-    // no empezó o que ya venció (las fechas son opcionales: vacías = sin límite; el último día
-    // se muestra completo, hasta la medianoche).
-    const hoy = fechaLocalStr(new Date());
-    cartelesConfig.lista = filasCarteles.filter(c => Array.isArray(c.lineas) && c.lineas.some(l => l.texto && l.texto.trim() !== '')
-      && (!c.fecha_desde || c.fecha_desde <= hoy) && (!c.fecha_hasta || c.fecha_hasta >= hoy));
-  }
+  if (filasCarteles !== null) { cartelesConfig.filas = filasCarteles; elegirCartelesDeHoy(); }
+  cartelesConfig.marca = filasFrec !== null && filasCarteles !== null ? marca : null;
+}
+function elegirCartelesDeHoy() {
+  // Un cartel sin ninguna línea con texto no entra en la rotación; tampoco uno que todavía no empezó o que ya venció (las
+  // fechas son opcionales: vacías = sin límite; el último día se muestra completo, hasta la medianoche).
+  const hoy = fechaLocalStr(new Date());
+  cartelesConfig.lista = cartelesConfig.filas.filter(c => Array.isArray(c.lineas) && c.lineas.some(cartelLineaConTexto)
+    && (!c.fecha_desde || c.fecha_desde <= hoy) && (!c.fecha_hasta || c.fecha_hasta >= hoy));
 }
 
+// Todo lo que viene de la base se escribe como texto: lo que alguien ponga ahí nunca se ejecuta como código
+const ESCAPES_HTML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function escaparHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
+  return String(str === null || str === undefined ? '' : str).replace(/[&<>"']/g, c => ESCAPES_HTML[c]);
 }
+// Los estilos de un cartel: solo un tamaño que sea número, un color que sea color y una letra con nombre de letra
+function cartelLineaConTexto(l) { return !!l && l.texto !== null && l.texto !== undefined && String(l.texto).trim() !== ''; }
+function cartelTamano(v) { const n = parseFloat(v); return n > 0 && n <= 1000 ? n : 32; }
+function cartelColor(v, defecto) { const t = String(v || '').trim(); return /^#[0-9a-f]{3,8}$/i.test(t) || /^[a-z]{3,30}$/i.test(t) || /^rgba?\([0-9., %]{5,40}\)$/i.test(t) ? t : defecto; }
+function cartelFuente(v) { const t = String(v || '').trim(); return /^[\p{L}0-9 _-]{1,60}$/u.test(t) ? t : 'Bebas Neue'; }
 
 function mostrarCartelOverlay(cartel) {
   const overlay = document.getElementById('carteles-overlay');
   overlay.style.display = 'flex';
   overlay.style.flexDirection = 'column';
   overlay.style.gap = '10px';
-  overlay.style.background = cartel.color_fondo || '#1a1a2e';
+  overlay.style.background = cartelColor(cartel.color_fondo, '#1a1a2e');
 
   const lineas = Array.isArray(cartel.lineas) ? cartel.lineas : [];
   overlay.innerHTML = lineas
-    .filter(l => l.texto && l.texto.trim() !== '')
+    .filter(cartelLineaConTexto)
     .map(l => {
       const peso = l.negrita ? '700' : '400';
       const estilo = l.cursiva ? 'italic' : 'normal';
       const decoracion = l.subrayado ? 'underline' : 'none';
-      return `<div style="font-size:${l.tamano || 32}px;color:${l.color || '#ffffff'};font-family:'${l.fuente || 'Bebas Neue'}',sans-serif;font-weight:${peso};font-style:${estilo};text-decoration:${decoracion};">${escaparHtml(l.texto)}</div>`;
+      return `<div style="font-size:${cartelTamano(l.tamano)}px;color:${cartelColor(l.color, '#ffffff')};font-family:'${cartelFuente(l.fuente)}',sans-serif;font-weight:${peso};font-style:${estilo};text-decoration:${decoracion};">${escaparHtml(l.texto)}</div>`;
     })
     .join('');
 }
@@ -1440,12 +1473,15 @@ async function intentarMostrarBloqueCarteles() {
   if (!cartelesConfig.lista || cartelesConfig.lista.length === 0) return;
 
   bloqueCartelesEnCurso = true;
-  for (const cartel of cartelesConfig.lista) {
-    mostrarCartelOverlay(cartel);
-    await esperarMs((cartel.duracion_segundos || 5) * 1000);
+  try {
+    for (const cartel of cartelesConfig.lista) {
+      mostrarCartelOverlay(cartel);
+      await esperarMs((cartel.duracion_segundos || 5) * 1000);
+    }
+  } finally { // pase lo que pase, los números vuelven a verse
+    ocultarCartelOverlay();
+    bloqueCartelesEnCurso = false;
   }
-  ocultarCartelOverlay();
-  bloqueCartelesEnCurso = false;
 }
 
 // Marca "QUINIELA SAGUIR" arriba a la derecha: se prende o se apaga en Superadmin → Visual
@@ -1575,15 +1611,22 @@ function calcularSlotEfectivo() {
 // =====================
 // CADA CUÁNTO SE CONSULTA (cada consulta queda registrada en Supabase y cuenta para el plan)
 // =====================
-// - Cada 30 segundos, lo que cambia seguido: los números del sorteo en pantalla, las últimas
-//   cabezas y el número de sorteo.
-// - Cada 5 minutos, lo que cambia poco: la configuración de la pantalla (letras, anchos,
-//   horarios), los feriados, el panel de la derecha, la cantidad de números por provincia
-//   (de los 5 sorteos, así al cambiar de sorteo ya está) y la Poceada. También al instante
-//   cuando cambia el día (a la medianoche). Si algo de esto falla, se reintenta al minuto.
-// - La Poceada se trae al instante cuando le toca un sorteo nuevo (martes, jueves y sábado a
-//   las 21, o a la hora de la Nocturna de "Fecha especial"; los suspendidos no cuentan); y si sale
-//   del sorteo que está en pantalla, se arma con esos mismos números.
+// - Cada 30 segundos la TV hace UNA sola pregunta muy chica: "¿hay algo nuevo?" (la función tv_novedades de la base).
+//   La base contesta tres marcas cortas: la de los números en pantalla (con las cabezas y el número de sorteo), la de
+//   la configuración (letras, feriados, panel de la derecha, cantidad de números) y la de la Poceada. Si una marca
+//   cambió, se trae esa parte; si no cambió nada, no se trae nada.
+// - Cuando no hay sorteos (de 0 a 8 de la mañana, los domingos y los feriados sin sorteos) pregunta cada 5 minutos. Si
+//   igual aparece algo nuevo (alguien está cargando), vuelve a preguntar cada 30 segundos por media hora.
+// - Lo que cambia por la hora (el sorteo que toca, SORTEANDO, el verde, el día) se fija acá cada 30 segundos, sin
+//   consultar; si cambia el sorteo o el día, se trae lo que falte en ese momento.
+// - Por las dudas, cada una hora se trae todo aunque ninguna marca haya cambiado.
+// - Si la función no está (falta correr su SQL) o contesta con error, la TV trae los datos como antes: los números en
+//   cada vuelta y la configuración cada 5 minutos.
+const PREGUNTA_ESPACIADA_MS = 5 * 60 * 1000;
+const SEGUIDO_TRAS_CAMBIO_MS = 30 * 60 * 1000;
+const TODO_CADA_MS = 60 * 60 * 1000;
+const SIN_FUNCION_REINTENTO_MS = 10 * 60 * 1000;
+const HORA_EMPIEZA_SEGUIDO = 8;
 const CARGA_LENTA_CADA_MS = 5 * 60 * 1000;
 const CARGA_LENTA_REINTENTO_MS = 60 * 1000;
 let cargaLenta = { hoy: null, proxima: 0 };   // de qué día es lo traído, y cuándo toca traerlo de nuevo
@@ -1619,8 +1662,7 @@ async function recargarPantalla() {
   url.searchParams.set('v', Date.now().toString(36) + Math.random().toString(36).slice(2, 6)); // siempre distinto
   let responde = false;
   try {
-    const res = await fetch(url.toString(), { cache: 'no-store' });
-    responde = res.ok && (await res.text()).includes('id="numeros-grid"');
+    responde = await pedirConLimite(url.toString(), { cache: 'no-store' }, async res => res.ok && (await res.text()).includes('id="numeros-grid"'));
   } catch (e) { responde = false; }
   if (responde) { window.location.replace(url.toString()); return; }
   recargaEnCurso = false;
@@ -1642,23 +1684,101 @@ async function cargarLento(hoy) {
   return filasConfig !== null && okFeriados && okPanel && filasProg !== null && okPoceada;
 }
 
+// Lo último que contestó la base (las tres marcas) y de qué era cada una
+const nov = { n: null, claveN: null, traidoN: 0, okN: false, l: null, traidoL: 0, p: null, falloL: false, pregunta: 0, cambio: 0, sinFuncionHasta: 0, sinRed: 0 };
+
+// ¿Hay que preguntar en esta vuelta, o todavía no hace falta?
+function tocaPreguntar(hoy, ahoraMs) {
+  if (ahoraMs < nov.pregunta) return true; // el reloj de la TV se corrigió para atrás
+  const seguido = (hayAlgunSorteo(hoy) && new Date(ahoraMs).getHours() >= HORA_EMPIEZA_SEGUIDO)
+    || (nov.cambio > 0 && ahoraMs - nov.cambio < SEGUIDO_TRAS_CAMBIO_MS);
+  return seguido || ahoraMs - nov.pregunta >= PREGUNTA_ESPACIADA_MS;
+}
+
+// Devuelve { n, l, p }, 'sin-funcion' (falta el SQL o la función dio error: se trae todo como antes) o
+// 'sin-red' (no hubo respuesta: no tiene sentido pedir lo demás; queda lo que está en pantalla)
+async function preguntarNovedades(hoy, fecha, key, cabezas, ahoraMs) {
+  if (ahoraMs < nov.sinFuncionHasta) return 'sin-funcion';
+  const d = poceadaDatos;
+  const poceadaAparte = poceadaMostrar && d.fechaReal && !(d.fechaReal === fecha && d.turno === key);
+  const q = new URLSearchParams({
+    p_agencia: URL_AGENCIA_ID, p_fecha: fecha, p_sorteo: key, p_cabezas: `{${[...new Set(cabezas.map(c => c.fecha))].join(',')}}`,
+    p_hoy: hoy, p_lunes: lunesDeLaSemanaVigente(hoy)
+  });
+  if (poceadaAparte) { q.set('p_poc_fecha', d.fechaReal); q.set('p_poc_sorteo', d.turno); }
+  try {
+    const r = await pedirConLimite(`${SUPABASE_URL}/rest/v1/rpc/tv_novedades?${q}`, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}` }
+    }, async res => {
+      if (res.ok) { const c = await res.json(); return c && c.n && c.l && c.p ? c : 'sin-funcion'; }
+      if (res.status === 404) nov.sinFuncionHasta = ahoraMs + SIN_FUNCION_REINTENTO_MS;
+      return 'sin-funcion';
+    });
+    nov.sinRed = 0;
+    return r;
+  } catch (e) {
+    // Tres seguidas sin respuesta: se intenta traer todo igual, por si lo único que falla es esa pregunta
+    nov.sinRed++;
+    console.error('No hubo respuesta de la base', e);
+    return nov.sinRed % 3 === 0 ? 'sin-funcion' : 'sin-red';
+  }
+}
+
 async function actualizarPantalla() {
   const hoy = fechaLocalStr(new Date());
   const ahoraMs = Date.now();
-  if (cargaLenta.hoy !== hoy || ahoraMs >= cargaLenta.proxima || cargaLenta.proxima - ahoraMs > CARGA_LENTA_CADA_MS) {
-    const ok = await cargarLento(hoy);
-    cargaLenta = { hoy, proxima: ahoraMs + (ok ? CARGA_LENTA_CADA_MS : CARGA_LENTA_REINTENTO_MS) };
-  } else if (poceadaMostrar && poceadaSorteoVigenteAhora(hoy) !== poceadaDatos.sorteo) {
-    await cargarPoceada(hoy); // le tocó un sorteo nuevo a la Poceada: se trae ya
-  }
+  const claveDe = () => `${slotEfectivo.fecha}|${slotEfectivo.key}|${cabezasQueVan(slotEfectivo.fecha, slotEfectivo.key).map(c => c.fecha).join()}`;
+  const pocNueva = () => poceadaMostrar && poceadaSorteoVigenteAhora(hoy) !== poceadaDatos.sorteo; // le tocó un sorteo nuevo
 
   calcularSlotEfectivo();
+  const clave = claveDe();
+  const cambioSolo = cargaLenta.hoy !== hoy || clave !== nov.claveN || pocNueva();
+  // (lo que falló la vez anterior se reintenta ya, no a los 5 minutos)
+  if (!cambioSolo && nov.okN && nov.p !== null && ahoraMs < cargaLenta.proxima && !tocaPreguntar(hoy, ahoraMs)) { render(); return; }
+
+  const estabaSinRed = nov.sinRed > 0;
+  nov.pregunta = ahoraMs;
+  const r = await preguntarNovedades(hoy, slotEfectivo.fecha, slotEfectivo.key, cabezasQueVan(slotEfectivo.fecha, slotEfectivo.key), ahoraMs);
+  if (r === 'sin-red') nov.pregunta = 0; // en la próxima vuelta se vuelve a preguntar, a cualquier hora
+  // (si justo cambió el sorteo o el día, se sigue igual: así nunca queda en pantalla lo del día anterior)
+  if (r === 'sin-red' && !cambioSolo) { render(); return; }
+  const marcas = typeof r === 'object' ? r : null;
+  if (marcas && cargaLenta.hoy === hoy && ((nov.n && clave === nov.claveN && marcas.n !== nov.n) || (nov.l && marcas.l !== nov.l))) nov.cambio = ahoraMs;
+
+  // La configuración: si cambió su marca, si cambió el día, si falló la última vez (al minuto, o apenas vuelve la
+  // conexión) o si pasó una hora (sin las marcas: cada 5 minutos, como antes)
+  const tocaLento = cargaLenta.hoy !== hoy || cargaLenta.proxima - ahoraMs > TODO_CADA_MS || ahoraMs >= cargaLenta.proxima
+    || (nov.falloL ? !!marcas && estabaSinRed : marcas ? marcas.l !== nov.l : ahoraMs - nov.traidoL >= CARGA_LENTA_CADA_MS);
+  if (tocaLento) {
+    const ok = await cargarLento(hoy);
+    cargaLenta = { hoy, proxima: ahoraMs + (ok ? (marcas ? TODO_CADA_MS : CARGA_LENTA_CADA_MS) : CARGA_LENTA_REINTENTO_MS) };
+    nov.traidoL = ahoraMs;
+    nov.falloL = !ok;
+    nov.l = ok && marcas ? marcas.l : null;
+    nov.p = ok && marcas ? marcas.p : (marcas ? null : '');
+  } else if (pocNueva() || (poceadaMostrar && marcas && marcas.p !== nov.p)) {
+    const ok = await cargarPoceada(hoy);
+    nov.p = ok ? (marcas ? marcas.p : '') : null;
+  } else {
+    nov.p = marcas ? marcas.p : '';
+  }
+
+  calcularSlotEfectivo(); // otra vez: recién ahora se conocen los feriados y los horarios de hoy
   const { fecha, key } = slotEfectivo;
-  await Promise.all([
-    cargarDatosReales(fecha, key),
-    cargarCabezasReales(fecha, key),
-    cargarNumeroSorteo(fecha, key)
-  ]);
+  const claveAhora = claveDe();
+  if (!marcas || !nov.okN || claveAhora !== nov.claveN || marcas.n !== nov.n || ahoraMs - nov.traidoN >= TODO_CADA_MS || ahoraMs < nov.traidoN) {
+    const oks = await Promise.all([
+      cargarDatosReales(fecha, key),
+      cargarCabezasReales(fecha, key),
+      cargarNumeroSorteo(fecha, key)
+    ]);
+    nov.okN = oks.every(Boolean);
+    nov.claveN = claveAhora;
+    nov.traidoN = ahoraMs;
+    // La marca se pidió ANTES de traer los datos: si justo entró un número en el medio, la próxima marca es distinta
+    // y se trae de nuevo. Si se preguntó por otro sorteo que el que al final va, no sirve.
+    nov.n = marcas && nov.okN && claveAhora === clave ? marcas.n : null;
+  }
   cantidadTV = cacheCantidadTV[key] || {};
   actualizarPoceadaConNumerosEnPantalla(fecha, key);
   render();
