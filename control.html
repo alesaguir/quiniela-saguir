@@ -875,13 +875,14 @@ async function registrarActividad(accion, detalle) {
 }
 
 // Llamada a la base. Si falla, tira un error con el mensaje de Supabase.
-async function api(ruta, { method = 'GET', body, prefer } = {}) {
+async function api(ruta, { method = 'GET', body, prefer, cuenta } = {}) {
   const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (prefer) headers['Prefer'] = prefer;
   const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
     method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
   });
+  if (cuenta) cuenta.total = parseInt((res.headers.get('content-range') || '').split('/')[1], 10);
   const txt = await res.text();
   let data = null;
   if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
@@ -892,6 +893,20 @@ async function api(ruta, { method = 'GET', body, prefer } = {}) {
     throw err;
   }
   return data;
+}
+// Supabase entrega como mucho 1.000 renglones por consulta y no avisa que cortó. Esto los trae TODOS: la base dice
+// cuántos hay en total y se piden tandas hasta tenerlos (con menos de 1.000, lo de siempre, es una sola consulta).
+// "ruta" tiene que tener un orden que no se repita (el id).
+const TANDA_FILAS = 1000;
+async function apiTodo(ruta) {
+  const todo = [];
+  for (;;) {
+    const cuenta = {};
+    const parte = await api(`${ruta}&limit=${TANDA_FILAS}&offset=${todo.length}`, { prefer: 'count=exact', cuenta });
+    if (!Array.isArray(parte) || parte.length === 0) return todo;
+    for (const f of parte) todo.push(f);
+    if (Number.isFinite(cuenta.total) ? todo.length >= cuenta.total : parte.length < TANDA_FILAS) return todo;
+  }
 }
 // Cambios: se pide que devuelva lo que cambió, para saber si de verdad se guardó
 async function apiCambiar(ruta, method, body, combinar = false) {
@@ -976,12 +991,12 @@ async function cargarBase() {
   const conPoceada = puedeVerPoceada || puedeTicket;
   const [cfg, clientes, fijos, feriados, susp, suspPoc, idc] = await Promise.all([
     api(`control_config?agencia_id=eq.${agq()}&select=*`),
-    puedeVerPoceada ? api(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`) : Promise.resolve([]),
-    puedeVerPoceada ? api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=*&order=id.asc`) : Promise.resolve([]),
+    puedeVerPoceada ? apiTodo(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`) : Promise.resolve([]),
+    puedeVerPoceada ? apiTodo(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.true&select=*&order=id.asc`) : Promise.resolve([]),
     C.fechaVigente || !conPoceada ? Promise.resolve(null)
       : api(`configuracion_sorteos?fecha_especial=gte.${sumarDias(hoy, -28)}&fecha_especial=lte.${hoy}&sorteo=eq.nocturna&select=*`).catch(() => []),
     // Lo suspendido en Fijas (un ticket o todo el cliente). Si todavía no se corrió migracion_fijas_suspender.sql, no hay nada suspendido.
-    puedeVerPoceada ? api(`control_suspensiones?agencia_id=eq.${agq()}&or=(tabla.is.null,tabla.eq.poceada)&select=cliente_id,tabla,jugada_id,desde,hasta`)
+    puedeVerPoceada ? apiTodo(`control_suspensiones?agencia_id=eq.${agq()}&or=(tabla.is.null,tabla.eq.poceada)&select=cliente_id,tabla,jugada_id,desde,hasta&order=id.asc`)
       .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([]),
     // Sorteos de la Poceada suspendidos (⚙️ Sorteos del admin). Si todavía no se corrió su SQL, no hay ninguno.
     conPoceada ? api(`poceada_suspendidos?fecha=gte.${sumarDias(hoy, -400)}&select=fecha,pasa_a&order=fecha.asc`)
@@ -1047,7 +1062,7 @@ async function leerDatosSorteo(fecha) {
   const pasa = suspendidoA(fecha);
   if (pasa) {
     const [sueltos, idsS] = await Promise.all([
-      api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=eq.${fecha}&select=*&order=id.asc`),
+      apiTodo(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&fecha=eq.${fecha}&select=*&order=id.asc`),
       leerIds(`fecha=eq.${fecha}`)
     ]);
     return { fecha, suspendido: pasa, sueltos: sueltos || [], sueltosOrigen: {}, fila: null, sugerido: null, importes: {}, poc: null, ids: idsS, premios: [] };
@@ -1056,9 +1071,9 @@ async function leerDatosSorteo(fecha) {
   const todas = [fecha].concat(origenes);
   const enFechas = todas.length === 1 ? `fecha=eq.${fecha}` : `fecha=in.(${todas.join(',')})`;
   const [sueltosTodos, filas, importes, poc, ids, premios] = await Promise.all([
-    api(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&${enFechas}&select=*&order=id.asc`),
+    apiTodo(`control_poceada_tickets?agencia_id=eq.${agq()}&fijo=eq.false&${enFechas}&select=*&order=id.asc`),
     api(`control_poceada_sorteos?agencia_id=eq.${agq()}&fecha=lte.${fecha}&select=*&order=fecha.desc&limit=12`),
-    api(`control_poceada_importes?agencia_id=eq.${agq()}&${enFechas}&select=*`),
+    apiTodo(`control_poceada_importes?agencia_id=eq.${agq()}&${enFechas}&select=*&order=fecha.asc,ticket_id.asc`),
     leerPoceada(fecha),
     leerIds(enFechas),          // el ID de cada ticket (si está prendido)
     leerPremiosId(fecha)        // los ID ganadores de este sorteo (si está prendido)
@@ -1536,13 +1551,13 @@ function idAyudaTexto(txt) {
 }
 function leerIds(filtro) {
   if (!idActivo()) return Promise.resolve({});
-  return api(`control_poceada_ids?agencia_id=eq.${agq()}&${filtro}&select=fecha,ticket_id,id_ticket`)
+  return apiTodo(`control_poceada_ids?agencia_id=eq.${agq()}&${filtro}&select=fecha,ticket_id,id_ticket&order=fecha.asc,ticket_id.asc`)
     .then(filas => { const m = {}; (filas || []).forEach(r => { m[`${r.fecha}|${r.ticket_id}`] = r.id_ticket; }); return m; })
     .catch(e => { if (esFaltaSQL(e)) return {}; throw e; });
 }
 function leerPremiosId(fecha) {
   if (!idActivo()) return Promise.resolve([]);
-  return api(`control_poceada_premios_id?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=*&order=dia.asc,id.asc`)
+  return apiTodo(`control_poceada_premios_id?agencia_id=eq.${agq()}&fecha=eq.${fecha}&select=*&order=dia.asc,id.asc`)
     .catch(e => { if (esFaltaSQL(e)) return []; throw e; });
 }
 // Los premios por ID que ganaron tickets de clientes en este sorteo: [{ c, t, p, id }]
@@ -2701,7 +2716,7 @@ async function variosSorteos(cid) {
   const desde = fechas.concat(...fechas.map(origenesDe)).sort()[0];
   let sueltos;
   try {
-    sueltos = await api(`control_poceada_tickets?agencia_id=eq.${agq()}&cliente_id=eq.${cid}&fijo=eq.false&fecha=gte.${desde}&fecha=lte.${fechas[0]}&select=*&order=id.asc`);
+    sueltos = await apiTodo(`control_poceada_tickets?agencia_id=eq.${agq()}&cliente_id=eq.${cid}&fijo=eq.false&fecha=gte.${desde}&fecha=lte.${fechas[0]}&select=*&order=id.asc`);
   } catch (e) { showToast('❌ No se pudieron traer los tickets: ' + textoError(e), 'err'); return; }
   const sueltosDe = f => sueltos.filter(t => t.fecha === f);
   const con = fechas.filter(f => ticketsControl(cid, f, sueltosDe).length).reverse();
