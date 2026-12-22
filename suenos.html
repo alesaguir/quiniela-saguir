@@ -576,8 +576,26 @@ function guardarCopia() {
 }
 // Las entradas de esas listas, de a 1000 (hasta que no venga ninguna más)
 async function traerEntradas(ids) {
-  const todas = [];
-  let ultimo = 0;
+  // Rápido: la primera tanda de 1.000 dice cuántas hay en total, y las que faltan se piden todas a la vez. Si algo no
+  // cierra (justo alguien cambió una lista en el medio), se traen de nuevo una detrás de la otra, como siempre.
+  const DE_A = 1000;
+  const tanda = async desde => {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/suenos_entradas?agencia_id=eq.${agq()}&lista_id=in.(${ids.join(',')})` +
+      `&select=id,lista_id,numero,significado&order=id.asc&limit=${DE_A}&offset=${desde}`, { headers: {
+      'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, ...(desde ? {} : { 'Prefer': 'count=exact' }) } });
+    const filas = res.ok ? await res.json() : null;
+    return { filas: Array.isArray(filas) ? filas : null, total: parseInt((res.headers.get('content-range') || '').split('/')[1], 10) };
+  };
+  const primera = await tanda(0);
+  if (primera.filas && Number.isFinite(primera.total)) {
+    const paso = primera.filas.length, faltan = [];   // (lo que entrega de una vez: 1.000, o menos si está así en Supabase)
+    if (paso) for (let d = paso; d < primera.total; d += paso) faltan.push(tanda(d));
+    const juntas = [primera, ...await Promise.all(faltan)];
+    const filas = juntas.every(t => t.filas) ? juntas.flatMap(t => t.filas) : [];
+    if (filas.length === primera.total && new Set(filas.map(f => f.id)).size === filas.length) return filas;
+  }
+  const todas = Number.isFinite(primera.total) || !primera.filas ? [] : primera.filas;   // (si no dice el total, se sigue desde ahí)
+  let ultimo = todas.length ? todas[todas.length - 1].id : 0;
   for (let vuelta = 0; vuelta < 2000; vuelta++) {
     const filas = await api(`suenos_entradas?agencia_id=eq.${agq()}&lista_id=in.(${ids.join(',')})&id=gt.${ultimo}` +
       '&select=id,lista_id,numero,significado&order=id.asc&limit=1000');
