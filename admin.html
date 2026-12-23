@@ -1127,7 +1127,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           <div style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid var(--border);">
             <div style="font-size:13px;font-weight:600;margin-bottom:4px;">Minutos en verde después de cargado</div>
             <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">
-              Cuánto tiempo se resalta en verde un número recién cargado o corregido, en la pantalla. Un solo valor para los 5 sorteos.
+              En la pantalla queda en verde solo la última carga (lo que se guardó de una vez): al guardar otros números, los anteriores pasan a blanco. Si no se carga nada más, la última pasa a blanco después de estos minutos. Un solo valor para los 5 sorteos.
             </div>
             <div style="max-width:200px;">
               <input type="number" min="1" max="1440" class="form-input" id="verde_minutos" value="5">
