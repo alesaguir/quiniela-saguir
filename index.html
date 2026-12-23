@@ -555,11 +555,22 @@ function aplicarFilasConfig(rows) {
 // Un solo valor para los 5 sorteos. 5 = default si nunca se configuró.
 let duracionVerdeMin = 5;
 
-// ¿Este número puntual (provincia + posición) se cargó/corrigió hace menos
+// Verde: solo la ÚLTIMA carga (lo que se guardó de una vez con 💾), de toda la pantalla. Al guardar otros números, los
+// anteriores pasan a blanco en el momento. Y si no se carga nada más, la última también, a los "duracionVerdeMin" minutos.
+const MISMA_CARGA_MS = 2000; // lo guardado de una vez queda con la misma hora (con margen, por las dudas)
+let ultimaCargaMs = 0;       // la hora de la última carga, entre los números que se ven (se calcula en cada render)
+function calcularUltimaCarga() {
+  ultimaCargaMs = 0;
+  provKeys.forEach(p => {
+    const deEsta = ultimaCargaTimestamps[p] || [];
+    for (let i = 0; i < Math.min(deEsta.length, cantidadProvinciaTV(p)); i++) if (deEsta[i] > ultimaCargaMs) ultimaCargaMs = deEsta[i];
+  });
+}
+// ¿Este número puntual (provincia + posición) es de la última carga, y se cargó/corrigió hace menos
 // de "duracionVerdeMin" minutos? Si no hay timestamp, no se resalta.
 function esNumeroRecienCargado(provKey, idx) {
   const ts = ultimaCargaTimestamps[provKey]?.[idx];
-  if (!ts) return false;
+  if (!ts || ts < ultimaCargaMs - MISMA_CARGA_MS) return false;
   const minutosTranscurridos = (Date.now() - ts) / 60000;
   return minutosTranscurridos < duracionVerdeMin;
 }
@@ -620,6 +631,7 @@ function render() {
   const entrada = cacheNumeros[claveSlot];
   const d = entrada ? entrada.nums : numerosVacios();
   ultimaCargaTimestamps = entrada ? entrada.ts : {};
+  calcularUltimaCarga();
   const nroSorteo = cacheNumeroSorteo[claveSlot];
   document.getElementById('badge-nsorteo').textContent = nroSorteo ? `SORTEO N° ${nroSorteo}` : '';
 
