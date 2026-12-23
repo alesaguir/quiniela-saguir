@@ -99,6 +99,9 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .buscador input{font-size:20px;padding:15px 48px 15px 18px;border-radius:14px;}
   .buscador input::-webkit-search-cancel-button{-webkit-appearance:none;display:none;}
   .buscador .limpiar{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:4px 8px;display:none;}
+  .modos{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px;}
+  .modo{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:7px 14px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;}
+  .modo.activa{border-color:var(--gold);color:var(--gold);background:rgba(240,180,41,.08);}
   .resumen{color:var(--muted);font-size:13px;margin:0 2px 10px;}
   .resumen b{color:var(--text);}
   .bloque-num{display:flex;align-items:baseline;gap:10px;margin:16px 2px 6px;}
@@ -248,6 +251,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                  onkeydown="if(event.key==='Escape'){limpiarBusqueda();}">
           <button class="limpiar" id="q-limpiar" title="Borrar" onclick="limpiarBusqueda()">✕</button>
         </div>
+        <div class="modos" id="b-modos"></div>
         <div id="b-resultado"></div>
       </div>
 
@@ -464,7 +468,7 @@ async function logout() {
   // Se olvida todo lo que se trajo (la copia guardada en la compu queda, para no volver a traerla)
   S.sesion++; S.cargando = null; S.cargado = false; S.faltaSQL = false; S.error = null;
   S.listas = []; S.entradas = new Map(); S.versiones = new Map(); S.grupos = []; S.porNumero = new Map();
-  S.listaSel = null; S.ocupado = false; S.pegar = null; S.subir = null; S.filtroLista = ''; S.verTodo = false; S.vista = 'buscar';
+  S.listaSel = null; S.ocupado = false; S.pegar = null; S.subir = null; S.filtroLista = ''; S.verTodo = false; S.vista = 'buscar'; S.modo = 'contiene';
   S.borrador = { numero: '', texto: '' };
   $('q').value = '';
   mostrarVista('buscar');
@@ -538,6 +542,7 @@ function mostrarSolo(id) {
 const S = {
   sesion: 0,            // cambia al salir: lo que llegue después de salir no se usa
   cargado: false,
+  modo: 'contiene',     // cómo se busca: 'contiene', 'empieza' o 'termina'
   cargando: null,
   faltaSQL: false,
   error: null,
@@ -731,6 +736,15 @@ function pintar() {
 // =====================
 // 🔎 BUSCAR
 // =====================
+// Cómo tiene que estar lo que se escribe, en el número o en una palabra del significado
+const MODOS = [['contiene', 'Contiene'], ['empieza', 'Empieza con'], ['termina', 'Termina con']];
+function elegirModo(m) { S.modo = m; pintarBusqueda(); $('q').focus(); }
+function pintarModos() {
+  $('b-modos').innerHTML = MODOS.map(([m, et]) => `<button class="modo${S.modo === m ? ' activa' : ''}" id="modo-${m}" aria-pressed="${S.modo === m}" onclick="elegirModo('${m}')">${et}</button>`).join('');
+}
+const numeroCumple = (n, t) => (S.modo === 'empieza' ? n.startsWith(t) : S.modo === 'termina' ? n.endsWith(t) : n.includes(t));
+// (el significado normalizado son palabras separadas por un espacio: sirve cualquiera de ellas, no solo la primera o la última)
+const textoCumple = (norm, p) => (S.modo === 'empieza' ? (' ' + norm).includes(' ' + p) : S.modo === 'termina' ? (norm + ' ').includes(p + ' ') : norm.includes(p));
 let pintarPendiente = 0;
 function alEscribir() {
   // con muchísimas entradas, se busca una sola vez por cuadro (no en cada tecla si se escribe muy rápido)
@@ -746,7 +760,11 @@ function resaltar(texto, palabras) {
   const marcas = new Array(chars.length).fill(false);
   palabras.forEach(p => {
     let i = base.indexOf(p);
-    while (i >= 0) { for (let k = i; k < i + p.length && k < marcas.length; k++) marcas[k] = true; i = base.indexOf(p, i + p.length); }
+    while (i >= 0) {
+      const va = S.modo === 'empieza' ? i === 0 || base[i - 1] === ' ' : S.modo === 'termina' ? i + p.length >= base.length || base[i + p.length] === ' ' : true;
+      if (va) for (let k = i; k < i + p.length && k < marcas.length; k++) marcas[k] = true;
+      i = base.indexOf(p, i + (va ? p.length : 1));
+    }
   });
   let h = '', abierto = false;
   chars.forEach((c, i) => {
@@ -764,6 +782,7 @@ const MAX_RESULTADOS = 150;
 function pintarBusqueda() {
   const cont = $('b-resultado');
   const q = $('q').value;
+  pintarModos();
   $('q-limpiar').style.display = q ? 'block' : 'none';
   const partes = normalizar(q).split(' ').filter(Boolean);
   if (!S.listas.length) {
@@ -777,45 +796,56 @@ function pintarBusqueda() {
       <div class="listas-chicas">${S.listas.map(l => etiqueta(l, 'grande')).join('')}</div>`;
     return;
   }
-  const numeros = partes.filter(numeroOk).map(formatoNumero);
+  const escritos = [...new Set(partes.filter(numeroOk))];   // como se escribieron ("5" también encuentra 15, 50 y 250)
   const palabras = partes.filter(p => !numeroOk(p));
 
-  // Solo números: todo lo que significa cada uno, en todas las listas
+  // Solo números: el que se escribió (en Contiene, siempre primero) y los otros que lo contienen, empiezan o terminan
+  // así, con todo lo que significa cada uno en todas las listas
   if (!palabras.length) {
+    let h = '', filas = 0, cortado = false;
     const vistos = new Set();
-    let h = '';
-    numeros.forEach(n => {
-      if (vistos.has(n)) return;
-      vistos.add(n);
-      const gs = (S.porNumero.get(n) || []).slice().sort((a, b) => a.pos - b.pos || colTexto.compare(a.texto, b.texto));
-      const listas = new Set(gs.map(g => g.lista.id)).size;
-      h += `<div class="bloque-num"><span class="grande">${esc(n)}</span><span>${gs.length
-        ? `${plural(gs.length, 'significado', 'significados')} en ${plural(listas, 'lista', 'listas')}`
-        : 'No está en ninguna lista'}</span></div>`;
-      h += gs.map(g => filaResultado(g, [n], [])).join('');
+    escritos.forEach(t => {
+      const justo = formatoNumero(t);
+      const otros = [...S.porNumero.keys()].filter(n => n !== justo && numeroCumple(n, t)).sort(porNumero);
+      const van = (S.modo === 'contiene' || numeroCumple(justo, t) ? [justo] : []).concat(otros).filter(n => !vistos.has(n));
+      if (otros.length || !van.length) h += `<div class="resumen">${van.length ? `<b>${plural(van.filter(n => S.porNumero.has(n)).length, 'número', 'números')}</b> que ${S.modo === 'contiene' ? 'contienen' : S.modo === 'empieza' ? 'empiezan con' : 'terminan con'} «${esc(t)}»`
+        : `No hay números que ${S.modo === 'empieza' ? 'empiecen' : 'terminen'} con «${esc(t)}».`}</div>`;
+      van.forEach(n => {
+        if (filas >= MAX_RESULTADOS) { cortado = true; return; }
+        vistos.add(n);
+        const gs = (S.porNumero.get(n) || []).slice().sort((a, b) => a.pos - b.pos || colTexto.compare(a.texto, b.texto));
+        const listas = new Set(gs.map(g => g.lista.id)).size;
+        h += `<div class="bloque-num"><span class="grande">${esc(n)}</span><span>${gs.length
+          ? `${plural(gs.length, 'significado', 'significados')} en ${plural(listas, 'lista', 'listas')}`
+          : 'No está en ninguna lista'}</span></div>`;
+        h += gs.map(g => filaResultado(g, [n], [])).join('');
+        filas += Math.max(1, gs.length);
+      });
     });
+    if (cortado) h += '<div class="resumen" style="margin-top:14px;">Hay más: escribí otra cifra para achicar la búsqueda.</div>';
     cont.innerHTML = h;
     return;
   }
 
-  // Palabras (y, si hay, números): los significados que tienen todas las palabras
+  // Palabras (y, si hay, números): los significados que tienen todas las palabras (según Contiene, Empieza o Termina)
+  const numeroVa = (n, t) => n === formatoNumero(t) || numeroCumple(n, t);
   const frase = palabras.join(' ');
   const encontrados = [];
   for (const g of S.grupos) {
-    if (!palabras.every(p => g.norm.includes(p))) continue;
-    if (numeros.length && !numeros.every(n => g.numeros.includes(n))) continue;
+    if (!palabras.every(p => textoCumple(g.norm, p))) continue;
+    if (!escritos.every(t => g.numeros.some(n => numeroVa(n, t)))) continue;
     const lugar = g.norm === frase ? 0 : g.norm.startsWith(frase) ? 1 : (' ' + g.norm).includes(' ' + frase) ? 2 : 3;
     encontrados.push({ g, lugar });
   }
   encontrados.sort((a, b) => a.lugar - b.lugar || a.g.norm.length - b.g.norm.length || colTexto.compare(a.g.texto, b.g.texto) || a.g.pos - b.g.pos);
   if (!encontrados.length) {
-    cont.innerHTML = `<div class="vacio">No hay nada con «${esc(q.trim())}». Probá con otra palabra o con menos letras.</div>`;
+    cont.innerHTML = `<div class="vacio">No hay nada ${S.modo === 'empieza' ? 'que empiece con' : S.modo === 'termina' ? 'que termine con' : 'con'} «${esc(q.trim())}». Probá con otra palabra${S.modo === 'contiene' ? ' o con menos letras' : ' o tocá Contiene'}.</div>`;
     return;
   }
   const muestra = encontrados.slice(0, MAX_RESULTADOS);
   cont.innerHTML = `<div class="resumen"><b>${plural(encontrados.length, 'significado', 'significados')}</b>${encontrados.length > MAX_RESULTADOS
       ? ` (se ven los primeros ${MAX_RESULTADOS}: escribí más letras para achicar la búsqueda)` : ''}</div>`
-    + muestra.map(x => filaResultado(x.g, numeros, palabras)).join('');
+    + muestra.map(x => filaResultado(x.g, x.g.numeros.filter(n => escritos.some(t => numeroVa(n, t))), palabras)).join('');
 }
 
 // =====================
