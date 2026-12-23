@@ -1089,9 +1089,11 @@ async function cargarJuegosStockConfig() {
     const juegos = todos.filter(j => !j.fecha_limite_carga || j.fecha_limite_carga >= hoy);
     juegosCifrasCache = {};
     juegos.forEach(j => { juegosCifrasCache[j.nombre] = j.cifras || 5; });
+    const elegido = sel.value; // el que estaba elegido queda elegido (por ejemplo, después de guardar un movimiento)
     sel.innerHTML = juegos.length === 0
       ? '<option value="">Sin juegos disponibles para cargar</option>'
       : juegos.map(j => `<option value="${escH(j.nombre)}">${escH(j.nombre)} (${escH(j.cifras || 5)} cifras)</option>`).join('');
+    if (elegido && juegos.some(j => j.nombre === elegido)) sel.value = elegido;
     actualizarCifrasJuego();
   } catch(e) {
     console.error(e);
