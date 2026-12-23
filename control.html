@@ -77,6 +77,18 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .juego-tab:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
 
   /* Quiniela */
+  .qc-imp{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .qc-imp input{width:150px;font-size:20px;font-weight:700;text-align:right;scroll-margin-top:170px;}
+  .qc-tabla{width:100%;border-collapse:collapse;font-size:14px;}
+  .qc-tabla th{font-size:11.5px;color:var(--muted);font-weight:600;padding:6px 6px;text-align:right;white-space:nowrap;}
+  .qc-tabla th:first-child,.qc-tabla td:first-child{text-align:left;color:var(--text);white-space:nowrap;font-weight:600;}
+  .qc-tabla td{padding:8px 6px;border-top:1px solid var(--border);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .qc-tabla td small{display:block;font-size:11px;color:var(--gold);}
+  .qc-tabla td small i{font-style:normal;}
+  .qc-tabla td.no{color:var(--muted);}
+  .qc-caja{overflow-x:auto;}
+  .qc-tit{font-weight:700;font-size:14px;margin:18px 0 4px;}
+  @media(max-width:600px){ .qc-tabla{font-size:12px;} .qc-tabla th{font-size:10.5px;} .qc-tabla th,.qc-tabla td{padding:7px 3px;} .qc-tabla .qc-s{display:none;} .qc-tabla td small{font-size:10px;} .qc-tabla td small i{display:block;} }
   .q-sorteos{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px;}
   .q-sorteo{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:7px 12px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;text-align:left;line-height:1.25;}
   .q-sorteo small{display:block;font-weight:500;font-size:11px;color:var(--muted);}
@@ -386,6 +398,20 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 
          <!-- ===== QUINIELA: ¿el ticket tiene premio? (no se guarda nada) ===== -->
          <div id="izq-quiniela" style="display:none;">
+          <!-- 🧮 Calculadora: cuánto paga cada jugada (no guarda nada) -->
+          <div class="card" id="qc-card">
+            <div class="card-header" style="cursor:pointer;" onclick="qcAbrir()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();qcAbrir();}">
+              <div class="card-title">🧮 Calculadora <small>— ¿cuánto saco si juego…?</small></div>
+              <span id="qc-flecha" style="color:var(--muted);">▸ Abrir</span>
+            </div>
+            <div class="card-body" id="qc-cuerpo" style="display:none;">
+              <div class="qc-imp"><label for="qc-importe" style="font-weight:600;">Si juega $</label>
+                <input class="form-input" id="qc-importe" inputmode="decimal" maxlength="20" value="1000" oninput="qcPintar()" onfocus="this.select()">
+                <span class="ayuda">en una quiniela, saca:</span></div>
+              <div id="qc-resultado"></div>
+            </div>
+          </div>
+
           <div class="card">
             <div class="card-header">
               <div class="card-title">🎰 Sorteo de la Quiniela</div>
@@ -3078,10 +3104,52 @@ function qCalcular() {
   return R;
 }
 
+// =====================
+// 🧮 CALCULADORA DE LA QUINIELA: lo que paga cada jugada, con la misma tabla de pagos y la misma cuenta que el ticket
+// =====================
+const QC = { abierta: false };
+function qcAbrir() {
+  QC.abierta = !QC.abierta;
+  $('qc-cuerpo').style.display = QC.abierta ? 'block' : 'none';
+  $('qc-flecha').textContent = QC.abierta ? '▾ Cerrar' : '▸ Abrir';
+  qcPintar();
+  if (QC.abierta) $('qc-importe').focus();
+}
+const qcUbic = u => (u === 1 ? 'A la cabeza' : `A los ${u}`);
+// Una casilla: lo que paga siempre y, si en algún sorteo paga distinto (las 3 cifras de la Vespertina), también eso
+function qcCasilla(cent, filas) {
+  const general = filas.find(r => !r.sorteo), monto = r => fmtPesos(qPremioCent(cent, r, 1) / 100).replace('$ ', '<span class="qc-s">$ </span>');
+  const especiales = filas.filter(r => r.sorteo && (!general || qPremioCent(cent, r, 1) !== qPremioCent(cent, general, 1)));
+  if (!general && !especiales.length) return '<td class="no">—</td>';
+  return `<td>${general ? monto(general) : ''}${especiales.map(r => `<small><i>${esc(qNombreSorteo(r.sorteo))}: </i>${monto(r)}</small>`).join('')}</td>`;
+}
+function qcPintar() {
+  if (!QC.abierta || !$('qc-resultado')) return;
+  const cont = $('qc-resultado'), cent = qLeerImporte($('qc-importe').value), pagos = Q.base ? Q.base.pagos : null;
+  if (!pagos) { cont.innerHTML = `<div class="vacio">${Q.cargando ? 'Cargando la tabla de pagos…' : 'No se pudo traer la tabla de pagos. Tocá 🔄 Actualizar.'}</div>`; return; }
+  if (cent === null) { cont.innerHTML = '<div class="ayuda">Escribí cuánto quiere jugar (por ejemplo, 1000).</div>'; return; }
+  if (Number.isNaN(cent) || cent <= 0) { cont.innerHTML = '<div class="aviso aviso-oro">Ese importe no está bien escrito. Por ejemplo: 1000, 1.500 o 2500,50.</div>'; return; }
+  let h = cent < Q.base.minimoCent ? `<div class="aviso aviso-oro">La apuesta mínima es ${fmtPesos(Q.base.minimoCent / 100)} por quiniela.</div>` : '';
+  const deCifras = pagos.filter(r => r.tipo === 'cifras'), ubic = qUbicaciones('cifras', 'ubicacion');
+  const cifras = [...new Set(deCifras.map(r => Number(r.cifras)))].filter(n => n >= 1 && n <= 4).sort((a, b) => b - a);
+  h += `<div class="qc-caja"><table class="qc-tabla" id="qc-cifras"><thead><tr><th></th>${cifras.map(c => `<th>${c === 1 ? '1 cifra' : c + ' cifras'}</th>`).join('')}</tr></thead><tbody>`
+    + ubic.map(u => `<tr><td>${qcUbic(u)}</td>${cifras.map(c => qcCasilla(cent, deCifras.filter(r => Number(r.cifras) === c && Number(r.ubicacion) === u))).join('')}</tr>`).join('')
+    + '</tbody></table></div>';
+  const red = pagos.filter(r => r.tipo === 'redoblona');
+  if (red.length) {
+    const u1 = qUbicaciones('redoblona', 'ubicacion'), u2 = qUbicaciones('redoblona', 'ubicacion2');
+    h += `<div class="qc-tit">Redoblona <span class="ayuda" style="font-weight:400;">(un número en una ubicación y el otro en la otra)</span></div>
+      <div class="qc-caja"><table class="qc-tabla" id="qc-redoblona"><thead><tr><th>1.º número</th>${u2.map(u => `<th>2.º ${qcUbic(u).toLowerCase()}</th>`).join('')}</tr></thead><tbody>`
+      + u1.map(a => `<tr><td>${qcUbic(a)}</td>${u2.map(b => qcCasilla(cent, red.filter(r => Number(r.ubicacion) === a && Number(r.ubicacion2) === b))).join('')}</tr>`).join('')
+      + '</tbody></table></div>';
+  }
+  cont.innerHTML = h + '<div class="ayuda" style="margin-top:12px;">Es lo que paga cada vez que sale el número, en una quiniela. Si reparte el importe entre varias quinielas, escribí lo que va en cada una.</div>';
+}
+
 // ---- Pantalla ----
 function qPintarTodo() {
   if (!$('izq-quiniela')) return;
-  qPintarSorteo(); qPintarTicket(); qPintarResultado();
+  qPintarSorteo(); qPintarTicket(); qPintarResultado(); qcPintar();
 }
 function qPintarSorteo() {
   $('q-fecha').value = Q.fecha || '';
