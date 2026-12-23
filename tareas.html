@@ -124,6 +124,8 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .falto-txt{color:var(--red);font-weight:600;}
 
   /* Lista */
+  .tarea.urgente:not(.hecha){background:rgba(230,57,70,.07);box-shadow:inset 3px 0 0 var(--red);padding-left:12px;}
+  .turno-tit.urgentes{color:var(--red);}
   .filtros{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
   .filtro{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:6px 12px;font:600 12.5px 'DM Sans',sans-serif;cursor:pointer;}
   .filtro.activa{border-color:var(--gold);color:var(--gold);background:rgba(240,180,41,.08);}
@@ -249,6 +251,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             </div>
             <div id="d-progreso"></div>
             <div id="d-aviso"></div>
+            <div class="filtros" id="d-filtros" style="display:none;"></div>
             <div id="d-lista"></div>
           </div>
         </div>
@@ -392,6 +395,10 @@ function diasTexto(dias) {
 }
 const TURNOS = [['manana', '🌅 Mañana'], ['tarde', '🌇 Tarde']];
 const nombreTurno = t => (t === 'tarde' ? 'Tarde' : 'Mañana');
+// Prioridad: 2 = 🔴 Urgente, 1 = 🟡 Importante, 0 = Normal (como vienen todas)
+const PRIORIDADES = [[0, 'Normal', ''], [1, '🟡 Importante', 'etiq-oro'], [2, '🔴 Urgente', 'etiq-rojo']];
+const prio = t => (Number(t.prioridad) === 2 ? 2 : Number(t.prioridad) === 1 ? 1 : 0);
+const etiqPrioridad = t => (prio(t) ? `<span class="etiq ${PRIORIDADES[prio(t)][2]}">${PRIORIDADES[prio(t)][1]}</span>` : '');
 
 // =====================
 // LOGIN / SESIÓN
@@ -580,12 +587,22 @@ const T = {
   hoy: null,            // la fecha de hoy (cambia sola a la medianoche)
   dia: null,            // el día que se mira en "Hoy"
   vista: 'hoy',
+  soloPend: leerSoloPend(),   // en "Hoy": ver solo las que faltan hacer
   ocupado: false,
   filtro: 'todos',      // en la lista: 'todos', 0..6 (un día) o 'fecha'
   form: null,           // formulario abierto: { id (null = nueva), texto, turno, hora, tipo: 'semana'|'fecha', dias, fecha, adelantable }
   ultimaCarga: 0
 };
 const hoyLocal = () => fISO(new Date());
+// "Solo pendientes" queda como se dejó en esta compu o celular
+function leerSoloPend() { try { return localStorage.getItem('tareas_solo_pendientes') === '1'; } catch (e) { return false; } }
+function elegirSoloPend(si) {
+  T.soloPend = !!si;
+  try { localStorage.setItem('tareas_solo_pendientes', si ? '1' : '0'); } catch (e) { /* sin esto anda igual */ }
+  pintarDia();
+}
+// ¿Ya se corrió migracion_prioridad_tareas.sql? (sin ese SQL, las tareas no traen la prioridad y no se muestra)
+const hayPrioridad = () => !T.tareas.length || T.tareas[0].prioridad !== undefined;
 
 // Al entrar: las tareas y los tildes de hoy (2 consultas)
 async function cargarTodo() {
@@ -709,6 +726,7 @@ function pintarDia() {
   $('d-titulo').textContent = esHoy ? '✅ Tareas de hoy' : pasado ? '✅ Tareas de ese día' : '✅ Tareas de ese día (todavía no llegó)';
   const lista = tareasDelDia(f), cont = $('d-lista');
   const hechas = T.hechas[f];
+  $('d-filtros').style.display = hechas !== undefined && lista.length ? '' : 'none';
   if (hechas === undefined) {
     $('d-progreso').innerHTML = ''; $('d-aviso').innerHTML = '';
     cont.innerHTML = T.hechasError[f]
@@ -729,13 +747,23 @@ function pintarDia() {
     <div class="ayuda" style="margin-bottom:10px;">${n === lista.length ? '🎉 ¡Están todas hechas!' : esHoy ? 'Tocá una tarea cuando la termines: queda tildada con tu nombre y la hora.' : pasado ? `Faltaron ${lista.length - n}.` : textoFuturo(f, lista)}</div>`;
   $('d-aviso').innerHTML = pasado ? '<div class="aviso aviso-oro">Es un día que ya pasó: se ve lo que se hizo, pero ya no se puede tildar.</div>' : '';
   const ahora = new Date(), minAhora = ahora.getHours() * 60 + ahora.getMinutes();
+  const faltan = lista.length - n;
+  $('d-filtros').innerHTML = [[false, `Todas (${lista.length})`], [true, `⏳ Solo pendientes (${faltan})`]]
+    .map(([v, et]) => `<button class="filtro${T.soloPend === v ? ' activa' : ''}" onclick="elegirSoloPend(${v})">${et}</button>`).join('');
+  if (T.soloPend && !faltan) { cont.innerHTML = `<div class="vacio">🎉 No queda nada pendiente${esHoy ? ' para hoy' : ' de ese día'}.</div>`; return; }
+  // Lo urgente, arriba de todo (de la mañana y de la tarde); después cada turno, con lo importante primero
   let h = '';
-  TURNOS.forEach(([turno, titulo]) => {
-    const del = lista.filter(t => t.turno === turno);
+  const grupo = (titulo, clase, del, conTurno) => {
     if (!del.length) return;
     const nh = del.filter(t => hechaDe(t.serie, f)).length;
-    h += `<div class="turno-tit">${titulo} <small>${nh} de ${del.length}</small></div>`;
-    del.forEach(t => { h += filaDia(t, f, esHoy, pasado, minAhora); });
+    const ver = T.soloPend ? del.filter(t => !hechaDe(t.serie, f)) : del;
+    if (!ver.length) return;
+    h += `<div class="turno-tit${clase}">${titulo} <small>${nh} de ${del.length}</small></div>`;
+    ver.forEach(t => { h += filaDia(t, f, esHoy, pasado, minAhora, conTurno); });
+  };
+  grupo('🔴 Urgente', ' urgentes', lista.filter(t => prio(t) === 2), true);
+  TURNOS.forEach(([turno, titulo]) => {
+    grupo(titulo, '', lista.filter(t => t.turno === turno && prio(t) === 1).concat(lista.filter(t => t.turno === turno && prio(t) === 0)), false);
   });
   cont.innerHTML = h;
 }
@@ -746,14 +774,17 @@ function textoFuturo(f, lista) {
     ? 'Este día todavía no llegó. Si sobra tiempo, se pueden adelantar las marcadas ⏩ (las demás se tildan el mismo día).'
     : 'Este día todavía no llegó: las tareas se tildan el mismo día (ninguna de este día se puede adelantar).';
 }
-function filaDia(t, f, esHoy, pasado, minAhora) {
+function filaDia(t, f, esHoy, pasado, minAhora, conTurno) {
   const hh = hechaDe(t.serie, f);
   const tildable = sePuedeTildar(t, f);
   const clases = ['tarea'];
   if (hh) clases.push('hecha'); else if (pasado) clases.push('falto');
   if (!esHoy && !pasado) clases.push('futura');
   if (tildable || (hh && f > T.hoy)) clases.push('tildable');
+  if (prio(t) === 2) clases.push('urgente');
   const info = [];
+  if (prio(t) === 1) info.push(etiqPrioridad(t));
+  if (conTurno) info.push(`<span class="etiq">${TURNOS[ordenTurno(t.turno)][1]}</span>`);
   if (t.hora) {
     const hora = horaCorta(t.hora);
     if (esHoy && !hh) {
@@ -795,6 +826,7 @@ async function tocarTarea(serie) {
     const filas = await apiCambiar('tareas_hechas', 'POST', [{ agencia_id: AG(), serie, fecha: f }]);
     T.hechas[f] = T.hechas[f].filter(x => x.serie !== serie).concat(filas[0]);
     if (f > T.hoy) showToast(`⏩ Adelantada: queda hecha para el ${fechaCorta(f)}`);
+    else if (T.soloPend) showToast('✅ Hecha: salió de las pendientes');
   } catch (e) {
     if (e.code === '23505') {   // otro la tildó recién
       showToast('Esa tarea ya la había tildado otra persona. Actualicé la lista.', 'err');
@@ -889,7 +921,7 @@ function pintarLista() {
     if (!fec.length) h += `<div class="vacio">Ninguna.${puedeEditar ? ' Para una tarea de un solo día, tocá ➕ Agregar tarea y elegí "Una sola vez".' : ''}</div>`;
     fec.forEach(t => { h += filaLista(t, null, null); });
   }
-  if (puedeEditar) h += '<div class="ayuda" style="margin-top:14px;">Los cambios valen desde hoy. En el 📜 Historial, los días anteriores quedan como estaban.</div>';
+  if (puedeEditar) h += '<div class="ayuda" style="margin-top:14px;">Los cambios valen desde hoy. En el 📜 Historial, los días anteriores quedan como estaban.' + (hayPrioridad() ? ' En ✅ Hoy, lo 🔴 urgente va arriba de todo y lo 🟡 importante, primero en su turno.' : '') + '</div>';
   $('l-lista').innerHTML = h;
 }
 function filaLista(t, antes, despues) {
@@ -898,6 +930,7 @@ function filaLista(t, antes, despues) {
   info.push(t.fecha ? `<span class="etiq etiq-oro">📅 ${esc(fechaCorta(t.fecha))}${t.fecha === T.hoy ? ' (hoy)' : ''}</span>` : `<span class="etiq">${esc(diasTexto(t.dias))}</span>`);
   if (t.fecha) info.push(`<span class="etiq">${nombreTurno(t.turno)}</span>`);
   if (t.hora) info.push(`<span class="etiq">🕗 ${horaCorta(t.hora)}</span>`);
+  if (prio(t)) info.unshift(etiqPrioridad(t));
   if (t.adelantable) info.push('<span class="etiq etiq-verde">⏩ Se puede adelantar</span>');
   let acc = '';
   if (puedeEditar) {
@@ -915,11 +948,11 @@ function abrirFormulario(id) {
   if (!puedeEditar || T.ocupado) return;
   if (id === null) {
     const dia = T.filtro !== 'todos' && T.filtro !== 'fecha' ? [Number(T.filtro)] : [];
-    T.form = { id: null, texto: '', turno: 'manana', hora: '', tipo: T.filtro === 'fecha' ? 'fecha' : 'semana', dias: dia, fecha: '', adelantable: false };
+    T.form = { id: null, texto: '', turno: 'manana', hora: '', tipo: T.filtro === 'fecha' ? 'fecha' : 'semana', dias: dia, fecha: '', adelantable: false, prioridad: 0 };
   } else {
     const t = T.tareas.find(x => x.id === id);
     if (!t) return;
-    T.form = { id, texto: t.texto, turno: t.turno, hora: horaCorta(t.hora), tipo: t.fecha ? 'fecha' : 'semana', dias: (t.dias || []).map(Number), fecha: t.fecha || '', adelantable: !!t.adelantable };
+    T.form = { id, texto: t.texto, turno: t.turno, hora: horaCorta(t.hora), tipo: t.fecha ? 'fecha' : 'semana', dias: (t.dias || []).map(Number), fecha: t.fecha || '', adelantable: !!t.adelantable, prioridad: prio(t) };
   }
   pintarLista();
   const el = $('f-texto');
@@ -951,6 +984,8 @@ function formulario() {
   h += `<div class="form-fila"><span class="form-label">Turno</span>
       <label class="chk"><input type="radio" name="f-turno" ${f.turno === 'manana' ? 'checked' : ''} onchange="fCampo('turno', 'manana')"> Mañana</label>
       <label class="chk"><input type="radio" name="f-turno" ${f.turno === 'tarde' ? 'checked' : ''} onchange="fCampo('turno', 'tarde')"> Tarde</label></div>
+    ${hayPrioridad() ? `<div class="form-fila"><span class="form-label">Prioridad</span>${PRIORIDADES.map(([v, et]) =>
+      `<label class="chk"><input type="radio" name="f-prioridad" id="f-prioridad-${v}" ${f.prioridad === v ? 'checked' : ''} onchange="fCampo('prioridad', ${v})"> ${et}</label>`).join('')}</div>` : ''}
     <div class="form-fila"><span class="form-label">Hora</span>
       <input type="time" class="form-input" id="f-hora" value="${esc(f.hora)}" oninput="fCampo('hora', this.value)" onchange="fCampo('hora', this.value)">
       <button class="btn-txt" type="button" onclick="fCampo('hora', '');$('f-hora').value=''">Sin hora</button>
@@ -979,16 +1014,20 @@ async function guardarTarea() {
   }
   const hora = String(f.hora || '').trim();
   if (hora && !/^\d{2}:\d{2}$/.test(hora)) { showToast('⚠️ La hora no está bien escrita (por ejemplo: 20:15)', 'err'); return; }
-  const nueva = f.id === null;
+  const nueva = f.id === null, prioridad = prio(f);
   T.ocupado = true;
   try {
-    const r = await api('rpc/tareas_guardar', { method: 'POST', body: { p_agencia: AG(), p_id: f.id, p_texto: texto, p_turno: f.turno === 'tarde' ? 'tarde' : 'manana', p_hora: hora || null, p_dias: dias, p_fecha: fecha, p_adelantable: !!f.adelantable } });
+    const r = await api('rpc/tareas_guardar', { method: 'POST', body: { p_agencia: AG(), p_id: f.id, p_texto: texto, p_turno: f.turno === 'tarde' ? 'tarde' : 'manana', p_hora: hora || null, p_dias: dias, p_fecha: fecha, p_adelantable: !!f.adelantable,
+      ...(hayPrioridad() && (prioridad || !nueva) ? { p_prioridad: prioridad } : {}) } });
     if (!Array.isArray(r) || !r.length) throw Object.assign(new Error('No se guardó'), { code: 'sin-filas' });
     T.form = null;
     try { await recargarTareas(); } catch (e) { console.error(e); T.tareas = T.tareas.filter(x => x.id !== r[0].id).concat(r[0]); }
     showToast(nueva ? '✅ Tarea agregada' : '✅ Tarea cambiada');
-    registrarActividad('Tareas', `${nueva ? 'Agregó' : 'Cambió'} la tarea: ${texto} (${fecha ? 'el ' + fechaCorta(fecha) : diasTexto(dias)}, ${nombreTurno(f.turno).toLowerCase()}${hora ? ', ' + hora : ''}${f.adelantable ? ', se puede adelantar' : ''})`);
-  } catch (e) { errorGuardar(e); }
+    registrarActividad('Tareas', `${nueva ? 'Agregó' : 'Cambió'} la tarea: ${texto} (${fecha ? 'el ' + fechaCorta(fecha) : diasTexto(dias)}, ${nombreTurno(f.turno).toLowerCase()}${hora ? ', ' + hora : ''}${f.adelantable ? ', se puede adelantar' : ''}${prioridad ? ', ' + PRIORIDADES[prioridad][1].slice(3).toLowerCase() : ''})`);
+  } catch (e) {
+    if (prioridad && esFaltaSQL(e)) showToast('❌ Para usar la prioridad falta correr en Supabase migracion_prioridad_tareas.sql', 'err');
+    else errorGuardar(e);
+  }
   T.ocupado = false;
   pintarLista();
 }
@@ -1178,7 +1217,7 @@ const pdfTexto = s => String(s == null ? '' : s)
   .replace(/[​-‍⁠﻿]/g, '').replace(/[–—−]/g, '-').replace(/…/g, '...')
   .replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/•/g, '·')
   .replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/[^\u0000-ÿ]/g, '').replace(/\s+/g, ' ').trim();
-const pTextoTarea = t => pdfTexto((t.hora ? horaCorta(t.hora) + ' · ' : '') + t.texto + (t.fecha ? ' (solo este día)' : ''));
+const pTextoTarea = t => pdfTexto((prio(t) === 2 ? 'URGENTE · ' : prio(t) === 1 ? 'Importante · ' : '') + (t.hora ? horaCorta(t.hora) + ' · ' : '') + t.texto + (t.fecha ? ' (solo este día)' : ''));
 function pTituloSemana(dias) {
   const lun = PDFS.lunes, sab = sumarDias(lun, 5);
   return `Semana del lunes ${ddmm(lun)} al sábado ${ddmmaaaa(sab)}` + (dias.length < 6 ? ` · hasta hoy (${fechaCorta(dias[dias.length - 1])})` : '');
