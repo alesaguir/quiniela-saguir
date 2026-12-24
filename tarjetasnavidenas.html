@@ -137,7 +137,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .lista input[type=checkbox]:disabled{cursor:default;}
   .col-num{width:92px;}
   .col-chk{width:74px;}
-  .col-acc{width:86px;white-space:nowrap;text-align:right;}
+  .col-acc{width:124px;white-space:nowrap;text-align:right;}
   .inp{background:transparent;border:1px solid transparent;color:var(--text);border-radius:7px;padding:6px 8px;font:inherit;width:100%;}
   .inp:hover{border-color:var(--border);}
   .inp:focus{border-color:var(--gold);outline:none;background:var(--surface2);}
@@ -194,6 +194,24 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   @media (max-width: 640px){ .parte-fila{grid-template-columns:minmax(0,1fr) 84px 30px;} .parte-nombre{grid-column:1 / -1;} }
   .chk input.inp-mm{width:96px;height:auto;padding:8px 10px;cursor:text;accent-color:auto;}
   .inp-mm.mal{border-color:var(--red);}
+
+  /* 📱 Tarjeta para WhatsApp (aparte de las listas y de lo que se imprime) */
+  .vistas{margin-bottom:16px;max-width:100%;}
+  .vistas button{padding:10px 16px;font-size:13.5px;}
+  .wsp-grilla{display:grid;grid-template-columns:minmax(0,1fr) 440px;grid-template-areas:"quien vista" "textos vista";grid-template-rows:auto 1fr;gap:0 18px;align-items:start;}
+  .wsp-quien{grid-area:quien;}
+  .wsp-vista{grid-area:vista;position:sticky;top:78px;}
+  .wsp-textos{grid-area:textos;}
+  .wsp-nombre{font-size:17px;padding:12px 14px;}
+  .wsp-lienzo{display:block;margin:0 auto;background:#fff;border-radius:3px;box-shadow:0 2px 10px rgba(0,0,0,.5);max-width:100%;}
+  .wsp-botones{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .wsp-botones .btn{flex:1 1 118px;}
+  .segmento-ancho{display:flex;flex-wrap:wrap;}
+  .segmento-ancho button{flex:1 1 auto;padding:9px 12px;font-size:13px;}
+  @media (max-width: 1000px){
+    .wsp-grilla{grid-template-columns:minmax(0,1fr);grid-template-areas:"quien" "vista" "textos";grid-template-rows:none;}
+    .wsp-vista{position:static;}
+  }
 
   /* Ventana para confirmar o escribir */
   .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
@@ -276,6 +294,13 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     <div id="cargando" style="display:none;" class="access-denied">Cargando…</div>
 
     <div id="contenido" style="display:none;">
+
+      <div class="segmento vistas" id="vistas" style="display:none;">
+        <button id="ver-listas" class="sel" onclick="cambiarVista('listas')">📋 Listas e impresión</button>
+        <button id="ver-wsp" onclick="cambiarVista('wsp')">📱 Tarjeta para WhatsApp</button>
+      </div>
+
+      <div id="vista-listas">
 
       <!-- RESUMEN: cuántas cajas comprar + PDF de todo -->
       <div class="card">
@@ -429,6 +454,107 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           </div>
         </div>
 
+      </div>
+      </div><!-- /vista-listas -->
+
+      <!-- 📱 TARJETA PARA WHATSAPP: una imagen con el nombre que se escriba. No toca las listas ni lo que se imprime -->
+      <div id="vista-wsp" style="display:none;">
+        <div class="wsp-grilla">
+
+          <div class="card wsp-quien">
+            <div class="card-header"><div class="card-title">📱 Tarjeta para WhatsApp <small>— no se agrega a las listas ni suma cajas</small></div></div>
+            <div class="card-body">
+              <div class="op-bloque">
+                <label class="form-label" for="w-nombre">Para quién es</label>
+                <input class="form-input wsp-nombre" id="w-nombre" maxlength="80" autocomplete="off" placeholder="Escribí el nombre" oninput="wNombre(this.value)">
+                <div class="ayuda" style="margin-top:5px;">Sale tal cual lo escribís. Si lo dejás vacío, la tarjeta sale sin nombre.</div>
+              </div>
+              <div class="op-bloque">
+                <label class="form-label">Saludo</label>
+                <div class="segmento segmento-ancho" id="w-saludos">
+                  <button data-valor="navidad" onclick="wPoner('saludo', 'navidad')">🎄 Navidad</button>
+                  <button data-valor="anio_nuevo" onclick="wPoner('saludo', 'anio_nuevo')">🥂 Año Nuevo</button>
+                  <button data-valor="ambas" onclick="wPoner('saludo', 'ambas')">Las dos</button>
+                </div>
+              </div>
+              <div class="op-bloque" style="margin-bottom:0;">
+                <label class="form-label">Forma</label>
+                <div class="segmento segmento-ancho" id="w-formas">
+                  <button data-valor="vertical" onclick="wPoner('forma', 'vertical')">Vertical</button>
+                  <button data-valor="apaisada" onclick="wPoner('forma', 'apaisada')">Apaisada, como la impresa</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card wsp-vista">
+            <div class="card-header"><div class="card-title">👁 Así sale</div><span class="estado-op" id="w-estado"></span></div>
+            <div class="card-body">
+              <div id="w-aviso-letras" class="aviso aviso-rojo" style="display:none;">No se pudieron cargar las letras de la tarjeta (puede ser internet). Recargá la página antes de mandarla.</div>
+              <canvas class="wsp-lienzo" id="w-vista"></canvas>
+              <div class="wsp-botones">
+                <button class="btn btn-primary" id="w-compartir" onclick="wCompartir()" style="display:none;">📤 Compartir</button>
+                <button class="btn btn-primary" id="w-copiar" onclick="wCopiar()">📋 Copiar</button>
+                <button class="btn btn-ghost" id="w-descargar" onclick="wDescargar()">⬇️ Descargar</button>
+              </div>
+              <div class="ayuda" style="margin-top:10px;">En la computadora: <b>Copiar</b> y pegala en WhatsApp Web con Ctrl+V. En el celular: <b>Compartir</b> y elegí WhatsApp.</div>
+            </div>
+          </div>
+
+          <div class="card wsp-textos">
+            <div class="card-header"><div class="card-title">🎨 Texto y diseño <small>— solo de la tarjeta para WhatsApp</small></div></div>
+            <div class="card-body">
+              <div class="op-bloque">
+                <label class="chk" style="margin-bottom:8px;"><input type="checkbox" id="w-con-titulo" onchange="wPoner('con_titulo', this.checked)"> Título arriba del nombre</label>
+                <input class="form-input" id="w-titulo" maxlength="60" oninput="wPoner('titulo', this.value)">
+              </div>
+              <div class="op-bloque">
+                <label class="form-label" for="w-cuerpo">Texto</label>
+                <textarea class="form-input" id="w-cuerpo" rows="3" maxlength="400" oninput="wPoner('cuerpo', this.value)"></textarea>
+              </div>
+              <div class="op-bloque">
+                <label class="form-label" for="w-linea-anio">Línea del año</label>
+                <input class="form-input" id="w-linea-anio" maxlength="120" oninput="wPoner('linea_anio', this.value)">
+                <div class="ayuda" id="w-ayuda-anio" style="margin-top:5px;"></div>
+              </div>
+              <div class="op-bloque">
+                <label class="form-label" for="w-deseos">Antes de la firma</label>
+                <input class="form-input" id="w-deseos" maxlength="80" oninput="wPoner('deseos', this.value)">
+              </div>
+              <div class="op-bloque">
+                <label class="form-label" for="w-firma">Firma</label>
+                <input class="form-input" id="w-firma" maxlength="80" oninput="wPoner('firma', this.value)">
+              </div>
+              <div class="ayuda">El título, el texto y la línea del año son de cada saludo: Navidad, Año Nuevo y Las dos tienen los suyos. La firma es la misma en los tres.</div>
+
+              <div class="op-titulo">Diseño</div>
+              <div class="op-bloque">
+                <div class="disenos" id="w-disenos">
+                  <button class="diseno-btn" data-valor="1" onclick="wPoner('diseno', 1)">1 · Clásica<small>campanas y chimenea</small></button>
+                  <button class="diseno-btn" data-valor="2" onclick="wPoner('diseno', 2)">2 · Felices Fiestas<small>Navidad, Año Nuevo, Reyes</small></button>
+                  <button class="diseno-btn" data-valor="3" onclick="wPoner('diseno', 3)">3 · Guirnalda<small>guirnalda y acebo</small></button>
+                </div>
+              </div>
+              <div class="op-bloque fila-op">
+                <label class="chk"><input type="radio" name="w-color" id="w-color-si" onchange="wPoner('a_color', true)"> A color</label>
+                <label class="chk"><input type="radio" name="w-color" id="w-color-no" onchange="wPoner('a_color', false)"> Blanco y negro</label>
+                <label class="chk"><input type="checkbox" id="w-borde" onchange="wPoner('con_borde', this.checked)"> Borde punteado</label>
+              </div>
+
+              <div class="op-titulo">Letra y tamaño de cada parte <span id="w-partes-diseno" style="text-transform:none;letter-spacing:0;color:var(--muted);"></span></div>
+              <div class="aviso-tam" id="w-aviso-partes" style="margin-bottom:10px;"></div>
+              <div id="w-partes"></div>
+              <div class="ayuda" style="margin-top:6px;">Cada diseño guarda sus letras, y la vertical y la apaisada tienen las suyas.</div>
+
+              <div class="fila-op" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+                <button class="btn btn-ghost btn-chico" onclick="wVolver('letras')">↺ Volver a las letras del diseño</button>
+                <button class="btn btn-ghost btn-chico" onclick="wVolver('textos')">↺ Volver a los textos del comienzo</button>
+              </div>
+              <div class="ayuda" style="margin-top:8px;">Lo que cambies acá se guarda solo para la próxima, en cualquier computadora o celular, y no cambia las tarjetas que se imprimen.</div>
+            </div>
+          </div>
+
+        </div>
       </div>
     </div>
   </div>
@@ -689,6 +815,7 @@ async function fetchConRenovacion(url, opciones) {
 
 async function logout() {
   if (hayCambiosSinGuardar() && !(await dialogo({ titulo: 'Cambios sin guardar', texto: 'Cambiaste el diseño o el texto y no lo guardaste. Si salís, se pierde.', aceptar: 'Salir igual' }))) return;
+  await wGuardar();
   detenerRenovacionSesion();
   if (usuarioActual && usuarioActual.token) {
     await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/logout`, {
@@ -698,6 +825,7 @@ async function logout() {
   }
   usuarioActual = null;
   puedeEditar = false;
+  wAlSalir();
   E.config = null; E.op = null;
   $('login-wrap').style.display = 'flex';
   $('app').style.display = 'none';
@@ -723,7 +851,7 @@ async function api(ruta, { method = 'GET', body, prefer } = {}) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (prefer) headers['Prefer'] = prefer;
   const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
-    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
+    method, headers, keepalive: W.guardando, body: body !== undefined ? JSON.stringify(body) : undefined   // keepalive: que se guarde aunque cierren la página
   });
   const txt = await res.text();
   let data = null;
@@ -792,6 +920,7 @@ async function initApp() {
   mostrarSolo('contenido');
   pintarOpciones();
   refrescar();
+  wAlEntrar();
   fuentesListas().then(ok => { $('aviso-letras').style.display = ok ? 'none' : 'block'; programarVista(); });
 }
 
@@ -821,6 +950,8 @@ async function cargarTodo() {
   E.config = guardada;
   if (!habiaCambios) E.op = clonar(guardada);   // si estaba probando algo sin guardar, no se lo piso
 
+  if (!W.falta) { W.mod = wLimpiar(fila.whatsapp); W.guardado = canon(W.mod); }   // la tarjeta para WhatsApp
+
   E.pestanas = ordenarPestanas(pestanas || []);
   E.personas = personas || [];
   E.marcas = {};
@@ -840,6 +971,7 @@ async function actualizarDatos() {
     await cargarTodo();
     pintarOpciones();
     refrescar();
+    if (W.vista === 'wsp') wPintar();
     showToast('✅ Listas actualizadas');
   } catch (e) {
     showToast('❌ No se pudo actualizar: ' + textoError(e), 'err');
@@ -1102,7 +1234,7 @@ function filaItem(it, enVista) {
     <td class="col-nombre">${nom}</td>
     <td class="col-chk col-flia centro" data-et="Y FLIA."><input type="checkbox" ${it.con_flia ? 'checked' : ''} ${ed ? '' : 'disabled'} title="Agregar «Y FLIA.» al nombre" onchange="cambiarMarca(${k}, 'con_flia', this.checked)"></td>
     <td class="col-chk col-va centro" data-et="Va este año"><input type="checkbox" ${it.va ? 'checked' : ''} ${ed ? '' : 'disabled'} title="Si no va este año, queda guardado igual" onchange="cambiarMarca(${k}, 'va', this.checked)"></td>
-    <td class="col-acc">${ver}${acc}</td>
+    <td class="col-acc">${ed ? `<button class="btn-ico" title="Tarjeta para WhatsApp" onclick="wDe(${k})">📱</button>` : ''}${ver}${acc}</td>
   </tr>`;
 }
 
@@ -1563,6 +1695,7 @@ function deshacerOpciones() {
 }
 
 window.addEventListener('beforeunload', e => {
+  wGuardar();   // la tarjeta para WhatsApp se guarda sola
   if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; }
 });
 
@@ -2202,7 +2335,7 @@ function disenoClasica(ctx, nombre, op, col, VW = 210, VH = 99) {
   pintarSVG(ctx, dibujo('chimenea', chimeneaConGorro), VW - 7 - 33, VH - 7 - hChim, 33, hChim, op.color);
   const bloques = [
     op.titulo && { ...estiloParte(op, 'titulo'), txt: op.titulo, lh: 1, col: col('#a3161f'), al: 'center', mb: 1.5 },
-    { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 3.4 },
+    nombre && { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 3.4 },
     op.cuerpo && { ...estiloParte(op, 'cuerpo'), txt: op.cuerpo, lh: 1.45, col: col('#222222'), al: 'left' },
     op.anio && { ...estiloParte(op, 'anio'), txt: op.anio, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 3.2, mb: 2.6 },
     op.deseos && { ...estiloParte(op, 'deseos'), txt: op.deseos, lh: 1.3, col: col('#333333'), al: 'left' },
@@ -2250,7 +2383,7 @@ function disenoFiestas(ctx, nombre, op, col, VW = 210, VH = 99) {
   });
   const bloques = [
     op.titulo && { ...estiloParte(op, 'titulo'), txt: op.titulo, lh: 1, col: col('#a3161f'), al: 'center', mb: 2.5 },
-    { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 2.6 },
+    nombre && { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 2.6 },
     op.cuerpo && { ...estiloParte(op, 'cuerpo'), txt: op.cuerpo, lh: 1.45, col: col('#222222'), al: 'center' },
     op.anio && { ...estiloParte(op, 'anio'), txt: op.anio, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 2.6, mb: 2.6 }
   ];
@@ -2277,7 +2410,7 @@ function disenoGuirnalda(ctx, nombre, op, col, VW = 210, VH = 99) {
   pintarSVG(ctx, dibujo('ramita-espejo', () => ramita(true)), VW - lado - 24, VH - abajo - hRam, 24, hRam, op.color);
   const bloques = [
     op.titulo && { ...estiloParte(op, 'titulo'), txt: op.titulo, lh: 1, col: col('#a3161f'), al: 'center', mb: 1.6 },
-    { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 1.8 },
+    nombre && { ...estiloParte(op, 'nombre'), txt: nombre, lh: 1.25, col: col('#1d4f2a'), al: 'center', mb: 1.8 },
     op.cuerpo && { ...estiloParte(op, 'cuerpo'), txt: op.cuerpo, lh: 1.25, col: col('#222222'), al: 'center' },
     op.anio && { ...estiloParte(op, 'anio'), txt: op.anio, lh: 1.3, col: col('#a3161f'), al: 'center', mt: 1.8, mb: 1.4 },
     op.deseos && { ...estiloParte(op, 'deseos'), txt: op.deseos, lh: 1.25, col: col('#444444'), al: 'center' },
@@ -2287,6 +2420,408 @@ function disenoGuirnalda(ctx, nombre, op, col, VW = 210, VH = 99) {
   // que la de A4 queda centrado en el lugar que sobra; en la de A4, pegado arriba como en la propuesta.
   const arriba = (b ? 38 : 35) + (gh - (b ? 193 : 198) * 34 / 198);
   escribirTexto(ctx, acomodarTexto(ctx, bloques, { x: 30, y: arriba, w: VW - 60, h: VH - arriba - 6 }, VH <= 99.5, letraInicial(VH)));
+}
+
+// =====================
+// 📱 TARJETA PARA WHATSAPP
+// Una imagen con el nombre que se escriba. No agrega a nadie a las listas, no suma cajas y no cambia lo que se
+// imprime. Arranca con los textos de la tarjeta impresa; en la base se guarda solo lo que se cambió (tarjetas_config,
+// columna "whatsapp"), así lo que no se tocó sigue a la impresa.
+// =====================
+const W_FORMAS = { vertical: { ancho: 120, alto: 160, px: 1200 }, apaisada: { ancho: 210, alto: 99, px: 1600 } };   // mm del diseño y ancho de la imagen
+const W_SALUDOS = {
+  navidad: { con_titulo: true, titulo: 'Feliz Navidad', cuerpo: 'Que la paz y la alegría de esta Navidad lleguen a su hogar y los acompañen siempre.', linea_anio: '¡ MUCHAS FELICIDADES !' },
+  anio_nuevo: { con_titulo: true, titulo: 'Feliz Año Nuevo', cuerpo: 'Que el año que comienza les traiga salud, trabajo y muchas alegrías para compartir.', linea_anio: '¡ FELIZ [AÑO] !' },
+  ambas: null   // los de la tarjeta impresa
+};
+const W_DEL_SALUDO = { con_titulo: 'boolean', titulo: 60, cuerpo: 400, linea_anio: 120 };            // tipo, o largo máximo si es texto
+const W_GENERALES = { saludo: Object.keys(W_SALUDOS), forma: Object.keys(W_FORMAS), diseno: [1, 2, 3], a_color: 'boolean', con_borde: 'boolean', deseos: 80, firma: 80 };
+// Tamaños de letra de la vertical (en la apaisada son los de la impresa), en px como ESTILO_DISENO
+const W_PX_VERTICAL = {
+  1: { titulo: 46, nombre: 24, cuerpo: 18, anio: 16, deseos: 16, firma: 24 },
+  2: { titulo: 50, nombre: 27, cuerpo: 20, anio: 18, deseos: 17, firma: 27 },
+  3: { titulo: 48, nombre: 23, cuerpo: 25, anio: 17, deseos: 21, firma: 21 }
+};
+const W = { nombre: '', mod: {}, guardado: '{}', falta: false, guardando: false, reloj: null, img: null, vista: 'listas' };
+
+const wVale = (v, regla) => regla === 'boolean' ? typeof v === 'boolean' : typeof regla === 'number' ? typeof v === 'string' && v.length <= regla : regla.includes(v);
+// De lo guardado, solo lo que tiene sentido
+function wLimpiar(x) {
+  const out = {};
+  if (!x || typeof x !== 'object') return out;
+  for (const [k, r] of Object.entries(W_GENERALES)) if (wVale(x[k], r)) out[k] = x[k];
+  for (const s of Object.keys(W_SALUDOS)) for (const [k, r] of Object.entries(W_DEL_SALUDO)) {
+    const v = x.textos && x.textos[s] && x.textos[s][k];
+    if (wVale(v, r)) { out.textos = out.textos || {}; (out.textos[s] = out.textos[s] || {})[k] = v; }
+  }
+  for (const f of Object.keys(W_FORMAS)) {
+    const e = limpiarEstilos(x.estilos && x.estilos[f]);
+    if (Object.keys(e).length) { out.estilos = out.estilos || {}; out.estilos[f] = e; }
+  }
+  return out;
+}
+
+// Lo que viene de entrada (sin lo que se cambió acá): lo de la tarjeta impresa; siempre vertical y a color
+function wBase(campo, saludo) {
+  if (campo === 'saludo') return 'ambas';
+  if (campo === 'forma') return 'vertical';
+  if (campo === 'a_color') return true;
+  return (campo in W_DEL_SALUDO && W_SALUDOS[saludo] ? W_SALUDOS[saludo] : E.config)[campo];
+}
+function wValor(campo) {
+  if (!(campo in W_DEL_SALUDO)) return campo in W.mod ? W.mod[campo] : wBase(campo);
+  const s = wValor('saludo'), t = (W.mod.textos && W.mod.textos[s]) || {};
+  return campo in t ? t[campo] : wBase(campo, s);
+}
+// Letra y tamaño de una parte antes de lo que se cambió acá: la letra de la impresa (si ahí eligieron otra) y el tamaño de esta forma
+function wEstiloBase(forma, d, parte) {
+  const imp = (E.config.estilos && E.config.estilos[d] && E.config.estilos[d][parte]) || {}, def = ESTILO_DISENO[d][parte];
+  return { letra: LETRAS[imp.letra] ? imp.letra : def.letra, pt: forma === 'vertical' ? W_PX_VERTICAL[d][parte] * 0.75 : imp.pt || def.px * 0.75 };
+}
+function wEstilo(parte) {
+  const f = wValor('forma'), d = wValor('diseno');
+  const m = W.mod.estilos && W.mod.estilos[f] && W.mod.estilos[f][d] && W.mod.estilos[f][d][parte];
+  return { ...wEstiloBase(f, d, parte), ...(m || {}) };
+}
+// De enero a junio se saluda por el año que está corriendo; después, por el que viene
+function wAnio(hoy = new Date()) { return hoy.getFullYear() + (hoy.getMonth() < 6 ? 0 : 1); }
+
+// Lo que necesita el dibujo
+function wOpciones() {
+  const t = k => String(wValor(k) || '').trim(), forma = wValor('forma'), diseno = wValor('diseno');
+  return {
+    forma, ancho: W_FORMAS[forma].ancho, alto: W_FORMAS[forma].alto, diseno, color: wValor('a_color'), borde: wValor('con_borde'),
+    titulo: wValor('con_titulo') ? t('titulo') : '', cuerpo: t('cuerpo'), anio: reemplazarAnio(t('linea_anio'), wAnio()), deseos: t('deseos'), firma: t('firma'),
+    estilos: { [diseno]: Object.fromEntries(PARTES.map(([p]) => [p, wEstilo(p)])) }
+  };
+}
+const wNombreLimpio = () => W.nombre.trim().replace(/\s+/g, ' ');
+
+// ---------- Pantalla ----------
+function cambiarVista(v) {
+  if (v === 'wsp' && !puedeEditar) return;
+  W.vista = v;
+  $('vista-listas').style.display = v === 'listas' ? '' : 'none';
+  $('vista-wsp').style.display = v === 'wsp' ? '' : 'none';
+  $('ver-listas').classList.toggle('sel', v === 'listas');
+  $('ver-wsp').classList.toggle('sel', v === 'wsp');
+  if (v === 'wsp') wPintar(); else { programarVista(); wGuardar(); }
+}
+// 📱 de una persona de las listas: abre la tarjeta con su nombre
+function wDe(clave) {
+  const p = pestanaActual(), it = p && itemsDePestana(p).find(i => i.clave === clave);
+  if (!it) return;
+  W.nombre = nombreEnTarjeta(it);
+  $('w-nombre').value = W.nombre;
+  cambiarVista('wsp');
+  window.scrollTo(0, 0);
+}
+function wNombre(v) { W.nombre = v; wProgramarVista(); }
+
+// Cambia una opción. Si queda igual que lo que viene de entrada, no se guarda nada (sigue a la impresa)
+function wPoner(campo, valor) {
+  if (!E.config) return;
+  const s = wValor('saludo'), delSaludo = campo in W_DEL_SALUDO;
+  if (delSaludo) {
+    const textos = W.mod.textos || (W.mod.textos = {}), t = textos[s] || (textos[s] = {});
+    if (valor === wBase(campo, s)) delete t[campo]; else t[campo] = valor;
+    if (!Object.keys(t).length) delete textos[s];
+    if (!Object.keys(textos).length) delete W.mod.textos;
+  } else if (valor === wBase(campo)) delete W.mod[campo]; else W.mod[campo] = valor;
+  if (typeof W_GENERALES[campo] === 'number' || typeof W_DEL_SALUDO[campo] === 'number') wProgramarVista();   // se está escribiendo: no se tocan los campos
+  else wPintar();
+  wGuardarLuego();
+}
+function wEstiloPoner(parte, cambio) {
+  const f = wValor('forma'), d = wValor('diseno'), base = wEstiloBase(f, d, parte);
+  const est = W.mod.estilos || (W.mod.estilos = {}), ef = est[f] || (est[f] = {}), ed = ef[d] || (ef[d] = {}), o = { ...(ed[parte] || {}), ...cambio };
+  if (o.letra === base.letra) delete o.letra;
+  if (o.pt !== undefined && Math.abs(o.pt - base.pt) < 0.06) delete o.pt;
+  if (Object.keys(o).length) ed[parte] = o; else delete ed[parte];
+  if (!Object.keys(ed).length) delete ef[d];
+  if (!Object.keys(ef).length) delete est[f];
+  if (!Object.keys(est).length) delete W.mod.estilos;
+  wProgramarVista();
+  wGuardarLuego();
+}
+function wLetra(parte, clave) { if (LETRAS[clave]) wEstiloPoner(parte, { letra: clave }); }
+function wTamano(parte, input) {
+  const v = parseFloat(String(input.value).replace(',', '.')), vale = !isNaN(v) && v >= PT_MIN && v <= PT_MAX;
+  input.classList.toggle('mal', !vale);
+  $('w-aviso-' + parte).textContent = vale ? '' : `El tamaño tiene que estar entre ${PT_MIN} y ${PT_MAX} pt.`;
+  if (vale) wEstiloPoner(parte, { pt: redondear2(v) });
+}
+function wVolverParte(parte) { wEstiloPoner(parte, wEstiloBase(wValor('forma'), wValor('diseno'), parte)); wPintar(); }
+async function wVolver(que) {
+  const f = wValor('forma'), d = wValor('diseno');
+  const texto = que === 'letras' ? `Las letras y los tamaños del diseño ${NOMBRE_DISENO[d]} (${f}) vuelven a ser los del comienzo.`
+    : 'Los textos de los tres saludos y la firma vuelven a ser los del comienzo. Lo que hayas escrito acá se pierde.';
+  if (!(await dialogo({ titulo: que === 'letras' ? 'Volver a las letras del diseño' : 'Volver a los textos del comienzo', texto, aceptar: 'Volver' }))) return;
+  if (que === 'textos') ['textos', 'deseos', 'firma'].forEach(k => { delete W.mod[k]; });
+  else PARTES.forEach(([p]) => wEstiloPoner(p, wEstiloBase(f, d, p)));
+  wPintar();
+  wGuardarLuego();
+}
+
+function wPintar() {
+  if (!E.config) return;
+  const elegir = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => { const si = b.dataset.valor === String(v); b.classList.toggle('sel', si); b.setAttribute('aria-pressed', si); });
+  elegir('w-saludos', wValor('saludo'));
+  elegir('w-formas', wValor('forma'));
+  elegir('w-disenos', wValor('diseno'));
+  $('w-con-titulo').checked = wValor('con_titulo');
+  $('w-titulo').disabled = !wValor('con_titulo');
+  for (const [id, k] of [['w-titulo', 'titulo'], ['w-cuerpo', 'cuerpo'], ['w-linea-anio', 'linea_anio'], ['w-deseos', 'deseos'], ['w-firma', 'firma']]) if ($(id).value !== wValor(k)) $(id).value = wValor(k);
+  $('w-ayuda-anio').innerHTML = `Donde dice <b>[AÑO]</b> sale ${wAnio()}. Si no la querés, dejala vacía.`;
+  $('w-color-si').checked = wValor('a_color');
+  $('w-color-no').checked = !wValor('a_color');
+  $('w-borde').checked = wValor('con_borde');
+  const d = wValor('diseno');
+  $('w-partes-diseno').textContent = `— diseño ${NOMBRE_DISENO[d]}, ${wValor('forma')}`;
+  $('w-partes').innerHTML = PARTES.map(([parte, etiqueta]) => {
+    const e = wEstilo(parte), base = wEstiloBase(wValor('forma'), d, parte), apagada = parte === 'titulo' && !wValor('con_titulo');
+    return `<div class="parte-fila${apagada ? ' apagada' : ''}">
+      <div class="parte-nombre">${etiqueta}${apagada ? ' <small style="color:var(--muted);">(apagado)</small>' : ''}</div>
+      <select class="form-input" id="w-letra-${parte}" onchange="wLetra('${parte}', this.value)">${Object.entries(LETRAS).map(([k, L]) =>
+        `<option value="${k}" ${k === e.letra ? 'selected' : ''}>${L.nombre}${k === base.letra ? ' (la del comienzo)' : ''}</option>`).join('')}</select>
+      <span class="pt-caja"><input type="number" class="form-input" id="w-pt-${parte}" min="${PT_MIN}" max="${PT_MAX}" step="0.5" value="${Math.round(e.pt * 10) / 10}" oninput="wTamano('${parte}', this)"> pt</span>
+      <button class="btn-ico" title="Volver a la letra y el tamaño del comienzo" onclick="wVolverParte('${parte}')">↺</button>
+      <div class="aviso-tam" id="w-aviso-${parte}"></div>
+    </div>`;
+  }).join('');
+  wPintarEstado();
+  wProgramarVista();
+}
+
+let wVistaPendiente = null;
+function wProgramarVista() { if (!wVistaPendiente) wVistaPendiente = requestAnimationFrame(() => { wVistaPendiente = null; wDibujarVista(); }); }
+window.addEventListener('resize', () => { if (W.vista === 'wsp') wProgramarVista(); });
+async function wDibujarVista() {
+  if (!E.config || W.vista !== 'wsp') return;
+  $('w-aviso-letras').style.display = (await fuentesListas()) ? 'none' : 'block';
+  if (!E.config || W.vista !== 'wsp') return;
+  const op = wOpciones(), cv = $('w-vista'), dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const ancho = Math.min(cv.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(cv.parentElement).paddingLeft), op.forma === 'vertical' ? 380 : 900);
+  cv.style.width = ancho + 'px';
+  cv.style.height = ancho * op.alto / op.ancho + 'px';
+  cv.width = Math.round(ancho * dpr);
+  cv.height = Math.round(cv.width * op.alto / op.ancho);
+  wDibujar(cv.getContext('2d'), cv.width / op.ancho, wNombreLimpio(), op);
+  // ¿Entra todo con esos tamaños?
+  const m = wMedir(wNombreLimpio(), op), av = $('w-aviso-partes');
+  av.textContent = m.noEntra ? '⚠️ No entra todo, ni achicando las letras: acortá el texto o elegí letras más chicas.'
+    : m.f < 0.995 ? `⚠️ Con estos tamaños no entra todo: las letras salen un ${Math.round((1 - m.f) * 100)} % más chicas para que entre.` : '';
+}
+
+// ---------- Guardar (solo, un momento después del último cambio) ----------
+function wPintarEstado(error) {
+  const sinSQL = E.columnasConfig && !E.columnasConfig.has('whatsapp');
+  const [txt, col] = !W.falta && !error ? (canon(W.mod) === '{}' ? ['', ''] : ['✓ Guardado', 'var(--green)'])
+    : sinSQL ? ['Sin guardar: falta correr migracion_tarjeta_whatsapp.sql', 'var(--gold)']
+    : error ? ['❌ No se guardó: ' + error, 'var(--red)'] : ['Guardando…', 'var(--muted)'];
+  $('w-estado').textContent = txt;
+  $('w-estado').style.color = col;
+}
+function wGuardarLuego() {
+  clearTimeout(W.reloj);
+  W.falta = canon(W.mod) !== W.guardado;
+  wPintarEstado();
+  if (W.falta) W.reloj = setTimeout(wGuardar, 1200);
+}
+async function wGuardar() {
+  clearTimeout(W.reloj);
+  if (!W.falta || W.guardando || !puedeEditar || !usuarioActual) return;
+  if (E.columnasConfig && !E.columnasConfig.has('whatsapp')) return;
+  const datos = clonar(W.mod), marca = canon(datos);
+  let error = null;
+  W.guardando = true;
+  try {
+    await apiCambiar('tarjetas_config?id=eq.1', 'PATCH', { whatsapp: datos, ...sello() }).catch(e => {
+      if (e.code !== 'sin-filas') throw e;
+      return apiCambiar('tarjetas_config?on_conflict=id', 'POST', [{ id: 1, whatsapp: datos, ...sello() }], true);   // por si falta el renglón
+    });
+    W.guardado = marca;
+  } catch (e) { console.error(e); error = textoError(e); }
+  W.guardando = false;
+  W.falta = canon(W.mod) !== W.guardado;
+  wPintarEstado(error);
+  if (W.falta && !error) W.reloj = setTimeout(wGuardar, 400);   // siguió cambiando mientras se guardaba
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') wGuardar(); });
+
+// ---------- La imagen ----------
+function wImagen() {
+  const op = wOpciones(), nombre = wNombreLimpio(), clave = canon([nombre, op]);
+  if (W.img && W.img.clave === clave) return W.img.promesa;
+  const promesa = (async () => {
+    await fuentesListas();
+    const cv = document.createElement('canvas'), px = W_FORMAS[op.forma].px;
+    cv.width = px;
+    cv.height = Math.round(px * op.alto / op.ancho);
+    wDibujar(cv.getContext('2d'), px / op.ancho, nombre, op);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('sin imagen');
+    return { blob, archivo: sinAcentos(nombreArchivo(`Tarjeta ${nombre}`)).trim() + '.png' };
+  })();
+  W.img = { clave, promesa };
+  promesa.catch(() => { if (W.img && W.img.clave === clave) W.img = null; });
+  return promesa;
+}
+async function wCopiar() {
+  wGuardar();
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': wImagen().then(x => x.blob) })]);
+    showToast('✅ Imagen copiada — pegala en WhatsApp Web con Ctrl+V');
+  } catch (e) { console.error(e); showToast('No se pudo copiar. Probá con «Descargar» o «Compartir».', 'err'); }
+}
+async function wCompartir() {
+  wGuardar();
+  try {
+    const x = await wImagen();
+    await navigator.share({ files: [new File([x.blob], x.archivo, { type: 'image/png' })] });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;   // cerró la ventana de compartir
+    console.error(e);
+    showToast('No se pudo compartir. Probá con «Descargar».', 'err');
+  }
+}
+async function wDescargar() {
+  wGuardar();
+  try {
+    const x = await wImagen(), url = URL.createObjectURL(x.blob), a = document.createElement('a');
+    a.href = url; a.download = x.archivo;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showToast('✅ Imagen descargada');
+  } catch (e) { console.error(e); showToast('❌ No se pudo armar la imagen', 'err'); }
+}
+// Al entrar: la parte de WhatsApp es de los que pueden editar
+function wAlEntrar() {
+  $('vistas').style.display = puedeEditar ? '' : 'none';
+  let puede = false;
+  try { puede = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.png', { type: 'image/png' })] })); } catch (e) { puede = false; }
+  $('w-compartir').style.display = puede ? '' : 'none';
+  // En el celular, el botón principal es Compartir; en la computadora, Copiar
+  const tactil = puede && window.matchMedia('(pointer: coarse)').matches;
+  $('w-compartir').className = 'btn ' + (tactil ? 'btn-primary' : 'btn-ghost');
+  $('w-copiar').className = 'btn ' + (tactil ? 'btn-ghost' : 'btn-primary');
+  $('w-compartir').style.order = tactil ? '0' : '2';
+  $('w-copiar').style.order = '1';
+  $('w-descargar').style.order = '3';
+  cambiarVista(puedeEditar ? W.vista : 'listas');
+}
+function wAlSalir() {
+  clearTimeout(W.reloj);
+  Object.assign(W, { nombre: '', mod: {}, guardado: '{}', falta: false, img: null, vista: 'listas' });
+  $('w-nombre').value = '';
+}
+
+// ---------- El dibujo ----------
+function wDibujar(ctx, s, nombre, op) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (op.forma === 'apaisada') { dibujarTarjeta(ctx, s, nombre, op); return; }
+  const VW = op.ancho, VH = op.alto, col = c => (op.color ? c : '#000');
+  ctx.save();
+  ctx.scale(s, s);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, VW, VH);
+  if (op.borde) {
+    ctx.strokeStyle = col(op.diseno === 2 ? '#a3161f' : op.diseno === 3 ? '#1f5e26' : '#1f5fa8');
+    ctx.lineWidth = 0.6;
+    ctx.setLineDash([1, 0.66]);
+    ctx.strokeRect(3.5, 3.5, VW - 7, VH - 7);
+    ctx.setLineDash([]);
+  }
+  const caja = (op.diseno === 2 ? wFiestas : op.diseno === 3 ? wGuirnalda : wClasica)(ctx, op, col, VW, VH);
+  escribirTexto(ctx, wAcomodar(ctx, wBloques(nombre, op, col), caja));
+  ctx.restore();
+}
+// Acomoda el texto y empareja los renglones de cada parte, para que no quede una palabra sola en el último
+function wAcomodar(ctx, bloques, caja) {
+  const t = acomodarTexto(ctx, bloques, caja);
+  if (medicion || !t.renglones.length) return t;
+  const una = t.renglones[0].partes[0], f = una.tam / (una.b.px * PX);
+  const parejo = b => ({ ...b, txt: b.txt.split('\n').map(p => {
+    const tam = b.px * PX * f, n = partir(ctx, p, b, tam, caja.w).length;
+    if (n < 2) return p;
+    let no = caja.w / 2, si = caja.w;
+    for (let i = 0; i < 12; i++) {
+      const w = (no + si) / 2, ls = partir(ctx, p, b, tam, w);
+      if (ls.length === n && ls.every(l => anchoTexto(ctx, l, b, tam) <= w)) si = w; else no = w;
+    }
+    return partir(ctx, p, b, tam, si).join('\n');
+  }).join('\n') });
+  return { ...t, ...armarTexto(ctx, bloques.map(parejo), caja, f) };
+}
+function wMedir(nombre, op) {
+  medicion = {};
+  try { wDibujar(lienzoMedir.getContext('2d'), 0.02, nombre, op); return medicion; } finally { medicion = null; }
+}
+// En la vertical va todo centrado, un renglón debajo del otro
+function wBloques(nombre, op, col) {
+  const b = (parte, txt, color, lh, mas) => txt && { ...estiloParte(op, parte), txt, lh, col: col(color), al: 'center', ...mas };
+  return [
+    b('titulo', op.titulo, '#a3161f', 1.05, { mb: 3 }),
+    b('nombre', nombre, '#1d4f2a', 1.25, { mb: 4 }),
+    b('cuerpo', op.cuerpo, '#222222', op.diseno === 3 ? 1.25 : 1.4),
+    b('anio', op.anio, '#a3161f', 1.35, { mt: 4 }),
+    b('deseos', op.deseos, '#444444', 1.3, { mt: 5 }),
+    b('firma', op.firma, '#1d4f2a', 1.3, { mt: 0.8 })
+  ].filter(Boolean);
+}
+// Campanas arriba al medio, chimenea abajo a la derecha y acebo a la izquierda. Devuelve el lugar del texto
+function wClasica(ctx, op, col, VW, VH) {
+  pintarSVG(ctx, dibujo('campanas', campanasConMono), (VW - 32) / 2, 7, 32, 32 * 55 / 50, op.color);
+  const hc = 27 * 44 / 42, hr = 25 * 22 / 30;
+  pintarSVG(ctx, dibujo('chimenea', chimeneaConGorro), VW - 8 - 27, VH - 7 - hc, 27, hc, op.color);
+  pintarSVG(ctx, dibujo('ramita', () => ramita(false)), 8, VH - 7 - hr, 25, hr, op.color);
+  return { x: 11, y: 44, w: VW - 22, h: VH - 7 - hc - 2 - 44 };
+}
+// El panel rojo arriba, de lado a lado, con Navidad, Año Nuevo y Reyes
+function wFiestas(ctx, op, col, VW) {
+  const p = { x: 7, y: 7, w: VW - 14, h: 42 }, ins = (d, r) => rectRedondeado(p.x + d, p.y + d, p.w - 2 * d, p.h - 2 * d, r);
+  ctx.fillStyle = op.color ? '#a3161f' : '#ffffff'; ctx.fill(ins(0, 3));
+  if (!op.color) { ctx.strokeStyle = '#000'; ctx.lineWidth = 0.4; ctx.stroke(ins(0.2, 2.8)); }
+  ctx.strokeStyle = op.color ? '#f0bd2e' : '#000'; ctx.lineWidth = 0.35; ctx.stroke(ins(1.6, 1.8));
+  const diam = 25, rot = { fam: 'Kaushan Script', px: 18, col: op.color ? '#fbe7a8' : '#000' }, tam = rot.px * PX;
+  [['arbolito', arbolito, 'Navidad'], ['copas', copas, 'Año Nuevo'], ['reyes', reyes, 'Reyes']].forEach(([clave, gen, rotulo], i) => {
+    const cx = p.x + 2 + (p.w - 4) * (i + 0.5) / 3, cy = p.y + 4.5 + diam / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, diam / 2 + (op.color ? 0.6 : 0.4), 0, Math.PI * 2);
+    ctx.fillStyle = op.color ? '#f0bd2e' : '#000'; ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, diam / 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    pintarSVG(ctx, dibujo(clave, gen), cx - 10.7, cy - 10.7, 21.4, 21.4, op.color);
+    escribir(ctx, rotulo, rot, tam, cx - anchoTexto(ctx, rotulo, rot, tam) / 2, p.y + 4.5 + diam + 7);
+  });
+  return { x: 11, y: 54, w: VW - 22, h: 97 };
+}
+// La guirnalda arriba y las ramitas de acebo en las esquinas de abajo
+function wGuirnalda(ctx, op, col, VW, VH) {
+  const g = VW - 13, hr = 28 * 22 / 30;
+  pintarSVG(ctx, dibujo('w-guirnalda', wGuirnaldaDibujo), 6.5, 6.5, g, g * 34 / 108, op.color);
+  pintarSVG(ctx, dibujo('ramita', () => ramita(false)), 7, VH - 6.5 - hr, 28, hr, op.color);
+  pintarSVG(ctx, dibujo('ramita-espejo', () => ramita(true)), VW - 7 - 28, VH - 6.5 - hr, 28, hr, op.color);
+  return { x: 11, y: 43, w: VW - 22, h: VH - 6.5 - hr - 1 - 43 };
+}
+// La misma guirnalda de la impresa, más corta: así los adornos quedan del tamaño que corresponde
+function wGuirnaldaDibujo() {
+  const d = 'M2,3.5 Q28,22.5 54,3.5 Q80,22.5 106,3.5', yCurva = x => { const t = (x <= 54 ? x - 2 : x - 54) / 52; return 3.5 + 9.5 * 4 * t * (1 - t); };
+  let s = '<svg viewBox="0 0 108 34">';
+  for (const [x, largo, tipo] of [[9, 5, 'c-rojo'], [20, 8.5, 'estrella'], [31, 5.5, 'c-oro'], [42, 7, 'c-verde'], [66, 7, 'c-verde'], [77, 5.5, 'c-oro'], [88, 8.5, 'estrella'], [99, 5, 'c-rojo']]) {
+    const y0 = yCurva(x), y1 = y0 + largo, r = 3.6, cy = y1 + 1.2 + r;
+    s += `<path class="hilo" stroke-width="0.3" d="M${x},${f2(y0)} L${x},${f2(y1)}"/>`;
+    if (tipo === 'estrella') { s += estrella(x, y1 + 3.2, 3.4, 5, 0.45, 'c-oro', 0.35); continue; }
+    s += `<rect class="c-oro-osc" stroke-width="0.3" x="${r2(x - 1.1)}" y="${f2(y1)}" width="2.2" height="1.4" rx="0.3"/>` +
+      `<circle class="${tipo}" stroke-width="0.4" cx="${x}" cy="${f2(cy)}" r="${r}"/>` +
+      `<path class="linea-fina-cl" stroke-width="0.3" d="M${r2(x - r * 0.95)},${f2(cy)} Q${x},${f2(cy + 1.6)} ${r2(x + r * 0.95)},${f2(cy)}"/>` +
+      `<circle class="brillo-p" cx="${r2(x - r * 0.4)}" cy="${f2(y1 + 1.2 + r * 0.6)}" r="${r2(r * 0.22)}"/>`;
+  }
+  s += '<path class="hilo" stroke-width="0.3" d="M54,3.5 L54,9"/>' + estrellaReyes(54, 15.5, 5.6) +
+    `<path class="guir-osc" stroke-width="2.6" stroke-linecap="round" d="${d}"/>` +
+    `<path class="guir-cl" stroke-width="1.2" stroke-dasharray="0.6 1.1" stroke-linecap="round" d="${d}"/>`;
+  for (const x of [2, 54, 106]) s += `<circle class="c-rojo bn-negro" stroke-width="0.3" cx="${x}" cy="3.5" r="1.5"/>`;
+  for (const [x, y, r] of [[25.5, 26, 1.1], [82.5, 26, 1.1]]) s += destello(x, y, r);
+  return s + '</svg>';
 }
 
 // =====================
