@@ -126,6 +126,25 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .num-input.filled{border-color:rgba(240,180,41,0.4);color:var(--gold);}
   .num-input::placeholder{color:rgba(255,255,255,0.1);}
 
+  /* NÚMEROS REPETIDOS */
+  .num-input.rep-uno{border-color:#ffe600;background:rgba(255,230,0,0.34);color:#fff;box-shadow:0 0 0 2px #ffe600;}
+  .num-input.rep-varios{border-color:var(--red);background:rgba(230,57,70,0.28);color:#fff;box-shadow:0 0 0 2px var(--red);}
+  .rep-cartel{display:none;position:fixed;top:0;left:0;right:0;z-index:500;background:#b3131f;color:#fff;padding:12px 20px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,0.5);max-height:45vh;overflow-y:auto;}
+  .rep-caso{margin-bottom:6px;}
+  .rep-titulo{font-size:22px;font-weight:700;line-height:1.25;}
+  .rep-detalle{font-size:14px;line-height:1.4;}
+  .rep-nota{padding:0 20px;margin:-6px 0 18px;font-size:13px;line-height:1.5;color:#ffe600;}
+  .rep-nota:empty{display:none;}
+  .rep-ventana{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:9997;align-items:center;justify-content:center;padding:20px;}
+  .rep-ventana-caja{background:var(--surface);border:2px solid var(--red);border-radius:16px;padding:24px;max-width:520px;width:100%;max-height:92vh;overflow-y:auto;}
+  .rep-v-titulo{font-size:22px;font-weight:700;color:var(--red);margin-bottom:10px;}
+  .rep-v-texto{font-size:15px;line-height:1.45;}
+  .rep-v-numeros{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;}
+  .rep-v-numeros span{background:rgba(230,57,70,0.18);border:1px solid rgba(230,57,70,0.5);border-radius:8px;padding:4px 9px;font-size:14px;font-family:'JetBrains Mono',monospace;}
+  .rep-v-botones{display:flex;flex-direction:column;gap:10px;margin-top:18px;}
+  .rep-v-botones .btn{width:100%;justify-content:center;text-align:center;}
+  .rep-v-igual{font-size:13px;color:var(--muted);}
+
   /* PROVINCIA SECTIONS */
   .prov-section{margin-bottom:24px;}
   .prov-title{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--gold);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border);}
@@ -262,6 +281,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
 
     <!-- ===================== VISTA: CARGA DE NÚMEROS ===================== -->
     <div id="vista-numeros">
+    <div class="rep-cartel" id="rep-cartel" role="alert"></div>
 
     <!-- FECHA Y SORTEO -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
@@ -299,6 +319,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
         <button class="btn btn-ghost" onclick="limpiarTodo()" id="btn-limpiar" style="font-size:12px;padding:6px 14px;">🗑 Limpiar todas las provincias</button>
       </div>
       <div class="card-body" id="form-provincias"></div>
+      <div class="rep-nota" id="rep-nota"></div>
       <div style="padding:0 20px 20px;display:flex;gap:10px;margin-top:-10px;">
         <button class="btn btn-primary btn-guardar-publicar" style="flex:1" onclick="guardarTodo()" id="btn-guardar">
           💾 Guardar y publicar en pantalla
@@ -1525,6 +1546,9 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   </div>
 </div>
 
+<!-- NÚMEROS REPETIDOS: al publicar -->
+<div class="rep-ventana" id="rep-ventana" role="dialog" aria-modal="true"><div class="rep-ventana-caja" id="rep-ventana-cuerpo"></div></div>
+
 <!-- MODAL SQL INSTRUCCIONES -->
 <div id="modal-sql" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:9999;align-items:center;justify-content:center;padding:20px;">
   <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;max-width:600px;width:100%;">
@@ -1715,6 +1739,7 @@ function aplicarBloqueoUI() {
   } else {
     buildForm();
   }
+  repProgramar();
 }
 
 // =====================
@@ -4918,6 +4943,7 @@ function actualizarFaltantesProvincia(provKey) {
   if (cont) cont.innerHTML = html;
   const contTop = document.getElementById(`faltan-top-${provKey}`);
   if (contTop) contTop.innerHTML = html;
+  repProgramar();
 }
 
 function actualizarTodosLosFaltantes() {
@@ -4927,6 +4953,7 @@ function actualizarTodosLosFaltantes() {
 function onInput(el) {
   el.value = el.value.replace(/\D/g,'');
   el.classList.toggle('filled', el.value.length > 0);
+  el.dataset.orden = ++REP.orden; // para saber cuál se escribió último, si se repiten
   actualizarFaltantesProvincia(el.dataset.prov);
   // Avance automático solo si ese es el modo configurado (es incompatible con el modo "Enter")
   if (configTeclado.modo === 'automatico' && el.value.length === 4) {
@@ -5009,6 +5036,189 @@ function limpiarProvincia(provKey) {
 }
 
 // =====================
+// NÚMEROS REPETIDOS (cargados dos veces por error)
+// =====================
+// Un número igual en la misma ubicación de dos provincias pasa cada tanto: se marca en amarillo y no frena.
+// Dos o más es casi imposible por casualidad (menos de una vez cada 100 años): se marcan en rojo, aparece el cartel
+// y no se publica hasta corregirlo o decir que están bien. También avisa si hay tres o más iguales aunque estén en
+// otra ubicación, y si una provincia tiene los números de alguno de sus 10 sorteos anteriores.
+// Se compara lo que está escrito en el formulario: no consulta nada, salvo los sorteos anteriores (al abrir cada sorteo).
+const REP_SORTEOS_ANTERIORES = 10;
+const REP = { clave: '', anteriores: null, pedido: null, orden: 0, aceptados: new Set(), casos: [], revisar: false };
+
+const repNombreSorteo = s => s.charAt(0).toUpperCase() + s.slice(1);
+const repClave = () => `${document.getElementById('fecha-sel').value}_${sorteoActual}`;
+const repY = lista => lista.length > 1 ? lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1] : lista.join('');
+
+// Los números de los 10 sorteos anteriores a este, para comparar. Si no se pueden traer, ese control se saltea
+// (no se frena una publicación en vivo por una falla de la base) y se vuelve a intentar al publicar.
+function repTraerAnteriores(fecha, sorteo) {
+  const clave = `${fecha}_${sorteo}`, ag = encodeURIComponent(usuarioActual.agencia_id), n = s => SORTEOS.indexOf(s);
+  REP.clave = clave;
+  REP.anteriores = null;
+  const pedido = (async () => {
+    const info = await consultarJson(`${SUPABASE_URL}/rest/v1/sorteos_info?agencia_id=eq.${ag}&fecha=lte.${fecha}&order=fecha.desc&limit=40&select=fecha,sorteo`);
+    if (!info) return null;
+    const previos = info.filter(r => n(r.sorteo) >= 0 && (r.fecha < fecha || n(r.sorteo) < n(sorteo)))
+      .sort((a, b) => a.fecha !== b.fecha ? (a.fecha < b.fecha ? 1 : -1) : n(b.sorteo) - n(a.sorteo)).slice(0, REP_SORTEOS_ANTERIORES);
+    if (!previos.length) return [];
+    const porFecha = {};
+    previos.forEach(r => { (porFecha[r.fecha] = porFecha[r.fecha] || []).push(r.sorteo); });
+    const filtro = Object.entries(porFecha).map(([f, ss]) => `and(fecha.eq.${f},sorteo.in.(${ss.join(',')}))`).join(',');
+    const max = Math.max(...PROVINCIAS.map(p => cantidadProvincia(p.key)));
+    const filas = await consultarJson(`${SUPABASE_URL}/rest/v1/resultados?agencia_id=eq.${ag}&posicion=lte.${max}&or=(${filtro})&select=fecha,sorteo,provincia,posicion,numero&limit=1000`);
+    if (!filas) return null;
+    return previos.map(s => {   // del más nuevo al más viejo
+      const provs = {};
+      filas.forEach(r => { if (r.fecha === s.fecha && r.sorteo === s.sorteo) (provs[r.provincia] = provs[r.provincia] || {})[r.posicion] = String(r.numero); });
+      return { fecha: s.fecha, sorteo: s.sorteo, provs };
+    });
+  })();
+  REP.pedido = pedido;
+  pedido.then(r => {
+    if (REP.pedido !== pedido) return;   // ya se abrió otro sorteo
+    REP.pedido = null;
+    REP.anteriores = r;
+    repRevisar();
+  });
+  return pedido;
+}
+
+// Lo escrito, solo números completos: { provincia: { posición: número } }. El 0000 no cuenta (a veces se usa de relleno).
+function repGrilla() {
+  const g = {};
+  PROVINCIAS.forEach(p => {
+    g[p.key] = {};
+    for (let i = 1; i <= cantidadProvincia(p.key); i++) {
+      const el = document.getElementById(`n_${p.key}_${i}`);
+      if (el && el.value.length === 4 && el.value !== '0000') g[p.key][i] = el.value;
+    }
+  });
+  return g;
+}
+function repBuscar() {
+  const g = repGrilla(), casos = [], uno = [], pos = p => Object.keys(g[p]).map(Number);
+  for (let i = 0; i < PROVINCIAS.length; i++) for (let j = i + 1; j < PROVINCIAS.length; j++) {
+    const a = PROVINCIAS[i].key, b = PROVINCIAS[j].key;
+    const enLugar = pos(a).filter(n => g[a][n] === g[b][n]);
+    const numsA = new Set(Object.values(g[a])), numsB = new Set(Object.values(g[b]));
+    const posA = pos(a).filter(n => numsB.has(g[a][n])), posB = pos(b).filter(n => numsA.has(g[b][n]));
+    const iguales = Math.min(posA.length, posB.length);
+    if (enLugar.length >= 2 || iguales >= 3) casos.push({ a, b, iguales, enLugar: enLugar.length, celdas: { [a]: posA, [b]: posB }, numeros: posA.map(n => `${n}° ${g[a][n]}`), firma: posA.map(n => `${a}|${b}|${g[a][n]}`) });
+    else enLugar.forEach(n => uno.push({ a, b, n, numero: g[a][n] }));
+  }
+  if (REP.anteriores && REP.clave === repClave()) PROVINCIAS.forEach(({ key: a }) => {
+    let mejor = null;
+    REP.anteriores.forEach(s => {
+      const posA = pos(a).filter(n => s.provs[a] && s.provs[a][n] === g[a][n]);
+      if (posA.length >= 2 && (!mejor || posA.length > mejor.iguales)) mejor = { a, de: s, iguales: posA.length, enLugar: posA.length, celdas: { [a]: posA }, numeros: posA.map(n => `${n}° ${g[a][n]}`), firma: posA.map(n => `${a}|${s.fecha}_${s.sorteo}|${g[a][n]}`) };
+    });
+    if (mejor) casos.push(mejor);
+  });
+  const clave = repClave();
+  casos.forEach(c => { c.firma = c.firma.map(f => clave + '|' + f); });
+  // Lo que ya se dijo que está bien no vuelve a avisar (salvo que aparezca otro número igual)
+  return { casos: casos.filter(c => !c.firma.every(f => REP.aceptados.has(f))), uno };
+}
+// De las dos provincias, la que tiene el número que se escribió último (suele ser la equivocada)
+function repUltima(c) {
+  if (!c.b) return null;
+  const orden = p => Math.max(...c.celdas[p].map(n => Number(document.getElementById(`n_${p}_${n}`).dataset.orden) || 0));
+  const a = orden(c.a), b = orden(c.b);
+  return a === b ? null : a > b ? c.a : c.b;
+}
+const repDeCuando = c => { const [, m, d] = c.de.fecha.split('-'); return `la ${repNombreSorteo(c.de.sorteo)} del ${d}/${m}`; };
+function repTitulo(c) {
+  const nom = p => escH(nombreProvincia(p));
+  if (c.de) return `${nom(c.a)} tiene los números de ${repDeCuando(c)}`;
+  return `${nom(c.a)} y ${nom(c.b)} tienen los mismos números${c.enLugar < c.iguales && c.enLugar < 2 ? ', en otra ubicación' : ''}`;
+}
+
+function repProgramar() {
+  if (REP.revisar) return;
+  REP.revisar = true;
+  queueMicrotask(() => { REP.revisar = false; repRevisar(); });
+}
+function repRevisar() {
+  const { casos, uno } = repBuscar();
+  REP.casos = casos;
+  document.querySelectorAll('#form-provincias .rep-uno, #form-provincias .rep-varios').forEach(el => el.classList.remove('rep-uno', 'rep-varios'));
+  const marcar = (p, n, clase) => { const el = document.getElementById(`n_${p}_${n}`); if (el) el.classList.add(clase); };
+  uno.forEach(u => { marcar(u.a, u.n, 'rep-uno'); marcar(u.b, u.n, 'rep-uno'); });
+  casos.forEach(c => Object.entries(c.celdas).forEach(([p, ns]) => ns.forEach(n => marcar(p, n, 'rep-varios'))));
+  document.getElementById('rep-nota').innerHTML = uno.map(u => `🟡 ${escH(nombreProvincia(u.a))} y ${escH(nombreProvincia(u.b))} tienen el mismo número en el ${u.n}°: <b>${u.numero}</b>. Puede ser casualidad; dale una mirada.`).join('<br>');
+  const cartel = document.getElementById('rep-cartel');
+  const html = casos.map(c => {
+    const ultima = repUltima(c);
+    return `<div class="rep-caso"><div class="rep-titulo">⛔ ${repTitulo(c)}</div>
+      <div class="rep-detalle">${c.iguales} iguales: ${c.numeros.join(', ')}.${ultima ? ` Lo último que escribiste fue en <b>${escH(nombreProvincia(ultima))}</b>.` : ''}</div></div>`;
+  }).join('') + (casos.length ? '<div class="rep-detalle">Así no se publica en la TV.</div>' : '');
+  if (cartel.dataset.html !== html) { cartel.dataset.html = html; cartel.innerHTML = html; }
+  cartel.style.display = casos.length ? 'block' : 'none';
+}
+// El cartel queda fijo arriba: la página baja lo mismo, así no tapa nada y los casilleros no se mueven de lugar al escribir
+new ResizeObserver(() => {
+  const alto = document.getElementById('rep-cartel').offsetHeight, antes = parseFloat(document.body.style.paddingTop) || 0;
+  if (alto === antes) return;
+  document.body.style.paddingTop = alto ? alto + 'px' : '';
+  if (document.activeElement && document.activeElement.classList.contains('num-input')) window.scrollBy(0, alto - antes);
+}).observe(document.getElementById('rep-cartel'));
+
+// ---------- Al publicar ----------
+// Devuelve true si se puede publicar
+async function repAntesDePublicar(fecha, sorteo) {
+  const listo = REP.clave === `${fecha}_${sorteo}` && REP.anteriores !== null;
+  if (!listo) {
+    const pedido = (REP.clave === `${fecha}_${sorteo}` && REP.pedido) || repTraerAnteriores(fecha, sorteo);
+    await Promise.race([pedido, new Promise(r => setTimeout(r, 1500))]);
+  }
+  for (;;) {
+    repRevisar();
+    const c = REP.casos[0];
+    if (!c) return true;
+    const r = await repPreguntar(c);
+    if (r === 'publicar') {
+      c.firma.forEach(f => REP.aceptados.add(f));
+      registrarActividad('Números repetidos: están bien', `${repNombreSorteo(sorteo)} del ${fecha} — ${nombreProvincia(c.a)} y ${c.de ? repDeCuando(c) : nombreProvincia(c.b)}, ${c.iguales} iguales`);
+      continue;
+    }
+    if (r) repBorrar(c, r);
+    return false;
+  }
+}
+function repBorrar(c, prov) {
+  const celdas = c.celdas[prov];
+  celdas.forEach(n => { const el = document.getElementById(`n_${prov}_${n}`); if (el) { el.value = ''; el.classList.remove('filled'); delete el.dataset.orden; } });
+  actualizarFaltantesProvincia(prov);
+  if (modoCarga === 'pestanas' && provinciaActivaPestana !== prov) setProvinciaTab(prov);
+  const primera = document.getElementById(`n_${prov}_${celdas[0]}`);
+  if (primera) primera.focus();
+  showToast(`Borré ${celdas.length} números de ${nombreProvincia(prov)}. Escribilos bien y volvé a publicar.`, 'ok');
+}
+let repResponder = null;
+function repPreguntar(c) {
+  const nom = p => escH(nombreProvincia(p)), g = repGrilla(), ultima = repUltima(c);
+  const boton = p => {
+    const n = c.celdas[p].length, todos = n === Object.keys(g[p]).length;
+    return `<button class="btn ${!c.b || p === (ultima || c.b) ? 'btn-primary' : 'btn-ghost'}" data-rep="${p}">${todos ? `🗑 Vaciar ${nom(p)}` : `🗑 Borrar esos ${n} de ${nom(p)}`}</button>`;
+  };
+  const provs = !c.b ? [c.a] : ultima === c.a ? [c.a, c.b] : [c.b, c.a];
+  document.getElementById('rep-ventana-cuerpo').innerHTML = `
+    <div class="rep-v-titulo">⛔ No se publicó</div>
+    <div class="rep-v-texto"><b>${repTitulo(c)}</b></div>
+    <div class="rep-v-numeros">${c.numeros.map(x => `<span>${x}</span>`).join('')}</div>
+    <div class="rep-v-texto">${ultima ? `Lo último que escribiste fue en <b>${nom(ultima)}</b>, que suele ser la equivocada. ` : ''}Fijate en el extracto cuál está mal.</div>
+    <div class="rep-v-botones">${provs.map(boton).join('')}
+      <button class="btn btn-ghost" data-rep="" id="rep-volver">← Volver a mirar</button>
+      <button class="btn btn-ghost rep-v-igual" data-rep="publicar">Están bien, publicar igual</button></div>`;
+  document.getElementById('rep-ventana').style.display = 'flex';
+  document.getElementById('rep-volver').focus();   // un Enter de más no borra ni publica
+  return new Promise(res => { repResponder = r => { repResponder = null; document.getElementById('rep-ventana').style.display = 'none'; res(r); }; });
+}
+document.getElementById('rep-ventana').addEventListener('click', e => { const b = e.target.closest('[data-rep]'); if (b && repResponder) repResponder(b.dataset.rep); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && repResponder) { e.preventDefault(); repResponder(''); } });
+
+// =====================
 // GUARDAR EN SUPABASE
 // =====================
 // Actualiza TODAS las copias del botón "Guardar y publicar" (una por provincia
@@ -5044,6 +5254,38 @@ async function guardarTodoInterno() {
   if (!numSorteo) { showToast('Ingresá el número de sorteo, tal como figura en el extracto','err'); return; }
   if (numSorteo.length !== 5) { showToast('El número de sorteo tiene que tener 5 cifras. Revisá el extracto: si figura con menos de 4, completá con ceros adelante.','err'); return; }
   if (numSorteo === '00000') { showToast('⚠️ No se puede cargar un sorteo con el número 00000 — ingresá el número real','err'); return; }
+
+  // ¿Los mismos números dos veces? No se publica hasta corregirlo o decir que están bien
+  if (!(await repAntesDePublicar(fecha, sorteoDeEsteGuardado))) return;
+  if (sorteoActual !== sorteoDeEsteGuardado || document.getElementById('fecha-sel').value !== fecha) { showToast('Cambiaste de sorteo o de fecha antes de que se publicara: no se guardó','err'); return; }
+
+  const rows = [];
+  const vaciasPorProvincia = {}; // posiciones que quedaron en blanco Y que sabíamos con certeza que tenían dato
+  PROVINCIAS.forEach(p => {
+    const vacias = [];
+    for (let i=1;i<=cantidadProvincia(p.key);i++) {
+      const el = document.getElementById(`n_${p.key}_${i}`);
+      const key = `${fecha}_${sorteoDeEsteGuardado}_${p.key}_${i}`;
+      if (el && el.value.length === 4) {
+        rows.push({
+          fecha,
+          sorteo: sorteoDeEsteGuardado,
+          provincia: p.key,
+          posicion: i,
+          numero: el.value,
+          agencia_id: usuarioActual.agencia_id
+        });
+      } else if (valoresAlCargar[key]) {
+        // Solo se marca para borrar si esta misma sesión de formulario sabe con certeza
+        // que esa posición tenía un número guardado (porque lo trajo cargarExistentes()
+        // o porque se guardó recién). Si nunca se cargó (todavía no llegó ese sorteo, o
+        // esta pestaña no llegó a sincronizarla), se deja tranquila: puede tener datos
+        // ya publicados desde otro dispositivo/sesión que acá simplemente no vemos.
+        vacias.push(i);
+      }
+    }
+    if (vacias.length > 0) vaciasPorProvincia[p.key] = vacias;
+  });
 
   // Controles del número de sorteo — solo si cambió respecto de lo ya publicado para esta
   // fecha y sorteo. En la carga gradual de una simulación en vivo, solo la primera
@@ -5085,34 +5327,6 @@ async function guardarTodoInterno() {
   }
 
   setBotonesGuardarEstado('<div class="loading"></div> Guardando...', true);
-
-  const rows = [];
-  const vaciasPorProvincia = {}; // posiciones que quedaron en blanco Y que sabíamos con certeza que tenían dato
-  PROVINCIAS.forEach(p => {
-    const vacias = [];
-    for (let i=1;i<=cantidadProvincia(p.key);i++) {
-      const el = document.getElementById(`n_${p.key}_${i}`);
-      const key = `${fecha}_${sorteoDeEsteGuardado}_${p.key}_${i}`;
-      if (el && el.value.length === 4) {
-        rows.push({
-          fecha,
-          sorteo: sorteoDeEsteGuardado,
-          provincia: p.key,
-          posicion: i,
-          numero: el.value,
-          agencia_id: usuarioActual.agencia_id
-        });
-      } else if (valoresAlCargar[key]) {
-        // Solo se marca para borrar si esta misma sesión de formulario sabe con certeza
-        // que esa posición tenía un número guardado (porque lo trajo cargarExistentes()
-        // o porque se guardó recién). Si nunca se cargó (todavía no llegó ese sorteo, o
-        // esta pestaña no llegó a sincronizarla), se deja tranquila: puede tener datos
-        // ya publicados desde otro dispositivo/sesión que acá simplemente no vemos.
-        vacias.push(i);
-      }
-    }
-    if (vacias.length > 0) vaciasPorProvincia[p.key] = vacias;
-  });
 
   // Antes acá se bloqueaba si no había ni números nuevos para insertar ni posiciones para
   // borrar ("No hay números para guardar"). Pero esto también bloqueaba un caso válido:
@@ -5231,6 +5445,7 @@ async function cargarExistentes(silencioso = false) {
   if (!fecha) return;
   const miToken = ++cargarExistentesToken;
   const ag = usuarioActual.agencia_id;
+  repTraerAnteriores(fecha, sorteoDeEstaLlamada); // para comparar; no se espera
 
   // Posiciones y número de sorteo se piden al mismo tiempo (antes, uno detrás del otro).
   const [rows, sorteoInfo] = await Promise.all([
