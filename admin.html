@@ -3945,18 +3945,6 @@ function tabSlotNatural(now, mapa, horas, d) {
   const n = tabSorteoNatural(now, d);
   return { fecha: tabFechaNatural(now), key: n.key, live: n.live };
 }
-// "Carga de números": si hoy tiene horarios de "Fecha especial", el sorteo en curso con esos horarios
-// (como la TV). null si hoy va con los de siempre o si no se pudo consultar.
-async function sorteoDeHoySegunFechaEspecial() {
-  const ahora = new Date();
-  const hoy = tabFechaStr(ahora);
-  const filas = await consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=eq.${hoy}&select=*`, SUPABASE_KEY);
-  if (!filas || !filas.length) return null;
-  const mapa = { [hoy]: {} }, horas = { [hoy]: {} };
-  filas.forEach(r => { mapa[hoy][r.sorteo] = r.activo; if (r.hora_inicio) horas[hoy][r.sorteo] = r.hora_inicio; });
-  const esp = tabSorteoEspecial(ahora, mapa, horas, { previa: 60, primera: 60, matutina: 60, vespertina: 60, nocturna: 60 });
-  return esp && esp.fecha === hoy ? esp.key : null;
-}
 
 function tabSorteoNatural(now, d) {
   const t = now.getHours() * 60 + now.getMinutes();
@@ -4623,15 +4611,9 @@ async function initApp() {
   const hoy = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   document.getElementById('fecha-sel').value = hoy;
 
-  // Detectar sorteo actual por hora
-  const nowTime = new Date();
-  const tm = nowTime.getHours()*60+nowTime.getMinutes();
-  if      (tm < 10*60+15) sorteoActual = 'nocturna';
-  else if (tm < 12*60)    sorteoActual = 'previa';
-  else if (tm < 15*60)    sorteoActual = 'primera';
-  else if (tm < 18*60)    sorteoActual = 'matutina';
-  else if (tm < 21*60)    sorteoActual = 'vespertina';
-  else                    sorteoActual = 'nocturna';
+  // El sorteo que corresponde cargar a esta hora (abajo se ajusta si hoy es una "Fecha especial")
+  sorteoActual = sorteoParaCargar(now, null);
+  SORTEO_SOLO.ultimo = null;
 
   // Activar tab correcto
   document.querySelectorAll('#tabs-sorteo .tab').forEach(t => t.classList.remove('active'));
@@ -4643,17 +4625,20 @@ async function initApp() {
   // Antes se hacían en fila (await, await, await), sumando el tiempo de las 3; ahora corren
   // al mismo tiempo y se espera solo a la más lenta de las tres.
   const sorteoPorHorario = sorteoActual;
-  const [, , , , especial] = await Promise.all([
+  const [, , , , especiales] = await Promise.all([
     cargarNumerosPorProvincia(),
     cargarNombresProvincia(),
     cargarConfigCarga(),
     verificarBloqueoFechaEspecial(), // antes se esperaba aparte, después de las otras tres
-    sorteoDeHoySegunFechaEspecial().catch(() => null)   // un día con horarios de "Fecha especial" (24/12, 31/12…)
+    sorteosEspecialesDe(hoy)   // un día de "Fecha especial" (24/12, 31/12…)
   ]);
-  // Con los horarios de "Fecha especial", la pestaña es la del sorteo en curso con esos horarios (como la TV),
+  const especial = sorteoParaCargar(now, especiales);
+  SORTEO_SOLO.ultimo = { fecha: hoy, sorteo: especial };
+  if (especiales) Object.assign(SORTEO_SOLO, { filas: especiales, fechaFilas: hoy, cuando: Date.now() });
+  // En una "Fecha especial", la pestaña es la del sorteo que corresponde con lo cargado para ese día,
   // salvo que mientras tanto se haya elegido otra. Es como tocar esa pestaña: trae la cantidad de números por
   // provincia de ese sorteo, revisa si está sin actividad, arma el formulario y trae lo ya cargado.
-  const tabEsp = especial ? document.querySelectorAll('#tabs-sorteo .tab')[SORTEOS.indexOf(especial)] : null;
+  const tabEsp = document.querySelectorAll('#tabs-sorteo .tab')[SORTEOS.indexOf(especial)];
   if (tabEsp && especial !== sorteoActual && sorteoActual === sorteoPorHorario) {
     await setTab(especial, tabEsp);
     actualizarEstadoDia();
@@ -4667,6 +4652,77 @@ async function initApp() {
   cargarCarteles();
   cargarPanel();
 }
+
+// =====================
+// QUÉ SORTEO CORRESPONDE CARGAR
+// =====================
+// No es el que muestra la TV: antes de las 10:15 la TV muestra la Nocturna de anoche, pero lo que se va a cargar es la
+// Previa de hoy. Desde la mañana, el primer sorteo del día; los demás, desde 30 minutos antes de su hora. Los días de
+// "Fecha especial" se saltean los sorteos sin actividad y valen los horarios cargados. filas: las de
+// configuracion_sorteos de hoy (null: no se pudo consultar; va como un día común).
+const MINUTOS_ANTES_DE_CARGAR = 30;
+function sorteoParaCargar(ahora, filas) {
+  const hoy = tabFechaStr(ahora), t = ahora.getHours() * 60 + ahora.getMinutes();
+  const horas = { [hoy]: {} }, sinActividad = new Set();
+  (filas || []).forEach(r => { if (r.activo === false) sinActividad.add(r.sorteo); else if (r.hora_inicio) horas[hoy][r.sorteo] = r.hora_inicio; });
+  const inicio = k => tabInicio(horas, hoy, k);
+  const delDia = SORTEOS.filter(k => !sinActividad.has(k));
+  if (!delDia.length || ahora.getDay() === 0) return SORTEOS[0];   // domingo o feriado: no hay sorteo que esperar
+  delDia.sort((a, b) => inicio(a) - inicio(b) || SORTEOS.indexOf(a) - SORTEOS.indexOf(b));
+  let elegido = delDia[0];
+  delDia.forEach((k, i) => {   // si dos sorteos están muy juntos, cambia a mitad de camino entre los dos
+    if (i && t >= Math.max(inicio(k) - MINUTOS_ANTES_DE_CARGAR, (inicio(delDia[i - 1]) + inicio(k)) / 2)) elegido = k;
+  });
+  return elegido;
+}
+function sorteosEspecialesDe(fecha) {
+  return consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=eq.${fecha}&select=*`, SUPABASE_KEY).catch(() => null);
+}
+
+// Con la página abierta: cuando toca el sorteo que sigue (o empieza otro día), pasa solo. No pasa si hay algo escrito
+// sin publicar, si se usó la carga en los últimos 3 minutos, si se está publicando, o si se eligió otro sorteo a mano.
+const SORTEO_SOLO = { ultimo: null, filas: null, fechaFilas: '', cuando: 0, uso: 0, revisando: false };
+const QUIETO_ANTES_DE_CAMBIAR = 3 * 60 * 1000, REPETIR_ESPECIALES = 30 * 60 * 1000;
+['input', 'keydown', 'pointerdown'].forEach(ev => document.getElementById('vista-numeros').addEventListener(ev, () => { SORTEO_SOLO.uso = Date.now(); }, true));
+
+// ¿Hay algo escrito que todavía no se publicó? (incluye un número corregido o borrado, y el número de sorteo)
+function haySinPublicar() {
+  const clave = `${document.getElementById('fecha-sel').value}_${sorteoActual}`;
+  const numero = document.getElementById('num-sorteo').value.trim();
+  if (numero && normalizarNumeroSorteo(numero) !== normalizarNumeroSorteo(numeroSorteoGuardado[clave])) return true;
+  return Array.from(document.querySelectorAll('#form-provincias .num-input')).some(el => el.value !== String(valoresAlCargar[`${clave}_${el.id.slice(2)}`] || ''));
+}
+async function revisarSorteoDelMomento() {
+  const S = SORTEO_SOLO;
+  if (!usuarioActual || !S.ultimo || S.revisando) return;
+  S.revisando = true;
+  try {
+    const quien = usuarioActual, ahora = new Date(), hoy = tabFechaStr(ahora);
+    const traer = async () => { const f = await sorteosEspecialesDe(hoy); if (f) { S.filas = f; S.fechaFilas = hoy; S.cuando = Date.now(); } return f; };
+    if ((S.fechaFilas !== hoy || Date.now() - S.cuando > REPETIR_ESPECIALES) && !(await traer())) return;   // sin conexión: se prueba en el próximo
+    let toca = sorteoParaCargar(ahora, S.filas);
+    const mismo = (fecha, sorteo) => S.ultimo.fecha === fecha && S.ultimo.sorteo === sorteo;
+    if (mismo(hoy, toca)) return;
+    const campo = document.getElementById('fecha-sel');
+    if (!mismo(campo.value, sorteoActual)) { S.ultimo = { fecha: hoy, sorteo: toca }; return; }   // se eligió otro a mano: se respeta
+    if (Date.now() - S.uso < QUIETO_ANTES_DE_CAMBIAR || guardadoEnCurso || repResponder || haySinPublicar()) return;   // se prueba de nuevo en el próximo
+    if (S.cuando < ahora.getTime()) {   // antes de cambiar, por si recién se cargó una fecha especial
+      if (!(await traer())) return;
+      toca = sorteoParaCargar(ahora, S.filas);
+      if (mismo(hoy, toca)) return;
+    }
+    if (usuarioActual !== quien || !mismo(campo.value, sorteoActual) || Date.now() - S.uso < QUIETO_ANTES_DE_CAMBIAR || guardadoEnCurso || haySinPublicar()) return;   // cambió algo mientras se consultaba
+    const otroDia = campo.value !== hoy;
+    S.ultimo = { fecha: hoy, sorteo: toca };
+    campo.value = hoy;
+    await setTab(toca, document.querySelectorAll('#tabs-sorteo .tab')[SORTEOS.indexOf(toca)]);
+    actualizarEstadoDia();
+    const haySorteos = ahora.getDay() !== 0 && SORTEOS.some(k => !(S.filas || []).some(r => r.sorteo === k && r.activo === false));
+    if (haySorteos && document.getElementById('vista-numeros').style.display !== 'none') showToast(`🕐 Ahora toca la ${toca.toUpperCase()}${otroDia ? ' de hoy, ' + hoy.slice(8) + '/' + hoy.slice(5, 7) : ''}`, 'ok');
+  } finally { S.revisando = false; }
+}
+setInterval(() => { if (document.visibilityState === 'visible') revisarSorteoDelMomento(); }, 30 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') revisarSorteoDelMomento(); });
 
 let tokenSetTab = 0;
 async function setTab(sorteo, el) {
@@ -5357,7 +5413,7 @@ async function guardarTodoInterno() {
 
     if (res.ok || res.status === 201) {
       // Los números que se acaban de guardar ya son "certeza" para esta sesión.
-      rows.forEach(r => { valoresAlCargar[`${fecha}_${sorteoDeEsteGuardado}_${r.provincia}_${r.posicion}`] = true; });
+      rows.forEach(r => { valoresAlCargar[`${fecha}_${sorteoDeEsteGuardado}_${r.provincia}_${r.posicion}`] = String(r.numero); });
 
       // Borrar cualquier posición que haya quedado vacía en el formulario (y que sabíamos
       // con certeza que tenía dato), para que no quede un número viejo guardado en la base
@@ -5469,7 +5525,7 @@ async function cargarExistentes(silencioso = false) {
   rows.forEach(r => {
     const el = document.getElementById(`n_${r.provincia}_${r.posicion}`);
     if (el) { el.value = r.numero; el.classList.add('filled'); }
-    valoresAlCargar[`${fecha}_${sorteoDeEstaLlamada}_${r.provincia}_${r.posicion}`] = true;
+    valoresAlCargar[`${fecha}_${sorteoDeEstaLlamada}_${r.provincia}_${r.posicion}`] = String(r.numero); // lo publicado
   });
   actualizarTodosLosFaltantes();
   actualizarIndicadoresPublicado();
