@@ -1602,6 +1602,51 @@ function ganadoresId(d) {
   return lista;
 }
 
+// ---- "Ya están todos los ID ganadores" ----
+// Se guarda en cada ID ganador del sorteo (migracion_ids_completos.sql). Solo con el sorteo tildado la imagen dice
+// "Sin premio por ID": si faltara cargar uno, se lo diría a alguien que quizás ganó.
+const idsConCasilla = d => !!(d && (d.premios || []).length && 'completos_en' in d.premios[0]);
+const idsCompletos = d => idsConCasilla(d) && d.premios.every(p => p.completos_en);
+const ordenarPremiosId = l => l.sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
+const textoSinPremioId = () => ((C.diseno && C.diseno.textos && C.diseno.textos.sin_premio_id) || '').trim();
+// Lo que cambia en los ID ganadores también vale en 🔎 Controlar un ticket, si está abierto en ese sorteo
+function premiosIdCambiaron() {
+  if (C.d && TK.d && TK.d.fecha === C.d.fecha && !TK.d.suspendido) { TK.d.premios = C.d.premios; tPintarResultado(); tPintarLista(); }
+  pintarPremiosId(); pintarClientes(); programarVista();
+}
+function casillaCompletosHtml(d) {
+  if (!idsConCasilla(d)) return '';
+  const si = idsCompletos(d), p = d.premios[0], t = textoSinPremioId();
+  const cuando = si ? new Date(p.completos_en) : null;
+  return `<div style="margin-top:12px;"><label class="chk"><input type="checkbox" id="pid-completos" ${si ? 'checked' : ''} ${puedeEditar ? '' : 'disabled'} onchange="marcarIdsCompletos(this)"> Ya están todos los ID ganadores</label>
+    <div class="ayuda" style="margin-top:4px;">${si
+      ? `Tildado${p.completos_por ? ' por ' + esc(p.completos_por) : ''} el ${cuando.getDate()}/${cuando.getMonth() + 1} a las ${String(cuando.getHours()).padStart(2, '0')}:${String(cuando.getMinutes()).padStart(2, '0')}.${t ? ` En la imagen, los tickets con ID que no ganaron dicen "${esc(t)}".` : ''}`
+      : `Tildala cuando estén todos cargados${t ? `: recién ahí la imagen les dice "${esc(t)}" a los tickets con ID que no ganaron` : ''}.`}</div></div>`;
+}
+async function marcarIdsCompletos(el) {
+  const si = el.checked, d = C.d, fecha = C.fecha;
+  el.checked = !si;   // cambia recién cuando se guarda
+  if (!puedeEditar || !d || d.fecha !== fecha || d.suspendido || C.ocupado || !idsConCasilla(d)) return;
+  if (si && idGanadorSinGuardar()) { showToast('⚠️ Hay un ID ganador escrito sin guardar: guardalo o borralo, y después tildá la casilla', 'err'); $('pid-id').focus(); return; }
+  C.ocupado = true;
+  try {
+    // Lo que se tilda es lo que está en pantalla: si otra persona cambió algo, primero se muestra
+    const ahora = ordenarPremiosId(await leerPremiosId(fecha)), igual = l => JSON.stringify(l.map(p => [p.id, p.dia, p.premio, p.id_ticket]));
+    if (C.d !== d) return;
+    if (igual(ahora) !== igual(d.premios)) {
+      d.premios = ahora;
+      showToast('⚠️ Otra persona cambió los ID ganadores de este sorteo: miralos y volvé a tildar', 'err');
+      return;
+    }
+    const filas = await apiCambiar(`control_poceada_premios_id?agencia_id=eq.${agq()}&fecha=eq.${fecha}&id=in.(${ahora.map(p => p.id).join(',')})`, 'PATCH',
+      { completos_en: si ? new Date().toISOString() : null, completos_por: si ? usuarioActual.nombre : null });
+    d.premios = ordenarPremiosId(filas);
+    registrarActividad('Control Poceada', `${si ? 'Tildó' : 'Destildó'} "Ya están todos los ID ganadores" del sorteo del ${fechaCorta(fecha)} (${filas.length === 1 ? '1 cargado' : filas.length + ' cargados'})`);
+    showToast(si ? '✅ Tildado: ya están todos los ID ganadores' : 'Destildado: la imagen no dice quién no ganó por ID');
+  } catch (e) { errorGuardar(e); }
+  finally { C.ocupado = false; premiosIdCambiaron(); }
+}
+
 // ---- Datos del sorteo → 🏆 Premios por ID ----
 function pintarPremiosId() {
   const bl = $('pid-bloque');
@@ -1622,6 +1667,7 @@ function pintarPremiosId() {
       <span>${c ? `<b style="color:var(--gold);">🏆 Es de ${esc(c.nombre)}</b>` : '<span class="ayuda">No es de ningún cliente de Fijas</span>'}</span>
       ${puedeEditar ? `<span class="acciones"><button class="btn-ico" title="Corregir" onclick="editarPremioId(${p.id})">✏️</button><button class="btn-ico" title="Borrar" onclick="borrarPremioId(${p.id})">🗑</button></span>` : ''}</div>`;
   });
+  h += casillaCompletosHtml(d);
   if (puedeEditar) {
     const f = C.pid, a = idAyudaTexto(f.id);
     h += `<div class="pid-form" onkeydown="if(event.key==='Enter'){event.preventDefault();guardarPremioId();}">
@@ -1668,7 +1714,7 @@ async function guardarPremioId() {
       ? await apiCambiar(`control_poceada_premios_id?id=eq.${f.editando}&agencia_id=eq.${agq()}`, 'PATCH', datos)
       : await apiCambiar('control_poceada_premios_id', 'POST', [{ agencia_id: AG(), fecha, ...datos }]);
     if (C.d && C.d.fecha === fecha) {
-      C.d.premios = (C.d.premios || []).filter(p => p.id !== filas[0].id).concat(filas).sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : a.id - b.id));
+      C.d.premios = ordenarPremiosId((C.d.premios || []).filter(p => p.id !== filas[0].id).concat(filas));
     }
     if (C.fechaVigente && fecha > C.fechaVigente && !suspendidoA(fecha) && (!C.fechaPorId || fecha < C.fechaPorId)) C.fechaPorId = fecha;
     registrarActividad('Control Poceada', `${f.editando ? 'Corrigió' : 'Cargó'} el premio por ID "${premio}" (${fechaCorta(f.dia)}) del sorteo del ${fechaCorta(fecha)}: ID ${idTexto(r.id)}`);
@@ -1677,7 +1723,7 @@ async function guardarPremioId() {
     C.pid = { editando: null, premio, dia: f.editando ? '' : sumarDias(f.dia, 1), id: '' };
   } catch (e) { errorPremioId(e); }
   finally { C.ocupado = false; }
-  pintarPremiosId(); pintarClientes(); programarVista();
+  premiosIdCambiaron();
   const el = $('pid-id'); if (el && !C.pid.editando && C.pid.dia) el.focus();
 }
 async function borrarPremioId(id) {
@@ -1689,13 +1735,13 @@ async function borrarPremioId(id) {
   C.ocupado = true;
   try {
     await apiCambiar(`control_poceada_premios_id?id=eq.${id}&agencia_id=eq.${agq()}`, 'DELETE', undefined);
-    if (C.d && C.d.fecha === fecha) C.d.premios = (C.d.premios || []).filter(x => x.id !== id);
+    if (C.d && C.d.fecha === fecha) C.d.premios = (C.d.premios || []).filter(x => x.id !== id).map(x => ('completos_en' in x ? { ...x, completos_en: null, completos_por: null } : x));
     if (C.pid.editando === id) C.pid = { editando: null, premio: C.pid.premio, dia: '', id: '' };
     registrarActividad('Control Poceada', `Borró el premio por ID "${p.premio}" (${fechaCorta(p.dia)}) del sorteo del ${fechaCorta(fecha)}: ID ${idTexto(p.id_ticket)}`);
     showToast('🗑 Premio por ID borrado');
   } catch (e) { errorGuardar(e); }
   finally { C.ocupado = false; }
-  pintarPremiosId(); pintarClientes(); programarVista();
+  premiosIdCambiaron();
 }
 
 // =====================
@@ -1919,12 +1965,13 @@ function tDatosImagen() {
     }
     return { numeros: t.numeros.slice(), aciertos: new Set(t.numeros.filter(x => set.has(x))), n, importe,
              id: t.id && idActivo() ? idTexto(t.id) : '',
-             premios: t.id && idActivo() ? premiosDelId(t.id, d.premios).map(p => ({ premio: p.premio, dia: p.dia })) : [] };
+             premios: t.id && idActivo() ? premiosDelId(t.id, d.premios).map(p => ({ premio: p.premio, dia: p.dia })) : [],
+             sinPremioId: !!t.id && idActivo() && idsCompletos(d) && !premiosDelId(t.id, d.premios).length };
   });
   Array.from(faltaPremio).sort().forEach(n => faltan.push(`falta el premio de ${n} aciertos del ${fechaCorta(d.fecha)} (en "Datos del sorteo")`));
   return { faltan, D: { numero: d.fila && d.fila.numero_sorteo ? String(d.fila.numero_sorteo) : '', fecha: d.fecha,
                         sorteados: listos ? d.poc.numeros : null, cliente: String(TK.nombre || '').trim(), tickets, total,
-                        idGanadores: ganadoresImagen(d, TK.lista.map(t => t.id)) } };
+                        idGanadores: ganadoresImagen(d, TK.lista.map(t => t.id)), idsFaltaTildar: idsConCasilla(d) && !idsCompletos(d) } };
 }
 function tPintarLista() {
   const cont = $('t-lista');
@@ -2092,6 +2139,7 @@ const TEXTOS_IMG = [
   ['sin_aciertos', 'Con 0 aciertos', 'Sin aciertos', 'p'],
   ['id_ticket', 'Antes del ID del ticket', 'ID', 'p'],
   ['premio_id', 'Premio por ID ([PREMIO] = lo que ganó, [DIA] = el día)', '🚗 Ganó el [PREMIO] del [DIA]', 'p'],
+  ['sin_premio_id', 'Al lado del ID que no ganó (si ya están todos los ID ganadores)', 'Sin premio por ID', 'p'],
   ['total', 'Total: el texto', 'Total de premios de este sorteo', 'p'],
   ['total_cero', 'Total sin premio', 'Sin premio', 'p'],
   ['q_t_total', 'Ticket: antes del total', 'TOTAL: $', 'q'],
@@ -2561,7 +2609,7 @@ function componerImagen(ctx, D, dis, pintar) {
       // Debajo de los números: el ID del ticket y, si ganó, el premio por ID
       const anchoExtra = CW - colEt - 12;
       const extras = [];
-      if (t.id) { const et = T('id_ticket').trim(); extras.push(medir('id_ticket', (et ? et + ' ' : '') + t.id, anchoExtra)); }
+      if (t.id) { const et = T('id_ticket').trim(); const no = t.sinPremioId ? T('sin_premio_id').trim() : ''; extras.push(medir('id_ticket', (et ? et + ' ' : '') + t.id + (no ? '  ·  ' + no : ''), anchoExtra)); }
       (t.premios || []).forEach(p => { const txt = textoPremioId(p, T('premio_id')); if (txt) extras.push(medir('premio_id', txt, anchoExtra)); });
       const hExtra = extras.length ? extras.reduce((s, r) => s + r.alto, 0) + (extras.length - 1) * 4 + 6 : 0;
       const hFila = hFila0 + hExtra;
@@ -2672,6 +2720,10 @@ function avisosGanadores(lista, alGenerar) {
     if (sin.length === 1) avisos.push(`El sorteo del ${sin[0]} no tiene ID ganadores cargados: la imagen sale sin esa parte. Si hubo premios por ID, falta cargarlos en "Datos del sorteo".`);
     else if (sin.length) avisos.push(`Los sorteos del ${sin.slice(0, -1).join(', ')} y del ${sin[sin.length - 1]} no tienen ID ganadores cargados: esas imágenes salen sin esa parte. Si hubo premios por ID, falta cargarlos en "Datos del sorteo".`);
   }
+  // Con algún ticket al que le correspondería decir "Sin premio por ID" y el sorteo sin tildar
+  const no = textoSinPremioId();
+  const falta = no ? Array.from(new Set(poc.filter(D => D.sorteados && D.idsFaltaTildar && D.tickets.some(t => t.id && !(t.premios || []).length)).map(D => D.fecha))).sort().map(fechaCorta) : [];
+  if (falta.length) avisos.push(`Falta tildar "Ya están todos los ID ganadores" en "Datos del sorteo" (${falta.join(', ')}): mientras tanto, la imagen no dice "${no}".`);
   return avisos.length ? 'ℹ️ ' + avisos.join(' ') : '';
 }
 
@@ -2696,14 +2748,15 @@ function datosImagen(cid, d, estricto) {
     if (n >= 2) { importe = importeDe(t, n, d); if (importe === null) faltaPremio.add(n); else total += importe; }
     const idT = idDelTicket(t, d);
     return { numeros: t.numeros.slice(), aciertos: new Set(t.numeros.filter(x => set.has(x))), n, importe,
-             id: idT ? idTexto(idT) : '', premios: premiosDelId(idT, d.premios).map(p => ({ premio: p.premio, dia: p.dia })) };
+             id: idT ? idTexto(idT) : '', premios: premiosDelId(idT, d.premios).map(p => ({ premio: p.premio, dia: p.dia })),
+             sinPremioId: !!idT && idsCompletos(d) && !premiosDelId(idT, d.premios).length };
   });
   Array.from(faltaPremio).sort().forEach(n => faltan.push(`falta el premio de ${n} aciertos del ${fechaCorta(d.fecha)} (en "Datos del sorteo")`));
   return {
     faltan,
     D: { numero: d.fila && d.fila.numero_sorteo ? String(d.fila.numero_sorteo) : '', fecha: d.fecha,
          sorteados: listos ? d.poc.numeros : null, cliente: c.nombre, tickets, total,
-         idGanadores: ganadoresImagen(d, tks.map(t => idDelTicket(t, d))) },
+         idGanadores: ganadoresImagen(d, tks.map(t => idDelTicket(t, d))), idsFaltaTildar: idsConCasilla(d) && !idsCompletos(d) },
     cliente: c
   };
 }
@@ -2722,6 +2775,7 @@ function datosEjemplo() {
     tickets[0].id = idTexto('000042092810278700' + (C.idCfg.con_barra ? '0001' : ''));
     tickets[1].id = idTexto('000042072010278850' + (C.idCfg.con_barra ? '0002' : ''));
     tickets[0].premios = [{ premio: 'Auto 0 km', dia: sumarDias(f0, -5) }];
+    tickets[1].sinPremioId = true;
     ['000042092810278700', '000047316520193364', '000051733920146208', '000038816040925731'].forEach((id, i) => idGanadores.push({
       premio: 'Auto 0 km', dia: sumarDias(f0, i - 5), id: idTexto(id + (C.idCfg.con_barra ? '000' + (i + 1) : '')), gano: i === 0 }));
   }
