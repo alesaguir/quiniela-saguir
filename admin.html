@@ -129,6 +129,10 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   /* NÚMEROS REPETIDOS */
   .num-input.rep-uno{border-color:#ffe600;background:rgba(255,230,0,0.34);color:#fff;box-shadow:0 0 0 2px #ffe600;}
   .num-input.rep-varios{border-color:var(--red);background:rgba(230,57,70,0.28);color:#fff;box-shadow:0 0 0 2px var(--red);}
+  .num-input.corto{border:2px dashed var(--red);background:rgba(230,57,70,0.16);}
+  .rep-v-titulo.rep-v-pregunta{color:var(--gold);}
+  .rep-v-prov{font-size:14px;font-weight:700;margin-top:12px;}
+  .rep-v-prov + .rep-v-numeros{margin:6px 0 0;}
   .rep-cartel{display:none;position:fixed;top:0;left:0;right:0;z-index:500;background:#b3131f;color:#fff;padding:12px 20px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,0.5);max-height:45vh;overflow-y:auto;}
   .rep-caso{margin-bottom:6px;}
   .rep-titulo{font-size:22px;font-weight:700;line-height:1.25;}
@@ -5153,7 +5157,11 @@ function repGrilla() {
   return g;
 }
 function repBuscar() {
-  const g = repGrilla(), casos = [], uno = [], pos = p => Object.keys(g[p]).map(Number);
+  const g = repGrilla(), casos = [], uno = [], dobles = [], pos = p => Object.keys(g[p]).map(Number);
+  PROVINCIAS.forEach(({ key: a }) => [...new Set(Object.values(g[a]))].forEach(numero => {
+    const ns = pos(a).filter(n => g[a][n] === numero);
+    if (ns.length > 1) dobles.push({ a, numero, ns });   // el mismo número dos veces en la provincia: puede pasar
+  }));
   for (let i = 0; i < PROVINCIAS.length; i++) for (let j = i + 1; j < PROVINCIAS.length; j++) {
     const a = PROVINCIAS[i].key, b = PROVINCIAS[j].key;
     const enLugar = pos(a).filter(n => g[a][n] === g[b][n]);
@@ -5174,7 +5182,7 @@ function repBuscar() {
   const clave = repClave();
   casos.forEach(c => { c.firma = c.firma.map(f => clave + '|' + f); });
   // Lo que ya se dijo que está bien no vuelve a avisar (salvo que aparezca otro número igual)
-  return { casos: casos.filter(c => !c.firma.every(f => REP.aceptados.has(f))), uno };
+  return { casos: casos.filter(c => !c.firma.every(f => REP.aceptados.has(f))), uno, dobles };
 }
 // De las dos provincias, la que tiene el número que se escribió último (suele ser la equivocada)
 function repUltima(c) {
@@ -5196,13 +5204,16 @@ function repProgramar() {
   queueMicrotask(() => { REP.revisar = false; repRevisar(); });
 }
 function repRevisar() {
-  const { casos, uno } = repBuscar();
+  const { casos, uno, dobles } = repBuscar();
+  document.querySelectorAll('#form-provincias .corto').forEach(el => { if (!esIncompleto(el)) el.classList.remove('corto'); });
   REP.casos = casos;
   document.querySelectorAll('#form-provincias .rep-uno, #form-provincias .rep-varios').forEach(el => el.classList.remove('rep-uno', 'rep-varios'));
   const marcar = (p, n, clase) => { const el = document.getElementById(`n_${p}_${n}`); if (el) el.classList.add(clase); };
   uno.forEach(u => { marcar(u.a, u.n, 'rep-uno'); marcar(u.b, u.n, 'rep-uno'); });
+  dobles.forEach(d => d.ns.forEach(n => marcar(d.a, n, 'rep-uno')));
   casos.forEach(c => Object.entries(c.celdas).forEach(([p, ns]) => ns.forEach(n => marcar(p, n, 'rep-varios'))));
-  document.getElementById('rep-nota').innerHTML = uno.map(u => `🟡 ${escH(nombreProvincia(u.a))} y ${escH(nombreProvincia(u.b))} tienen el mismo número en el ${u.n}°: <b>${u.numero}</b>. Puede ser casualidad; dale una mirada.`).join('<br>');
+  document.getElementById('rep-nota').innerHTML = uno.map(u => `🟡 ${escH(nombreProvincia(u.a))} y ${escH(nombreProvincia(u.b))} tienen el mismo número en el ${u.n}°: <b>${u.numero}</b>. Puede ser casualidad; dale una mirada.`)
+    .concat(dobles.map(d => `🟡 ${escH(nombreProvincia(d.a))} tiene el <b>${d.numero}</b> ${d.ns.length === 2 ? 'dos' : d.ns.length} veces: ${repY(d.ns.map(n => n + '°'))}. Puede ser casualidad; dale una mirada.`)).join('<br>');
   const cartel = document.getElementById('rep-cartel');
   const html = casos.map(c => {
     const ultima = repUltima(c);
@@ -5275,6 +5286,103 @@ document.getElementById('rep-ventana').addEventListener('click', e => { const b 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && repResponder) { e.preventDefault(); repResponder(''); } });
 
 // =====================
+// OTROS CONTROLES AL PUBLICAR
+// =====================
+// 1) Un número con menos de 4 cifras no se publica: antes se salteaba sin avisar y, si ese lugar ya estaba publicado, lo borraba.
+// 2) Si el sorteo todavía no empezó, o la fecha no es la de hoy, pregunta (una vez por sorteo).
+// 3) Los repetidos (arriba).
+// 4) Antes de pisar o borrar un número ya publicado, muestra cuál era y cuál va a ser. Queda anotado en la actividad.
+// No hacen ninguna consulta: comparan lo escrito con lo que ya trajo la página.
+const MINUTOS_DE_MARGEN = 5;   // por si el reloj de la computadora atrasa
+const CONTROL_FECHA_OK = new Set();   // sorteos en los que ya se dijo "publicar igual"
+
+function casillerosDeCarga() {
+  const out = [];
+  PROVINCIAS.forEach(p => { for (let n = 1; n <= cantidadProvincia(p.key); n++) { const el = document.getElementById(`n_${p.key}_${n}`); if (el) out.push({ prov: p.key, n, el }); } });
+  return out;
+}
+const esIncompleto = el => el.value.length > 0 && el.value.length < 4;
+document.getElementById('form-provincias').addEventListener('focusout', e => { if (e.target.classList.contains('num-input')) e.target.classList.toggle('corto', esIncompleto(e.target)); });
+
+// Qué cambia respecto de lo publicado: { prov, n, antes, ahora } (antes '' = nuevo, ahora '' = se borra)
+function cambiosDeCarga(fecha, sorteo) {
+  return casillerosDeCarga().map(({ prov, n, el }) => ({ prov, n, el, antes: valoresAlCargar[`${fecha}_${sorteo}_${prov}_${n}`] || '', ahora: el.value }))
+    .filter(c => c.antes !== c.ahora);
+}
+function textoDeCambios(cambios) {   // [[provincia, '1° 1234 → 1243, 5° 7788 → vacío'], …]
+  return PROVINCIAS.map(p => [nombreProvincia(p.key), cambios.filter(c => c.prov === p.key).map(c => `${c.n}° ${c.antes} → ${c.ahora || 'vacío'}`)]).filter(x => x[1].length);
+}
+function fechaDicha(fecha) {
+  const d = new Date(fecha + 'T12:00:00');
+  return `${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][d.getDay()]} ${fecha.slice(8)}/${fecha.slice(5, 7)}`;
+}
+// ¿Es el sorteo y la fecha de ahora? Devuelve [título, explicación], o null si está todo bien
+function sorteoFueraDeHora(fecha, sorteo, ahora = new Date()) {
+  const hoy = tabFechaStr(ahora), nombre = repNombreSorteo(sorteo), domingo = new Date(fecha + 'T12:00:00').getDay() === 0;
+  if (fecha !== hoy) return ['📅 ¿Es la fecha correcta?', `Vas a publicar la <b>${nombre}</b> del <b>${fechaDicha(fecha)}</b>, y hoy es ${fechaDicha(hoy)}.${fecha > hoy ? ' Ese día todavía no llegó.' : ''}${domingo ? ' Los domingos no hay sorteo.' : ''}`];
+  if (domingo) return ['📅 ¿Es la fecha correcta?', `Vas a publicar la <b>${nombre}</b> de <b>hoy, ${fechaDicha(hoy)}</b>, y los domingos no hay sorteo.`];
+  const fila = SORTEO_SOLO.fechaFilas === hoy ? (SORTEO_SOLO.filas || []).find(r => r.sorteo === sorteo) : null;   // el horario de "Fecha especial", si hay
+  const inicio = tabInicio({ [hoy]: { [sorteo]: fila && fila.hora_inicio } }, hoy, sorteo);
+  if (ahora.getHours() * 60 + ahora.getMinutes() >= inicio - MINUTOS_DE_MARGEN) return null;
+  return ['🕐 ¿Es el sorteo correcto?', `La <b>${nombre}</b> de hoy es a las <b>${Math.floor(inicio / 60)}:${String(inicio % 60).padStart(2, '0')}</b> y todavía no empezó.`];
+}
+// La misma ventana de los repetidos. Devuelve lo que se tocó ('' = volver a mirar)
+function preguntarAlPublicar(titulo, cuerpo, botones) {
+  document.getElementById('rep-ventana-cuerpo').innerHTML = `<div class="rep-v-titulo rep-v-pregunta">${titulo}</div>${cuerpo}
+    <div class="rep-v-botones">${botones.map(([valor, texto, clase]) => `<button class="btn ${clase}" data-rep="${valor}"${valor ? '' : ' id="rep-volver"'}>${texto}</button>`).join('')}</div>`;
+  document.getElementById('rep-ventana').style.display = 'flex';
+  document.getElementById('rep-volver').focus();   // un Enter de más no publica
+  return new Promise(res => { repResponder = r => { repResponder = null; document.getElementById('rep-ventana').style.display = 'none'; res(r); }; });
+}
+
+// Devuelve null si no hay que publicar, o la lista de los números ya publicados que cambian o se borran
+async function controlesAntesDePublicar(fecha, sorteo) {
+  const cortos = casillerosDeCarga().filter(c => esIncompleto(c.el));
+  if (cortos.length) {
+    cortos.forEach(c => c.el.classList.add('corto'));
+    if (modoCarga === 'pestanas' && !cortos.some(c => c.prov === provinciaActivaPestana)) setProvinciaTab(cortos[0].prov);
+    cortos[0].el.focus();
+    const cuales = cortos.slice(0, 3).map(c => `${nombreProvincia(c.prov)} ${c.n}° (${c.el.value})`).join(', ') + (cortos.length > 3 ? ` y ${cortos.length - 3} más` : '');
+    showToast(`⚠️ No se publicó: ${cortos.length === 1 ? 'hay un número incompleto' : `hay ${cortos.length} números incompletos`}: ${cuales}. Completalo o borralo.`, 'err');
+    return null;
+  }
+  const clave = `${fecha}_${sorteo}`;
+  if (!CONTROL_FECHA_OK.has(clave) && cambiosDeCarga(fecha, sorteo).some(c => c.ahora)) {
+    const raro = sorteoFueraDeHora(fecha, sorteo);
+    if (raro) {
+      if (!(await preguntarAlPublicar(raro[0], `<div class="rep-v-texto">${raro[1]}</div>`, [['', '← Volver a mirar', 'btn-primary'], ['si', 'Está bien, publicar igual', 'btn-ghost']]))) return null;
+      CONTROL_FECHA_OK.add(clave);
+    }
+  }
+  if (!(await repAntesDePublicar(fecha, sorteo))) return null;
+  if (sorteoActual !== sorteo || document.getElementById('fecha-sel').value !== fecha) return [];   // lo avisa quien llama
+  const cambios = cambiosDeCarga(fecha, sorteo).filter(c => c.antes);
+  if (!cambios.length) return [];
+  const borra = cambios.filter(c => !c.ahora).length, cambia = cambios.length - borra;
+  const que = [cambia && (cambia === 1 ? 'cambiar 1 número' : `cambiar ${cambia} números`), borra && (borra === 1 ? 'borrar 1 número' : `borrar ${borra} números`)].filter(Boolean).join(' y ');
+  const r = await preguntarAlPublicar('✏️ Hay cambios sobre lo ya publicado', `<div class="rep-v-texto">Vas a ${que} de la <b>${repNombreSorteo(sorteo)}</b> del ${fechaDicha(fecha)}:</div>
+    ${textoDeCambios(cambios).map(([p, l]) => `<div class="rep-v-prov">${escH(p)}</div><div class="rep-v-numeros">${l.map(x => `<span>${escH(x)}</span>`).join('')}</div>`).join('')}`,
+    [['si', cambia ? 'Sí, cambiar y publicar' : 'Sí, borrar de la TV', 'btn-primary'], ['dejar', '↺ Dejar los que estaban', 'btn-ghost'], ['', '← Volver a mirar', 'btn-ghost']]);
+  if (!r) return null;
+  if (r === 'si') return cambios;
+  cambios.forEach(c => { c.el.value = c.antes; c.el.classList.add('filled'); });
+  actualizarTodosLosFaltantes();
+  return [];
+}
+// Queda en la actividad: qué número había y cuál quedó (la base le pone quién y cuándo). Cada anotación admite 300 letras
+function anotarCambiosPublicados(fecha, sorteo, cambios, noBorrados) {
+  const hechos = cambios.filter(c => c.ahora || !noBorrados.some(b => b.provincia === c.prov && b.posiciones.includes(c.n)));
+  const titulo = `${repNombreSorteo(sorteo)} del ${fecha.slice(8)}/${fecha.slice(5, 7)}/${fecha.slice(0, 4)} — `;
+  let linea = '';
+  const mandar = () => { if (linea) registrarActividad('Números publicados: cambio', titulo + linea); linea = ''; };
+  textoDeCambios(hechos).forEach(([p, l]) => l.forEach((x, i) => {
+    const pedazo = (i === 0 || !linea ? (linea ? '; ' : '') + p + ' ' : ', ') + x;
+    if ((titulo + linea + pedazo).length > 290) { mandar(); linea = p + ' ' + x; } else linea += pedazo;
+  }));
+  mandar();
+}
+
+// =====================
 // GUARDAR EN SUPABASE
 // =====================
 // Actualiza TODAS las copias del botón "Guardar y publicar" (una por provincia
@@ -5311,8 +5419,9 @@ async function guardarTodoInterno() {
   if (numSorteo.length !== 5) { showToast('El número de sorteo tiene que tener 5 cifras. Revisá el extracto: si figura con menos de 4, completá con ceros adelante.','err'); return; }
   if (numSorteo === '00000') { showToast('⚠️ No se puede cargar un sorteo con el número 00000 — ingresá el número real','err'); return; }
 
-  // ¿Los mismos números dos veces? No se publica hasta corregirlo o decir que están bien
-  if (!(await repAntesDePublicar(fecha, sorteoDeEsteGuardado))) return;
+  // Incompletos, hora y fecha, repetidos y cambios sobre lo ya publicado
+  const cambiosPublicados = await controlesAntesDePublicar(fecha, sorteoDeEsteGuardado);
+  if (!cambiosPublicados) return;
   if (sorteoActual !== sorteoDeEsteGuardado || document.getElementById('fecha-sel').value !== fecha) { showToast('Cambiaste de sorteo o de fecha antes de que se publicara: no se guardó','err'); return; }
 
   const rows = [];
@@ -5446,6 +5555,7 @@ async function guardarTodoInterno() {
       if (okNumeroSorteo) numeroSorteoGuardado[`${fecha}_${sorteoDeEsteGuardado}`] = numSorteo;
       const posicionesSinBorrar = resultadosBorrado.filter(r => !r.ok).reduce((n, r) => n + r.posiciones.length, 0);
       const guardadoIncompleto = posicionesSinBorrar > 0 || !okNumeroSorteo;
+      if (cambiosPublicados.length) anotarCambiosPublicados(fecha, sorteoDeEsteGuardado, cambiosPublicados, resultadosBorrado.filter(r => !r.ok));
 
       const nombreSorteo = sorteoDeEsteGuardado.charAt(0).toUpperCase() + sorteoDeEsteGuardado.slice(1);
       if (guardadoIncompleto) {
