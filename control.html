@@ -520,6 +520,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             <div class="card-body">
               <div id="aviso-letras" class="aviso aviso-rojo" style="display:none;">No se pudieron cargar las letras de la imagen (puede ser internet). Recargá la página antes de mandar una imagen.</div>
               <div class="aviso aviso-oro" id="vista-faltan"></div>
+              <div class="aviso aviso-oro" id="vista-ganadores"></div>
               <canvas id="vista" width="1080" height="1300"></canvas>
               <div class="vista-pie">
                 <div class="ayuda" id="vista-etiqueta"></div>
@@ -554,6 +555,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                     <option value="5">en dos renglones de 5</option>
                   </select>
                 </label>
+                <label class="chk solo-poceada"><input type="checkbox" id="op-ganadores" onchange="cambiarOpcion('mostrar_ganadores', this.checked)"> Mostrar los ID ganadores del sorteo</label>
                 <label class="chk solo-poceada"><input type="checkbox" id="op-mayus" onchange="cambiarOpcion('cliente_mayusculas', this.checked)"> Nombre del cliente en mayúsculas</label>
                 <label class="chk"><input type="checkbox" id="op-total" onchange="cambiarOpcion('mostrar_total', this.checked)"> Mostrar el total de premios</label>
                 <label class="chk"><input type="checkbox" id="op-linea" onchange="cambiarOpcion('mostrar_linea', this.checked)"> Línea debajo del encabezado</label>
@@ -599,6 +601,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     </div>
     <img id="img-ver" alt="Imagen para el cliente">
     <div class="aviso aviso-oro" id="img-nota"></div>
+    <div class="aviso aviso-oro" id="img-ganadores"></div>
     <div class="modal-botones" style="justify-content:center;">
       <button class="btn btn-primary btn-chico" id="img-copiar">📋 Copiar</button>
       <a class="btn btn-ghost btn-chico" id="img-descargar" download="imagen.png">⬇ Descargar</a>
@@ -1611,7 +1614,7 @@ function pintarPremiosId() {
     return null;
   };
   let h = `<div class="op-titulo" style="margin-top:0;">🏆 Premios por ID del ticket</div>
-    <div class="ayuda">Cuando Lotería Chaqueña sortea un premio por el ID del ticket (por ejemplo, un auto 0 km por día). El Control avisa si el ID ganador es de un cliente.</div>`;
+    <div class="ayuda">Cuando Lotería Chaqueña sortea un premio por el ID del ticket (por ejemplo, un auto 0 km por día). El Control avisa si el ID ganador es de un cliente, y los ID ganadores salen en la imagen, debajo de los números sorteados.</div>`;
   if (!premios.length) h += '<div class="ayuda" style="margin-top:8px;">Todavía no hay premios por ID en este sorteo.</div>';
   premios.forEach(p => {
     const c = dueno(p);
@@ -1920,7 +1923,8 @@ function tDatosImagen() {
   });
   Array.from(faltaPremio).sort().forEach(n => faltan.push(`falta el premio de ${n} aciertos del ${fechaCorta(d.fecha)} (en "Datos del sorteo")`));
   return { faltan, D: { numero: d.fila && d.fila.numero_sorteo ? String(d.fila.numero_sorteo) : '', fecha: d.fecha,
-                        sorteados: listos ? d.poc.numeros : null, cliente: String(TK.nombre || '').trim(), tickets, total } };
+                        sorteados: listos ? d.poc.numeros : null, cliente: String(TK.nombre || '').trim(), tickets, total,
+                        idGanadores: ganadoresImagen(d, TK.lista.map(t => t.id)) } };
 }
 function tPintarLista() {
   const cont = $('t-lista');
@@ -2044,8 +2048,10 @@ const PARTES_IMG = [
   ['juego', 'Nombre del juego ("POCEADA" / "QUINIELA …")', { letra: 'bebas', tam: 86, color: '#eef0f4', alinear: 'izquierda', ls: 4 }, true, 'a'],
   ['sorteo', 'Número de sorteo', { letra: 'dmsans-medio', tam: 38, color: '#c9ccd3', alinear: 'derecha', ls: 0 }, true, 'a'],
   ['fecha', 'Fecha del sorteo', { letra: 'dmsans-negrita', tam: 38, color: '#ffffff', alinear: 'derecha', ls: 0 }, true, 'a'],
-  ['titulos', 'Títulos ("Números sorteados" y "Números apostados")', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 3 }, true, 'p'],
+  ['titulos', 'Títulos ("Números sorteados", "ID ganadores" y "Números apostados")', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 3 }, true, 'p'],
   ['sorteados', 'Números sorteados', { letra: 'bebas', tam: 64, color: '#f0b429', alinear: 'centro', ls: 0 }, false, 'p'],
+  ['ganador_premio', 'ID ganadores: el premio y el día', { letra: 'dmsans-negrita', tam: 34, color: '#ffffff', alinear: 'izquierda', ls: 0 }, false, 'p'],
+  ['ganador_id', 'ID ganadores: el ID', { letra: 'dmsans-medio', tam: 34, color: '#f0b429', alinear: 'derecha', ls: 0 }, false, 'p'],
   ['cliente_et', '"Cliente:"', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, false, 'p'],
   ['cliente', 'Nombre del cliente (alinea también "Cliente:")', { letra: 'dmsans-negrita', tam: 46, color: '#ffffff', alinear: 'izquierda', ls: 0 }, true, 'p'],
   ['ticket', '"Ticket"', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 0 }, true, 'p'],
@@ -2075,6 +2081,8 @@ const TEXTOS_IMG = [
   ['q_juego', 'Nombre del juego ([SORTEO] = el sorteo)', 'QUINIELA [SORTEO]', 'q'],
   ['sorteo', 'Número de sorteo ([N] = el número)', 'Sorteo N° [N]', 'a'],
   ['t_sorteados', 'Título de los sorteados', 'NÚMEROS SORTEADOS', 'p'],
+  ['t_ganadores', 'Título de los ID ganadores', 'ID GANADORES', 'p'],
+  ['ganador', 'Cada ID ganador ([PREMIO] = lo que se sorteó, [DIA] = el día)', '🚗 [PREMIO] · [DIA]', 'p'],
   ['cliente_et', 'Antes del nombre', 'Cliente:', 'p'],
   ['t_apostados', 'Título de los apostados', 'NÚMEROS APOSTADOS', 'p'],
   ['ticket', 'Antes del n.º de ticket', 'Ticket', 'p'],
@@ -2107,6 +2115,8 @@ const COLORES_IMG = [
   ['linea', 'Línea debajo del encabezado', '#22262f', 'a'],
   ['sorteado_fondo', 'Sorteados: fondo de la caja', '#181611', 'p'],
   ['sorteado_borde', 'Sorteados: borde de la caja', '#f0b429', 'p'],
+  ['ganador_fondo', 'ID ganadores: fondo de la caja', '#181611', 'p'],
+  ['ganador_borde', 'ID ganadores: borde de la caja', '#f0b429', 'p'],
   ['cliente_fondo', 'Cliente: fondo', '#111318', 'p'],
   ['cliente_borde', 'Cliente: borde', '#22262f', 'p'],
   ['apostado_fondo', 'Apostado: fondo de la caja', '#111318', 'p'],
@@ -2128,7 +2138,7 @@ const COLORES_IMG = [
 ];
 // ¿Esa parte, texto o color se muestra en el diseño de la pestaña elegida?
 const deEsteJuego = alc => alc === 'a' || alc === (C.juego === 'quiniela' ? 'q' : 'p');
-const OPCIONES_IMG = { sorteados_por_renglon: 10, cliente_mayusculas: true, mostrar_total: true, mostrar_linea: true, q_mostrar_ticket: true };
+const OPCIONES_IMG = { sorteados_por_renglon: 10, mostrar_ganadores: true, cliente_mayusculas: true, mostrar_total: true, mostrar_linea: true, q_mostrar_ticket: true };
 const TAM_MIN = 10, TAM_MAX = 200, LS_MAX = 30, TAM_CELULAR = 34;
 
 function disenoPorDefecto() {
@@ -2154,9 +2164,15 @@ function limpiarDiseno(x) {
     const ls = Number(o.ls); if (Number.isFinite(ls) && ls >= 0 && ls <= LS_MAX) d.partes[k].ls = Math.round(ls);
   });
   if (x.colores && typeof x.colores === 'object') COLORES_IMG.forEach(([k]) => { if (esColor(x.colores[k])) d.colores[k] = x.colores[k].toLowerCase(); });
+  // Un diseño guardado antes de que estuvieran los ID ganadores: salen con los colores de los números sorteados
+  const conColor = (de, k) => !!(x[de] && x[de][k] && esColor(de === 'partes' ? x[de][k].color : x[de][k]));
+  if (!conColor('partes', 'ganador_id')) d.partes.ganador_id.color = d.partes.sorteados.color;
+  if (!conColor('partes', 'ganador_premio') && conColor('colores', 'sorteado_fondo') && d.colores.sorteado_fondo !== '#181611') d.partes.ganador_premio.color = d.partes.sorteados.color;
+  if (!conColor('colores', 'ganador_fondo')) d.colores.ganador_fondo = d.colores.sorteado_fondo;
+  if (!conColor('colores', 'ganador_borde')) d.colores.ganador_borde = d.colores.sorteado_borde;
   if (x.opciones && typeof x.opciones === 'object') {
     if ([5, 10].includes(Number(x.opciones.sorteados_por_renglon))) d.opciones.sorteados_por_renglon = Number(x.opciones.sorteados_por_renglon);
-    ['cliente_mayusculas', 'mostrar_total', 'mostrar_linea', 'q_mostrar_ticket'].forEach(k => { if (typeof x.opciones[k] === 'boolean') d.opciones[k] = x.opciones[k]; });
+    ['mostrar_ganadores', 'cliente_mayusculas', 'mostrar_total', 'mostrar_linea', 'q_mostrar_ticket'].forEach(k => { if (typeof x.opciones[k] === 'boolean') d.opciones[k] = x.opciones[k]; });
   }
   return d;
 }
@@ -2180,6 +2196,7 @@ function pintarDiseno() {
   }).join('');
   $('dis-colores').innerHTML = COLORES_IMG.filter(x => deEsteJuego(x[3])).map(([k, nombre]) => `<label class="color-fila"><input type="color" value="${d.colores[k]}" oninput="cambiarColor('${k}', this.value)"> ${esc(nombre)}</label>`).join('');
   $('op-por-renglon').value = String(d.opciones.sorteados_por_renglon);
+  $('op-ganadores').checked = d.opciones.mostrar_ganadores;
   $('op-mayus').checked = d.opciones.cliente_mayusculas;
   $('op-total').checked = d.opciones.mostrar_total;
   $('op-linea').checked = d.opciones.mostrar_linea;
@@ -2420,6 +2437,43 @@ function componerImagen(ctx, D, dis, pintar) {
     y += filas * bh + (filas - 1) * gap;
   }
 
+  // ID ganadores del sorteo (los premios por ID de "Datos del sorteo"): un renglón por premio, con el día y el ID.
+  // En verde, como los números acertados, los que son de los tickets de esta persona.
+  const ganadores = dis.opciones.mostrar_ganadores ? (D.idGanadores || []) : [];
+  if (ganadores.length) {
+    y += 30;
+    if (T('t_ganadores').trim()) { const r = medir('titulos', T('t_ganadores').trim(), CW); poner(r, M, CW, y); y += r.alto + 14; }
+    const pp = P('ganador_premio'), pi = P('ganador_id');
+    const padX = 22, sep = 24, inner = CW - 2 * padX, gap = 10;
+    const filas = ganadores.map(g => ({ g, txt: textoGanador(g, T('ganador')) }));
+    const an = (p, txt, e) => (txt ? anchoTexto(ctx, txt, fuenteDe(p, p.tam * e), p.ls * e) : 0);
+    // Si en algún renglón el premio y el ID no entran juntos ni achicando un poco, van en dos en todos: arriba el
+    // premio y abajo el ID (y ahí se achica solo el que no entra).
+    const enUno = e => filas.every(f => an(pp, f.txt, e) + an(pi, f.g.id, e) + (f.txt ? sep : 0) <= inner);
+    let e1 = 1; while (e1 > 0.85 && !enUno(e1)) e1 -= 0.01;
+    const uno = enUno(e1);
+    const achicar = (p, txt) => { let e = 1; while (p.tam * e > 6 && an(p, txt, e) > inner) e -= 0.01; return e; };
+    filas.forEach(({ g, txt }) => {
+      const ep = uno ? e1 : achicar(pp, txt), ei = uno ? e1 : achicar(pi, g.id);
+      if (ep < 1) anotar('ganador_premio', pp.tam * ep);
+      if (ei < 1) anotar('ganador_id', pi.tam * ei);
+      const fp = fuenteDe(pp, pp.tam * ep), fi = fuenteDe(pi, pi.tam * ei);
+      const mp = txt ? metricas(ctx, fp, pp.tam * ep) : { asc: 0, desc: 0 }, mi = metricas(ctx, fi, pi.tam * ei, '0123456789/');
+      const dos = !uno && !!txt, borde = uno ? 16 : 18, entre = dos ? Math.max(10, 0.25 * Math.max(pp.tam * ep, pi.tam * ei)) : 0;
+      const asc = dos ? mp.asc : Math.max(mp.asc, mi.asc), desc = dos ? mp.desc : Math.max(mp.desc, mi.desc);
+      const h = Math.round(asc + desc + 2 * borde + (dos ? entre + mi.asc + mi.desc : 0));
+      if (pintar) {
+        const base = y + borde + asc, xi = M + padX;
+        caja(ctx, M, y, CW, h, 14, g.gano ? Co('acierto_fondo') : Co('ganador_fondo'), g.gano ? Co('acierto_fondo') : Co('ganador_borde'), 3);
+        if (txt) escribir(ctx, txt, fp, g.gano ? Co('acierto_texto') : pp.color, pp.ls * ep, xi, base);
+        escribir(ctx, g.id, fi, g.gano ? Co('acierto_texto') : pi.color, pi.ls * ei,
+          uno && txt ? xi + inner - an(pi, g.id, ei) : xi, dos ? base + desc + entre + mi.asc : base);
+      }
+      y += h + gap;
+    });
+    y -= gap;
+  }
+
   // Cliente (sin nombre, no va el recuadro: por ejemplo, un ticket de 🔎 Controlar un ticket sin nombre)
   if (String(D.cliente || '').trim()) {
   y += 34;
@@ -2588,6 +2642,39 @@ function dibujarImagen(canvas, D, dis) {
   return r;
 }
 
+// ---- Los ID ganadores en la imagen ----
+// Los premios por ID del sorteo, con el que es de esta persona marcado (ids: los de sus tickets en ese sorteo)
+function ganadoresImagen(d, ids) {
+  if (!idActivo() || !d || d.suspendido) return [];
+  return (d.premios || []).map(p => ({ premio: p.premio, dia: p.dia, id: idTexto(p.id_ticket), gano: ids.some(x => x && idMismo(p.id_ticket, x)) }));
+}
+// "🚗 Auto 0 km · lunes 21": el texto del diseño, con lo que se sorteó y el día
+function textoGanador(g, tpl) {
+  return String(tpl || '').replace(/\[(PREMIO|DIA)\]/gi, (_, k) => (k.toUpperCase() === 'DIA' ? diaPremio(g.dia) : g.premio)).replace(/\s+/g, ' ').trim();
+}
+// ¿Quedó un ID ganador escrito sin tocar "Guardar premio"?
+function idGanadorSinGuardar() {
+  const f = C.pid;
+  if (!idActivo() || !puedeEditar || !f || !C.d || C.d.suspendido || !String(f.id || '').trim()) return false;
+  const p = f.editando ? (C.d.premios || []).find(x => x.id === f.editando) : null;
+  return !p || String(f.premio || '').trim() !== p.premio || f.dia !== p.dia || String(f.id).replace(/[^0-9]/g, '') !== p.id_ticket;
+}
+// Avisos que no frenan: el sorteo no tiene ID ganadores cargados, o (al generar) quedó uno escrito sin guardar
+function avisosGanadores(lista, alGenerar) {
+  if (!idActivo() || !C.diseno) return '';
+  const poc = (lista || []).filter(D => D && D.juego !== 'quiniela' && Array.isArray(D.idGanadores));
+  const avisos = [];
+  if (alGenerar && C.juego === 'poceada' && poc.some(D => D.fecha === C.fecha) && idGanadorSinGuardar()) {
+    avisos.push('Hay un ID ganador escrito sin guardar en "Datos del sorteo": tocá 💾 Guardar para que salga en la imagen.');
+  }
+  if (C.diseno.opciones.mostrar_ganadores) {
+    const sin = Array.from(new Set(poc.filter(D => D.sorteados && !D.idGanadores.length).map(D => D.fecha))).sort().map(fechaCorta);
+    if (sin.length === 1) avisos.push(`El sorteo del ${sin[0]} no tiene ID ganadores cargados: la imagen sale sin esa parte. Si hubo premios por ID, falta cargarlos en "Datos del sorteo".`);
+    else if (sin.length) avisos.push(`Los sorteos del ${sin.slice(0, -1).join(', ')} y del ${sin[sin.length - 1]} no tienen ID ganadores cargados: esas imágenes salen sin esa parte. Si hubo premios por ID, falta cargarlos en "Datos del sorteo".`);
+  }
+  return avisos.length ? 'ℹ️ ' + avisos.join(' ') : '';
+}
+
 // Los datos de la imagen de un cliente en un sorteo. Con estricto, avisa lo que falta para mandarla.
 function datosImagen(cid, d, estricto) {
   const c = cliente(cid);
@@ -2615,7 +2702,8 @@ function datosImagen(cid, d, estricto) {
   return {
     faltan,
     D: { numero: d.fila && d.fila.numero_sorteo ? String(d.fila.numero_sorteo) : '', fecha: d.fecha,
-         sorteados: listos ? d.poc.numeros : null, cliente: c.nombre, tickets, total },
+         sorteados: listos ? d.poc.numeros : null, cliente: c.nombre, tickets, total,
+         idGanadores: ganadoresImagen(d, tks.map(t => idDelTicket(t, d))) },
     cliente: c
   };
 }
@@ -2628,13 +2716,16 @@ function datosEjemplo() {
   const b = [sorteados[6], libres[3], libres[4], libres[5], libres[6]];
   const t = nums => { const s = new Set(sorteados); const n = nums.filter(x => s.has(x)).length; return { numeros: nums.slice().sort(), aciertos: new Set(nums.filter(x => s.has(x))), n, importe: n >= 2 ? 1500 : 0 }; };
   const tickets = [t(a), t(b)];
-  if (idActivo()) {   // con el ID del ticket prendido: el ID de cada ticket y un premio por ID en el primero
+  const idGanadores = [];
+  if (idActivo()) {   // con el ID del ticket prendido: el ID de cada ticket, los ID ganadores y un premio por ID en el primero
     const f0 = C.fecha || '2026-12-26';
     tickets[0].id = idTexto('000042092810278700' + (C.idCfg.con_barra ? '0001' : ''));
     tickets[1].id = idTexto('000042072010278850' + (C.idCfg.con_barra ? '0002' : ''));
     tickets[0].premios = [{ premio: 'Auto 0 km', dia: sumarDias(f0, -5) }];
+    ['000042092810278700', '000047316520193364', '000051733920146208', '000038816040925731'].forEach((id, i) => idGanadores.push({
+      premio: 'Auto 0 km', dia: sumarDias(f0, i - 5), id: idTexto(id + (C.idCfg.con_barra ? '000' + (i + 1) : '')), gano: i === 0 }));
   }
-  return { numero: (C.d && C.d.fila && C.d.fila.numero_sorteo) || '2394', fecha: C.fecha || '2026-12-10', sorteados, cliente: 'Cliente de ejemplo', tickets, total: tickets.reduce((s, x) => s + (x.importe || 0), 0) };
+  return { numero: (C.d && C.d.fila && C.d.fila.numero_sorteo) || '2394', fecha: C.fecha || '2026-12-10', sorteados, cliente: 'Cliente de ejemplo', tickets, idGanadores, total: tickets.reduce((s, x) => s + (x.importe || 0), 0) };
 }
 
 // ---- Vista previa ----
@@ -2682,6 +2773,7 @@ async function dibujarVista() {
   const r = dibujarImagen($('vista'), D, C.diseno);
   $('vista-etiqueta').textContent = etiqueta;
   $('vista-faltan').textContent = faltan.length ? 'Para mandarla: ' + faltan.join('; ') + '.' : '';
+  $('vista-ganadores').textContent = avisosGanadores([D]);
   pintarAvisosPartes(r.achicados);
 }
 function pintarAvisosPartes(achicados) {
@@ -2721,7 +2813,7 @@ async function generarImagenes(lista, notas = []) {
     if (blob) salida.push({ blob, nombre: nombreArchivo(D) });
   }
   if (!salida.length) { showToast('❌ No se pudo armar la imagen', 'err'); return; }
-  mostrarImagenes(salida, notas);
+  mostrarImagenes(salida, notas, avisosGanadores(lista, true));
 }
 async function imagenCliente(cid) {
   if (!C.d) return;
@@ -2769,11 +2861,12 @@ async function variosSorteos(cid) {
   await generarImagenes(lista, notas);
 }
 
-function mostrarImagenes(lista, notas) {
+function mostrarImagenes(lista, notas, avisoGanadores = '') {
   IMG.urls.forEach(u => URL.revokeObjectURL(u));
   IMG.lista = lista; IMG.idx = 0;
   IMG.urls = lista.map(x => URL.createObjectURL(x.blob));
   $('img-nota').textContent = notas.length ? 'No se armaron: ' + notas.join(' · ') : '';
+  $('img-ganadores').textContent = avisoGanadores;
   const varias = lista.length > 1;
   $('img-nav').style.display = varias ? 'flex' : 'none';
   $('img-descargar-todas').style.display = varias ? '' : 'none';
