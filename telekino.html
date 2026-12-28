@@ -178,6 +178,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     <div class="topbar-logo">Quiniela<span>Saguir</span> — Telekino</div>
     <div class="topbar-right">
       <a href="admin.html" class="btn btn-ghost" style="padding:7px 14px;font-size:13px;">← Panel principal</a>
+      <a href="control.html#telekino" id="btn-ir-control" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;" title="Controlar los cartones de los clientes con el sorteo guardado">🧾 Controlar cartones</a>
       <span class="user-chip" id="chip-user">—</span>
       <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
     </div>
@@ -754,6 +755,7 @@ async function login() {
       rol: r.rol,
       agencia_id: r.agencia_id || '670-00',
       puede_usar_telekino: r.puede_usar_telekino === true,
+      puede_ver_control: r.rol === 'superadmin' || r.puede_ver_control === true || r.puede_editar_control === true,
       email,
       token: data.access_token,
       refreshToken: data.refresh_token
@@ -876,6 +878,7 @@ const T = {
   F: formVacio(), firma: '',   // lo escrito, y cómo estaba al abrirlo o guardarlo
   D: null, rev: null, acomodo: null, vista: 'uno',
   diseno: disenoOriginal(), disenoGuardado: '', impresion: { ...IMPRESION },
+  descuento: null,      // el % de la ley (se cambia en Control → 📺 Telekino → 💲 Descuentos)
   ultimaRevision: 0
 };
 const firmaDe = F => JSON.stringify(F);
@@ -897,15 +900,18 @@ async function initApp() {
   mostrarSolo('cargando');
   const ses = T.sesion;
   try {
-    const [lista, ultimos, cfg] = await Promise.all([
+    const [lista, ultimos, cfg, desc] = await Promise.all([
       api(`telekino_sorteos?agencia_id=eq.${agq()}&select=numero,fecha&order=numero.desc&limit=200`),
       api(`telekino_sorteos?agencia_id=eq.${agq()}&select=*&order=numero.desc&limit=2`),
-      api(`telekino_config?agencia_id=eq.${agq()}&select=*`)
+      api(`telekino_config?agencia_id=eq.${agq()}&select=*`),
+      api(`telekino_descuentos?agencia_id=eq.${agq()}&select=ley`).catch(e => { if (esFaltaSQL(e)) return null; throw e; })
     ]);
     if (ses !== T.sesion || !usuarioActual) return;
     T.lista = lista; T.ultimo = ultimos[0] || null;
     T.diseno = limpiarDiseno(cfg[0] && cfg[0].diseno); T.disenoGuardado = JSON.stringify(T.diseno);
     T.impresion = limpiarImpresion(cfg[0] && cfg[0].impresion);
+    T.descuento = desc ? (desc[0] ? Number(desc[0].ley) : 27.9) : null;   // null: todavía sin migracion_control_telekino.sql
+    $('btn-ir-control').style.display = desc && usuarioActual.puede_ver_control ? '' : 'none';
     T.cargado = true; T.ultimaRevision = Date.now();
     pintarImpresion();
     mostrarSolo('contenido');
@@ -1120,7 +1126,7 @@ document.addEventListener('keydown', ev => {
 // =====================
 let relojVista = null;
 function cambio(ya) {
-  T.D = leerForm(T.F); T.rev = revisar(T.D, T.previo, T.diseno.descuento);
+  T.D = leerForm(T.F); T.rev = revisar(T.D, T.previo, T.descuento === null ? T.diseno.descuento : T.descuento);
   document.querySelectorAll('#contenido [data-k]').forEach(i => { const c = T.rev.campos[i.dataset.k]; i.classList.toggle('rojo', c === 'rojo'); i.classList.toggle('oro', c === 'oro'); });
   ['tk', 'rk'].forEach(k => { $('ord-' + k).style.display = T.rev.ordenar[k] ? '' : 'none'; });
   const r = T.rev;
@@ -1284,7 +1290,8 @@ function pintarDiseno() {
     <div>${MOSTRAR.map(([k, n]) => `<label class="chk"><input type="checkbox" data-d="mostrar.${k}" ${d.mostrar[k] ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>
     <div class="sub">Márgenes de la hoja (en milímetros)</div>
     <div class="g g3">${MEDIDAS.map(([k, n, , a, b]) => `<label><span class="form-label">${esc(n)}</span>${num(`medidas.${k}`, d.medidas[k], a, b)}</label>`).join('')}
-      <label><span class="form-label">Descuento, para controlar el total a pagar (%)</span>${num('descuento', d.descuento, 0, 100)}</label></div>
+      ${T.descuento === null ? `<label><span class="form-label">Descuento, para controlar el total a pagar (%)</span>${num('descuento', d.descuento, 0, 100)}</label>` : ''}</div>
+    ${T.descuento === null ? '' : `<div class="ayuda" style="margin-top:8px;">El descuento con que se controla el total a pagar (${String(T.descuento).replace('.', ',')}%) lo cambia el Superadmin en Control → 📺 Telekino → 💲 Descuentos.</div>`}
     <div class="ayuda" style="margin-top:8px;">Casi ninguna impresora llega al borde de la hoja: con menos de 5 mm se puede cortar algo.</div>
     <div class="botones" style="margin-top:16px;"><button class="btn btn-primary btn-chico" id="dis-guardar" onclick="guardarDiseno()">💾 Guardar diseño</button><button class="btn btn-ghost btn-chico" id="dis-deshacer" onclick="deshacerDiseno()">↩ Deshacer</button><button class="btn btn-ghost btn-chico" onclick="volverAlOriginal()">Diseño original</button></div>`;
   pintarBotonesDiseno();
