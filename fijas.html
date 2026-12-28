@@ -1794,7 +1794,7 @@ function jFormularioNuevo(cid) {
     ${jCamposForm('nuevo', cid, f)}
     <span class="acciones"><button class="btn btn-primary btn-chico" onclick="jAgregar(${cid})">Agregar</button>
     <button class="btn btn-ghost btn-chico" onclick="jCerrarFormulario(${cid})">Cerrar</button></span>
-    <div class="ayuda" style="flex-basis:100%;">${JG.cartones ? 'Escribí cuántos cartones lleva y, si los pide, los números que tiene que tener el cartón (separados por espacios). ' : ''}${como}</div>
+    <div class="ayuda" style="flex-basis:100%;">${JG.cartones ? 'Escribí cuántos cartones lleva y, si los pide, los números que tiene que tener el cartón (separados por espacios o todos seguidos). ' : ''}${como}</div>
   </div>`;
 }
 function jFormularioEdicion(t) {
@@ -1833,7 +1833,8 @@ function jFormularioAnotar(t) {
     a.filas.forEach((f, i) => {
       h += `<div class="carton-fila"><span style="min-width:62px;color:var(--muted);">Cartón ${i + 1}</span>
         <label class="chk">N° <input class="form-input nro" id="jan-${i}" inputmode="numeric" maxlength="14" value="${esc(f.nro)}" oninput="jEst().anotar.filas[${i}].nro=this.value"></label>
-        <label class="chk chk-ancha">Números <input class="form-input tk-txt largo" id="jat-${i}" maxlength="80" placeholder="los ${JG.cant} números, separados por espacios" value="${esc(f.txt)}" oninput="jEst().anotar.filas[${i}].txt=this.value"></label></div>`;
+        <label class="chk chk-ancha">Números <input class="form-input tk-txt largo" id="jat-${i}" maxlength="80" placeholder="los ${JG.cant} números, todos seguidos" value="${esc(f.txt)}" oninput="jEst().anotar.filas[${i}].txt=this.value;jAyudaCarton(${i}, this)" onblur="jOrdenarCarton(${i}, this)"></label>
+        <span class="ayuda" id="jay-${i}">${jTextoCarton(f.txt).html}</span></div>`;
     });
   } else {
     const conId = t.juego === 'poceada' && idActivo();
@@ -1984,14 +1985,33 @@ function jRevisarNumeros(g, nums) {
   if (rep) return { error: `el ${rep} está repetido.` };
   return { numeros: v.slice().sort() };
 }
-// Cartones (como el Telekino): "01 07 15", "1, 7 y 15"… (vacío = cualquier cartón)
+// Cartones (como el Telekino): "01 07 15", "1, 7 y 15", "010715"… (vacío = cualquier cartón)
+// Al anotar un cartón: cuántos números van y, si algo no puede ser, qué (para darse cuenta mientras se escribe)
+function jTextoCarton(txt) {
+  const JG = JP[J.juego], t = String(txt || '').trim();
+  if (!t) return { html: '' };
+  // Mientras se escribe, la última cifra puede ser la mitad de un número: si con ella hay un error, se mira sin ella
+  let r = jRevisarCarton(J.juego, t);
+  if (r.error && /(^|[^0-9])[0-9]$|^[0-9]([0-9][0-9])+$/.test(t)) r = jRevisarCarton(J.juego, t.slice(0, -1));
+  if (r.error) return { html: `<span style="color:var(--red);">${esc(r.error.charAt(0).toUpperCase() + r.error.slice(1))}</span>` };
+  const n = r.numeros.length;
+  return { html: n === JG.cant ? `<span style="color:var(--ok);">✔ Están los ${JG.cant}</span>` : `Van ${n} de ${JG.cant}`, listo: n === JG.cant ? r.numeros : null };
+}
+function jAyudaCarton(i, el) { const a = $('jay-' + i); if (a) a.innerHTML = jTextoCarton(el.value).html; }
+// Al salir de la casilla, si están los 15, quedan separados y en orden (se comparan mejor con el cartón)
+function jOrdenarCarton(i, el) {
+  const e = jEst().anotar, r = jTextoCarton(el.value);
+  if (e && e.filas[i] && r.listo) e.filas[i].txt = el.value = r.listo.join(' ');
+  jAyudaCarton(i, el);
+}
 function jRevisarCarton(g, txt) {
   const JG = JP[g];
   const limpio = String(txt || '').replace(/(^|[\s,])y(?=[\s,]|$)/gi, '$1 ');   // "1, 7 y 15": la "y" vale como separador
-  if (/[^0-9\s,.;\-\/]/.test(limpio)) return { error: 'van solo números, separados por espacios (por ejemplo: 01 07 15).' };
+  if (/[^0-9\s,.;\-\/]/.test(limpio)) return { error: 'van solo números, separados por espacios o todos seguidos (por ejemplo: 01 07 15 o 010715).' };
   const partes = limpio.split(/[^0-9]+/).filter(Boolean);
-  if (partes.some(x => x.length > 2)) return { error: 'escribí los números separados por espacios (por ejemplo: 01 07 15).' };
-  const v = partes.map(x => dos(Number(x)));
+  const impar = partes.find(x => x.length > 2 && x.length % 2);
+  if (impar) return { error: `en "${impar.length > 12 ? impar.slice(0, 12) + '…' : impar}" falta o sobra una cifra: todos seguidos, cada número va con 2 (el 5 es 05).` };
+  const v = [].concat(...partes.map(x => (x.length > 2 ? x.match(/../g) : [x]))).map(x => dos(Number(x)));
   const fuera = v.find(x => Number(x) < JG.min || Number(x) > JG.max);
   if (fuera) return { error: `el ${fuera} no existe en ${elLa(g)} ${JG.nombre}: los números van del ${dos(JG.min)} al ${dos(JG.max)}.` };
   const rep = v.find((x, i) => v.indexOf(x) !== i);
