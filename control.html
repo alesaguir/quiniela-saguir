@@ -202,6 +202,36 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .t-res-bloque{padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06);}
   .t-res-bloque:last-of-type{border-bottom:none;}
   .tk-res{font-size:13px;line-height:1.3;}
+  /* 📺 Telekino */
+  .k-tit{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;margin:12px 0 6px;}
+  .k-bolillas{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:5px;}
+  .bolilla.k-bolilla{font-size:21px;line-height:32px;border-width:1.5px;border-radius:7px;}
+  .k-cartones{display:flex;flex-wrap:wrap;gap:6px;}
+  .k-cartones span{border:1px solid rgba(240,180,41,.45);border-radius:8px;padding:3px 10px;font-weight:600;font-size:13.5px;color:var(--gold);font-variant-numeric:tabular-nums;}
+  .k-cartones span.ok{background:var(--ok);border-color:var(--ok);color:#06140d;}
+  .k-cobra{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;}
+  .k-cobra>div{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--bg);}
+  .k-cobra span{display:block;font-size:12px;color:var(--muted);}
+  .k-cobra b{display:block;font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:22px;letter-spacing:.5px;color:var(--gold);}
+  .k-cobra b i{font:500 12.5px 'DM Sans',sans-serif;}
+  .k-cobra small{font-size:11px;color:var(--muted);}
+  .k-carton{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);}
+  .k-carton:last-child{border-bottom:none;}
+  .k-cab{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;margin-bottom:6px;}
+  .k-cab .falta,.k-falta{color:var(--gold);font-size:12.5px;}
+  .k-nro{font-variant-numeric:tabular-nums;font-weight:600;}
+  .k-linea{display:grid;grid-template-columns:62px auto minmax(130px,1fr);gap:4px 12px;align-items:center;margin:5px 0;}
+  .k-mod{font-size:12px;color:var(--muted);font-weight:600;}
+  .k-nums{display:flex;flex-wrap:wrap;gap:3px;}
+  .ch.k-ch{min-width:25px;font-size:16.5px;line-height:24px;border-radius:6px;}
+  .k-linea .tk-res small{display:block;font-size:11px;color:var(--muted);}
+  .k-desc{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;}
+  .t-modo{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  .kt-nums{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:6px;}
+  .form-input.kt-casilla{width:100%;min-width:0;text-align:center;font-family:'Bebas Neue',sans-serif;font-size:23px;letter-spacing:.5px;padding:7px 0;}
+  .form-input.kt-casilla.mal{color:var(--red);}
+  @media (max-width: 900px){ .k-linea{grid-template-columns:62px minmax(0,1fr);} .k-linea .tk-res{grid-column:2;} }
+  @media (max-width: 640px){ .k-bolillas{grid-template-columns:repeat(8,minmax(0,1fr));} .kt-nums{grid-template-columns:repeat(5,minmax(0,1fr));} .form-input.kt-casilla{font-size:26px;} .k-linea{grid-template-columns:minmax(0,1fr);} .k-linea .tk-res{grid-column:1;} }
   .tk-res b{color:var(--ok);}
   .tk-res .imp{font-family:'Bebas Neue',sans-serif;font-size:21px;color:var(--gold);letter-spacing:.5px;}
   .tk-res .falta{color:var(--gold);font-size:12px;}
@@ -333,6 +363,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     <div id="contenido" style="display:none;">
       <div class="juegos">
         <button class="juego-tab activa" id="tab-poceada" onclick="elegirJuego('poceada')">🎱 Poceada</button>
+        <button class="juego-tab" id="tab-telekino" onclick="elegirJuego('telekino')" style="display:none;">📺 Telekino</button>
         <button class="juego-tab" id="tab-quiniela" onclick="elegirJuego('quiniela')" style="display:none;">🎰 Quiniela</button>
         <button class="juego-tab" id="tab-ticket" onclick="elegirJuego('ticket')" style="display:none;">🔎 Controlar un ticket</button>
       </div>
@@ -392,6 +423,46 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                 <span class="ayuda" style="flex:1;min-width:240px;align-self:center;">Los clientes y los tickets se cargan, corrigen y borran en <a href="fijas.html" style="color:var(--gold);">📌 Fijas</a>. Acá se controlan.</span>
               </div>
               <div id="lista-clientes"></div>
+            </div>
+          </div>
+         </div>
+
+         <!-- ===== 📺 TELEKINO: los cartones de los clientes de Fijas, con el sorteo cargado en telekino.html ===== -->
+         <div id="izq-telekino" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📺 Sorteo del Telekino</div>
+              <button class="btn btn-ghost btn-chico" onclick="kActualizar()">🔄 Actualizar</button>
+            </div>
+            <div class="card-body" id="k-sorteo"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">👥 Clientes y cartones <small id="k-resumen"></small></div>
+            </div>
+            <div class="card-body">
+              <div class="barra">
+                <input class="form-input" id="k-buscar" placeholder="🔍 Buscar cliente" style="max-width:240px;" oninput="kBuscar(this.value)">
+                <span class="ayuda" style="flex:1;min-width:240px;align-self:center;">Los clientes y sus cartones se anotan en <a href="fijas.html" style="color:var(--gold);">📌 Fijas</a>. Acá se controlan.</span>
+              </div>
+              <div id="k-clientes"></div>
+            </div>
+          </div>
+          <div class="card" id="k-card-desc" style="display:none;">
+            <div class="card-header" style="cursor:pointer;" onclick="kAbrirDesc()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();kAbrirDesc();}">
+              <div class="card-title">💲 Descuentos de los premios <small>— solo el Superadmin</small></div>
+              <span id="k-desc-flecha" style="color:var(--muted);"></span>
+            </div>
+            <div class="card-body" id="k-desc-cuerpo" style="display:none;">
+              <div class="k-desc">
+                <div><label class="form-label" for="k-ley">La ley (%) <small>en todos los premios</small></label><input class="form-input" id="k-ley" inputmode="decimal" maxlength="7" autocomplete="off" oninput="kCambiarDesc()"></div>
+                <div><label class="form-label" for="k-com">El reglamento (%) <small>además, en 14 y 15 aciertos</small></label><input class="form-input" id="k-com" inputmode="decimal" maxlength="7" autocomplete="off" oninput="kCambiarDesc()"></div>
+              </div>
+              <div class="ayuda" id="k-desc-ej" style="margin-top:10px;"></div>
+              <div class="fila-op" style="margin-top:12px;">
+                <button class="btn btn-primary btn-chico" id="k-desc-guardar" onclick="kGuardarDesc()">💾 Guardar descuentos</button>
+                <button class="btn btn-ghost btn-chico" onclick="kDeshacerDesc()">↺ Volver a lo guardado</button>
+              </div>
             </div>
           </div>
          </div>
@@ -458,8 +529,13 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           </div>
          </div>
 
-         <!-- ===== 🔎 CONTROLAR UN TICKET: cualquier ticket de la Poceada, sin Fijas (no se guarda nada) ===== -->
+         <!-- ===== 🔎 CONTROLAR UN TICKET: cualquier ticket de la Poceada o cartón del Telekino, sin Fijas (no se guarda nada) ===== -->
          <div id="izq-ticket" style="display:none;">
+          <div class="t-modo" role="group" aria-label="Qué se controla">
+            <button class="juego-tab activa" id="t-modo-poceada" onclick="tModo('poceada')">🎱 Un ticket de la Poceada</button>
+            <button class="juego-tab" id="t-modo-telekino" onclick="tModo('telekino')">📺 Un cartón del Telekino</button>
+          </div>
+          <div id="t-parte-poceada">
           <div class="card">
             <div class="card-header">
               <div class="card-title">🔎 Controlar un ticket de la Poceada</div>
@@ -507,6 +583,48 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                 <span class="ayuda">La imagen se ve a la derecha. No se guarda nada.</span>
               </div>
             </div>
+          </div>
+          </div>
+          <div id="t-parte-telekino" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📺 Sorteo del Telekino</div>
+              <button class="btn btn-ghost btn-chico" onclick="kActualizar()">🔄 Actualizar</button>
+            </div>
+            <div class="card-body" id="kt-sorteo"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🎟 Cartón <small>— los 15 números y el N°; con Enter se controla y se suma a la imagen</small></div>
+              <button class="btn btn-ghost btn-chico" onclick="ktOtro()">🧹 Otro cartón</button>
+            </div>
+            <div class="card-body">
+              <label class="form-label">👤 Nombre <small>(para la imagen; no se guarda — si lo dejás vacío, la imagen sale sin nombre)</small></label>
+              <input class="form-input" id="kt-nombre" maxlength="60" autocomplete="off" placeholder="Ej: Juan Pérez" oninput="ktNombre(this)" style="margin-bottom:14px;">
+              <div id="kt-casillas"></div>
+              <div class="fila-op" style="margin-top:12px;">
+                <button class="btn btn-primary btn-chico" id="kt-btn-controlar" onclick="ktControlar()">🔎 Controlar</button>
+                <span class="ayuda">No se guarda nada.</span>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">🏆 ¿Tiene premio?</div></div>
+            <div class="card-body" id="kt-resultado"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🖼 Imagen para WhatsApp <small id="kt-lista-cuantos"></small></div>
+              <button class="btn btn-ghost btn-chico" onclick="ktOtraPersona()" title="Vacía la lista y el nombre, para empezar con otra persona">👤 Otra persona</button>
+            </div>
+            <div class="card-body">
+              <div id="kt-lista"></div>
+              <div class="fila-op" style="margin-top:12px;">
+                <button class="btn btn-primary btn-chico" id="kt-btn-imagen" onclick="ktImagen()">🖼 Generar imagen</button>
+                <span class="ayuda">La imagen se ve a la derecha. No se guarda nada.</span>
+              </div>
+            </div>
+          </div>
           </div>
          </div>
         </div>
@@ -556,7 +674,8 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                   </select>
                 </label>
                 <label class="chk solo-poceada"><input type="checkbox" id="op-ganadores" onchange="cambiarOpcion('mostrar_ganadores', this.checked)"> Mostrar los ID ganadores del sorteo</label>
-                <label class="chk solo-poceada"><input type="checkbox" id="op-mayus" onchange="cambiarOpcion('cliente_mayusculas', this.checked)"> Nombre del cliente en mayúsculas</label>
+                <label class="chk solo-telekino"><input type="checkbox" id="op-k-ganadores" onchange="cambiarOpcion('k_ganadores', this.checked)"> Mostrar los N° de cartón ganadores</label>
+                <label class="chk no-quiniela"><input type="checkbox" id="op-mayus" onchange="cambiarOpcion('cliente_mayusculas', this.checked)"> Nombre del cliente en mayúsculas</label>
                 <label class="chk"><input type="checkbox" id="op-total" onchange="cambiarOpcion('mostrar_total', this.checked)"> Mostrar el total de premios</label>
                 <label class="chk"><input type="checkbox" id="op-linea" onchange="cambiarOpcion('mostrar_linea', this.checked)"> Línea debajo del encabezado</label>
                 <label class="chk solo-quiniela"><input type="checkbox" id="op-ticket" onchange="cambiarOpcion('q_mostrar_ticket', this.checked)"> Mostrar el ticket (lo apostado, como lo imprime la máquina)</label>
@@ -568,7 +687,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
                 <button class="btn btn-ghost btn-chico" onclick="disenoOriginal()">↺ Diseño original</button>
                 <span class="estado-op" id="dis-estado"></span>
               </div>
-              <div class="ayuda" style="margin-top:8px;">Lo que cambies se ve al instante en la vista previa y en las imágenes que generes. Guardalo para que quede así para todos y la próxima vez. Acá se ve lo de la pestaña elegida (🎱 Poceada o 🎰 Quiniela); el encabezado, los colores de fondo y del total son los mismos para las dos.</div>
+              <div class="ayuda" style="margin-top:8px;">Lo que cambies se ve al instante en la vista previa y en las imágenes que generes. Guardalo para que quede así para todos y la próxima vez. Acá se ve lo de la pestaña elegida (🎱 Poceada, 📺 Telekino o 🎰 Quiniela); el encabezado, los colores de fondo y del total son los mismos para las dos.</div>
             </div>
           </div>
         </div>
@@ -806,6 +925,7 @@ async function login() {
       puede_editar_fijas: r.puede_editar_fijas === true,
       puede_usar_quiniela: r.puede_usar_quiniela === true,
       puede_controlar_ticket: r.puede_controlar_ticket === true,
+      puede_usar_telekino: r.puede_usar_telekino === true,
       email,
       token: data.access_token,
       refreshToken: data.refresh_token
@@ -883,7 +1003,7 @@ async function logout() {
   }
   usuarioActual = null; puedeEditar = false; puedeDisenar = false; puedeVerPoceada = false; puedeQuiniela = false;
   C.d = null; C.borrador = null; C.config = null; C.diseno = null; C.fecha = null; C.juego = 'poceada';
-  qReiniciar();
+  qReiniciar(); kReiniciar();
   $('login-wrap').style.display = 'flex';
   $('app').style.display = 'none';
   $('inp-pass').value = ''; $('inp-user').value = '';
@@ -980,26 +1100,30 @@ async function initApp() {
   ['dt-numero', 'dt-p2', 'dt-p3', 'dt-p4', 'dt-p5'].forEach(id => { $(id).disabled = !puedeEditar; });
   $('dt-botones').style.display = puedeEditar ? 'flex' : 'none';
   $('tab-poceada').style.display = puedeVerPoceada ? '' : 'none';
+  $('tab-telekino').style.display = puedeVerPoceada ? '' : 'none';
   $('tab-quiniela').style.display = puedeQuiniela ? '' : 'none';
   $('tab-ticket').style.display = puedeTicket ? '' : 'none';
   mostrarSolo('contenido');
   // La pestaña de entrada: la última que se usó en esta compu (si tiene el permiso); si no, la primera que tenga
   let guardada = null;
-  try { guardada = localStorage.getItem('control_juego'); } catch (e) { guardada = null; }
-  const posibles = [puedeVerPoceada && 'poceada', puedeQuiniela && 'quiniela', puedeTicket && 'ticket'].filter(Boolean);
+  try { guardada = localStorage.getItem('control_juego'); if (localStorage.getItem('control_ticket_modo') === 'telekino') TK.modo = 'telekino'; } catch (e) { guardada = null; }
+  if (location.hash === '#telekino') guardada = 'telekino';   // desde el botón de la página 🎱 Telekino
+  const posibles = [puedeVerPoceada && 'poceada', puedeVerPoceada && 'telekino', puedeQuiniela && 'quiniela', puedeTicket && 'ticket'].filter(Boolean);
   elegirJuego(posibles.includes(guardada) ? guardada : posibles[0], true);
   fuentesListas().then(ok => { $('aviso-letras').style.display = ok ? 'none' : 'block'; programarVista(); });
   if (puedeVerPoceada) await irASorteo(C.fecha, true);
 }
 
 // =====================
-// PESTAÑAS (🎱 Poceada · 🎰 Quiniela)
+// PESTAÑAS (🎱 Poceada · 📺 Telekino · 🎰 Quiniela · 🔎 Controlar un ticket)
 // =====================
 function elegirJuego(j, sinGuardar) {
-  if ((j === 'quiniela' && !puedeQuiniela) || (j === 'poceada' && !puedeVerPoceada) || (j === 'ticket' && !puedeTicket)) return;
+  if ((j === 'quiniela' && !puedeQuiniela) || ((j === 'poceada' || j === 'telekino') && !puedeVerPoceada) || (j === 'ticket' && !puedeTicket)) return;
   C.juego = j;
   if (!sinGuardar) { try { localStorage.setItem('control_juego', j); } catch (e) { /* sin almacenamiento: no pasa nada */ } }
   $('tab-poceada').classList.toggle('activa', j === 'poceada');
+  $('tab-telekino').classList.toggle('activa', j === 'telekino');
+  $('izq-telekino').style.display = j === 'telekino' ? '' : 'none';
   $('tab-quiniela').classList.toggle('activa', j === 'quiniela');
   $('izq-poceada').style.display = j === 'poceada' ? '' : 'none';
   $('izq-quiniela').style.display = j === 'quiniela' ? '' : 'none';
@@ -1007,7 +1131,8 @@ function elegirJuego(j, sinGuardar) {
   $('izq-ticket').style.display = j === 'ticket' ? '' : 'none';
   if (puedeDisenar) pintarDiseno();
   if (j === 'quiniela') qAbrir();
-  if (j === 'ticket') tAbrir();
+  if (j === 'telekino') kAbrir();
+  if (j === 'ticket') { tPintarModo(); if (TK.modo === 'telekino') { ktPintarCasillas(); kAbrir(); } else tAbrir(); }
   programarVista();
 }
 
@@ -1749,6 +1874,7 @@ async function borrarPremioId(id) {
 // Con el permiso "Controlar un ticket" (aparte del de Control) o el Superadmin.
 // =====================
 const TK = { fecha: null, auto: false, rafaga: null, esperaEscaneo: null, d: null, error: null, token: 0, nums: ['', '', '', '', ''], id: '', ultimo: null,
+             modo: 'poceada',             // qué se controla: 'poceada' (un ticket) o 'telekino' (un cartón)
              nombre: '', lista: [] };   // la imagen para WhatsApp: el nombre y los tickets controlados (de un sorteo)
 // El sorteo con que abre: el de los autos por ID (si hay uno sin jugar) o el último. "auto": no lo eligió la persona,
 // así que si después se carga un auto, pasa a ese sorteo (si no está a mitad de una imagen).
@@ -1764,7 +1890,7 @@ async function tAbrir() {
   tPintarCasillas();
   tPintarSorteo(); tPintarResultado(); tPintarLista();
   if (!TK.d || TK.d.fecha !== TK.fecha) await tCargar(TK.fecha);
-  if (C.juego === 'ticket') tSaltar(tSoloId() ? 5 : 0);
+  if (C.juego === 'ticket' && TK.modo === 'poceada') tSaltar(tSoloId() ? 5 : 0);
 }
 async function tCargar(fecha) {
   // Un sorteo por imagen: si se cambia de sorteo, la lista de la imagen (y el último ticket) empiezan de nuevo
@@ -2068,6 +2194,521 @@ function tPintarResultado() {
 }
 
 // =====================
+// 📺 TELEKINO — Los cartones de los clientes (anotados en 📌 Fijas) contra el sorteo cargado en la página 🎱 Telekino.
+// Acá no se escribe ningún número del sorteo. Lo que se cobra: en 12 y 13 aciertos, el "Total a pagar" del extracto;
+// en los demás, el premio del extracto menos los descuentos (💲 Descuentos, los cambia el Superadmin).
+// La plata, en centavos (números enteros), para que las cuentas den exacto.
+// =====================
+const K_CANT = 15, K_MIN = 1, K_MAX = 25;
+const K = {
+  sesion: 0,            // cambia al salir: lo que llegue después no se usa
+  cargado: false, cargando: null, falta: '', error: null,
+  lista: [],            // los sorteos cargados: [{ numero, fecha }], del más nuevo al más viejo
+  jugadas: [], susp: [], dias: [0],
+  desc: { ley: 27.9, comercial: 2 },
+  numero: null,         // el sorteo elegido
+  d: null,              // { S: el sorteo (kLeer), tickets: lo anotado en Fijas para esa fecha }
+  errorSorteo: null, token: 0, ultima: 0,
+  sel: null, busqueda: '', verSin: false, verDesc: false
+};
+const KT = { numero: null, nums: Array(K_CANT).fill(''), nro: '', ultimo: null, nombre: '', lista: [] };   // 🔎 Controlar un cartón
+const dos2 = n => String(n).padStart(2, '0');
+const kMiles = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const kCarton = n => kMiles(String(n).padStart(7, '0'));                         // 98570 → "0.098.570", como en el extracto
+const kPlata = c => fmtPesos(c / 100);
+const kEsNum = v => typeof v === 'number' && Number.isFinite(v);
+const kCentPc = v => Math.round(Number(v) * 100);                                  // 27,9 % → 2790
+const kPcTexto = v => String(Math.round(Number(v) * 100) / 100).replace('.', ',') + '%';
+// Premio menos el descuento, al centavo (el descuento es sobre el premio entero; medio centavo, para arriba, como el extracto)
+function kNeto(cent, pc) {
+  const n = BigInt(Math.round(cent)) * BigInt(10000 - kCentPc(pc));
+  return Number((n * 2n + 10000n) / 20000n);
+}
+// Qué porcentaje se descuenta: en 14 y 15 aciertos (Telekino y Rekino), la ley y lo del reglamento; en lo demás, la ley
+function kDescuento(que, n) { return Math.round((K.desc.ley + (que !== 'nro' && n >= 14 ? K.desc.comercial : 0)) * 100) / 100; }
+
+// =====================
+// EL SORTEO
+// =====================
+// Lo que está mal en los 15 números (vacío: están bien). Con algo mal no se controla nada.
+function kRevisarNumeros(l) {
+  if (!Array.isArray(l) || l.length !== K_CANT) return 'faltan los números';
+  const faltan = l.filter(x => !kEsNum(x)).length;
+  if (faltan) return faltan === K_CANT ? 'faltan los números' : faltan === 1 ? 'falta 1 número' : `faltan ${faltan} números`;
+  if (l.some(x => !Number.isInteger(x) || x < K_MIN || x > K_MAX)) return `hay un número que no va del ${dos2(K_MIN)} al ${K_MAX}`;
+  if (new Set(l).size !== K_CANT) return 'hay un número repetido';
+  if (l.some((x, i) => i && x < l[i - 1])) return 'los números no están en orden';
+  return '';
+}
+function kLeer(fila) {
+  const d = (fila && fila.datos) || {}, num = v => (kEsNum(v) ? v : null);
+  const S = { numero: fila.numero, fecha: fila.fecha, por: fila.actualizado_por || '', mal: [], tk: [], rk: [], cats: {}, pag: { 13: num(d.pag13), 12: num(d.pag12) },
+              rkCat: num(d.rkCat), rkG: num(d.rkG), rkP: num(d.rkP), cartP: num(d.cartP), cart: [] };
+  [['tk', 'Telekino'], ['rk', 'Rekino']].forEach(([k, nombre]) => {
+    const mal = kRevisarNumeros(d[k]);
+    if (mal) S.mal.push(`${nombre}: ${mal}`); else S[k] = d[k].map(dos2);
+  });
+  (Array.isArray(d.cats) ? d.cats : []).forEach(c => { if (Array.isArray(c) && kEsNum(c[0])) S.cats[c[0]] = { g: num(c[1]), p: num(c[2]) }; });
+  (Array.isArray(d.cart) ? d.cart : []).forEach(c => { if (Array.isArray(c) && kEsNum(c[0])) S.cart.push(c[0]); });
+  return S;
+}
+// Lo que se cobra por cada premio de este sorteo: { bruto, pc, neto } (neto null: falta cargarlo)
+function kCobra(S, que, n) {
+  if (que === 'tk') {
+    const c = S.cats[n]; if (!c) return null;
+    if (n === 12 || n === 13) return { bruto: c.p, pc: null, neto: S.pag[n], falta: `el "Total a pagar" de ${n} aciertos` };
+    const pc = kDescuento('tk', n); return { bruto: c.p, pc, neto: c.p === null ? null : kNeto(c.p, pc), falta: `el premio de ${n} aciertos` };
+  }
+  if (que === 'rk') { const pc = kDescuento('rk', S.rkCat); return { bruto: S.rkP, pc, neto: S.rkP === null ? null : kNeto(S.rkP, pc), falta: 'el premio del Rekino' }; }
+  const pc = kDescuento('nro'); return { bruto: S.cartP, pc, neto: S.cartP === null ? null : kNeto(S.cartP, pc), falta: 'el premio de los cartones' };
+}
+// Controla un cartón (numeros: 15 textos de 2 cifras o vacío; nro: texto de cifras o null) con un sorteo.
+//   tk / rk: { n, aciertos, premio, neto… } · nro: { gana, neto… } · total (centavos) · faltan: datos sin cargar · dudas: algo no cierra
+function kControlar(numeros, nro, S) {
+  const r = { tk: null, rk: null, nro: null, total: 0, premios: 0, faltan: [], dudas: [] };
+  const sumar = (o, c, duda) => {
+    o.premio = true; o.bruto = c.bruto; o.pc = c.pc; o.neto = c.neto; o.falta = c.falta; r.premios++;
+    if (duda) { o.duda = duda; r.dudas.push(duda); o.neto = null; return; }
+    if (c.neto === null) r.faltan.push(c.falta); else r.total += c.neto;
+  };
+  if (numeros && numeros.length === K_CANT) {
+    const mirar = l => { const s = new Set(l), a = new Set(numeros.filter(x => s.has(x))); return { n: a.size, aciertos: a, premio: false, neto: 0 }; };
+    r.tk = mirar(S.tk); r.rk = mirar(S.rk);
+    const c = S.cats[r.tk.n];
+    if (c) sumar(r.tk, kCobra(S, 'tk', r.tk.n), c.g === 0 ? `tiene ${r.tk.n} aciertos y el extracto dice que en esa categoría no hubo ganadores: revisá los números del cartón` : '');
+    if (S.rkCat === null) r.faltan.push('la categoría del Rekino');
+    else if (r.rk.n >= S.rkCat) {
+      const duda = r.rk.n > S.rkCat ? `tiene ${r.rk.n} aciertos en el Rekino y el extracto dice que ganaron los de ${S.rkCat}: revisá los números del cartón`
+        : S.rkG === 0 ? `tiene ${r.rk.n} aciertos en el Rekino y el extracto dice que no hubo ganadores: revisá los números del cartón` : '';
+      sumar(r.rk, kCobra(S, 'rk'), duda);
+    }
+  }
+  if (nro) { r.nro = { gana: S.cart.includes(Number(nro)), neto: 0 }; if (r.nro.gana) sumar(r.nro, kCobra(S, 'nro'), ''); }
+  return r;
+}
+
+// =====================
+// TRAER LOS DATOS
+// =====================
+const kUsa = () => C.juego === 'telekino' || (C.juego === 'ticket' && TK.modo === 'telekino');
+function kReiniciar() {
+  K.sesion++; K.cargado = false; K.cargando = null; K.falta = ''; K.error = null; K.lista = []; K.jugadas = []; K.susp = []; K.dias = [0]; K.desc = { ley: 27.9, comercial: 2 };
+  K.numero = null; K.d = null; K.errorSorteo = null; K.token++; K.sel = null; K.busqueda = ''; K.verSin = false; K.verDesc = false; K.descForm = null;
+  KT.numero = null; KT.nums = Array(K_CANT).fill(''); KT.nro = ''; KT.ultimo = null; KT.nombre = ''; KT.lista = [];
+  TK.modo = 'poceada';
+  if ($('k-buscar')) $('k-buscar').value = '';
+  if ($('kt-nombre')) $('kt-nombre').value = '';
+}
+function kCargar() { if (!K.cargando) { const p = kTraer().finally(() => { if (K.cargando === p) K.cargando = null; }); K.cargando = p; } return K.cargando; }
+async function kTraer() {
+  const ses = K.sesion;
+  try {
+    const [desc, lista, jug, susp, jue] = await Promise.all([
+      api(`telekino_descuentos?agencia_id=eq.${agq()}&select=ley,comercial`).catch(e => { if (esFaltaSQL(e)) return null; throw e; }),
+      api(`telekino_sorteos?agencia_id=eq.${agq()}&select=numero,fecha&order=numero.desc&limit=200`).catch(e => { if (esFaltaSQL(e)) return null; throw e; }),
+      puedeVerPoceada ? apiTodo(`control_juegos_jugadas?agencia_id=eq.${agq()}&juego=eq.telekino&select=id,cliente_id,numeros,cartones,dias,desde,hasta,fijo,cuando_pide,nota&order=id.asc`)
+        .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([]),
+      puedeVerPoceada ? apiTodo(`control_suspensiones?agencia_id=eq.${agq()}&or=(tabla.is.null,tabla.eq.jugadas)&select=cliente_id,tabla,jugada_id,desde,hasta&order=id.asc`)
+        .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([]),
+      api('control_juegos?id=eq.telekino&select=dias').catch(e => { if (esFaltaSQL(e)) return []; throw e; })
+    ]);
+    if (ses !== K.sesion || !usuarioActual) return;
+    K.falta = lista === null ? 'migracion_telekino.sql' : desc === null ? 'migracion_control_telekino.sql' : '';
+    K.error = null;
+    K.lista = lista || []; K.jugadas = jug || []; K.susp = susp || [];
+    if (desc && desc[0]) K.desc = { ley: Number(desc[0].ley), comercial: Number(desc[0].comercial) };
+    if (jue && jue[0] && Array.isArray(jue[0].dias) && jue[0].dias.length) K.dias = jue[0].dias.map(Number);
+    K.cargado = true; K.ultima = Date.now();
+    if (!K.lista.some(x => x.numero === K.numero)) K.numero = K.lista.length ? K.lista[0].numero : null;
+  } catch (e) {
+    if (ses !== K.sesion) return;
+    console.error(e); K.error = e; K.cargado = false;
+  }
+}
+async function kAbrir() {
+  kPintar();
+  if (!K.cargado) { await kCargar(); if (!usuarioActual || !kUsa()) return; }
+  if (K.cargado && !K.falta && K.numero !== null && (!K.d || K.d.S.numero !== K.numero)) await kIr(K.numero);
+  else kPintar();
+  if (C.juego === 'ticket' && TK.modo === 'telekino') ktSaltar(0);
+}
+// Trae un sorteo y lo anotado en Fijas para esa fecha
+async function kIr(numero, callado = false) {
+  const en = K.lista.find(x => x.numero === numero); if (!en) return;
+  const ses = K.sesion, tok = ++K.token;
+  K.numero = numero; K.errorSorteo = null;
+  if (KT.numero !== numero) { KT.numero = numero; KT.lista = []; KT.ultimo = null; }   // un sorteo por imagen
+  if (!callado) { K.d = null; kPintar(); }
+  try {
+    const [filas, tickets] = await Promise.all([
+      api(`telekino_sorteos?agencia_id=eq.${agq()}&numero=eq.${numero}&select=*`),
+      puedeVerPoceada ? apiTodo(`control_juegos_tickets?agencia_id=eq.${agq()}&juego=eq.telekino&fecha=eq.${en.fecha}&select=jugada_id,orden,numeros,numero_carton,actualizado_por&order=jugada_id.asc,orden.asc`)
+        .catch(e => { if (esFaltaSQL(e)) return []; throw e; }) : Promise.resolve([])
+    ]);
+    if (ses !== K.sesion || tok !== K.token) return;
+    if (!filas || !filas[0]) { K.d = null; K.errorSorteo = new Error('ese sorteo ya no está: lo borraron en la página 🎱 Telekino'); }
+    else {
+      const S = kLeer(filas[0]);
+      // Si justo le cambiaron la fecha, lo anotado es el de la fecha nueva
+      if (S.fecha !== en.fecha) { en.fecha = S.fecha; return kIr(numero, callado); }
+      K.d = { S, tickets: tickets || [] };
+    }
+  } catch (e) {
+    if (ses !== K.sesion || tok !== K.token) return;
+    console.error(e); K.d = null; K.errorSorteo = e;
+  }
+  kElegirPorDefecto(); kPintar();
+}
+async function kActualizar(callado = false) {
+  if (!usuarioActual) return;
+  const ses = K.sesion, antes = K.lista.length ? K.lista[0].numero : null, enElUltimo = K.numero === antes;
+  try { if (puedeVerPoceada && !callado) C.clientes = (await apiTodo(`control_clientes?agencia_id=eq.${agq()}&select=*&order=id.asc`)) || []; }
+  catch (e) { showToast('❌ No se pudo actualizar: ' + textoError(e), 'err'); return; }
+  if (ses !== K.sesion) return;
+  await kCargar();
+  if (ses !== K.sesion) return;
+  if (!K.cargado) { if (!callado) showToast('❌ No se pudo actualizar: ' + textoError(K.error), 'err'); kPintar(); return; }
+  // Si estaba en el último y se cargó uno más nuevo, pasa a ese (si no está a mitad de una imagen)
+  const nuevo = K.lista.length ? K.lista[0].numero : null;
+  if (enElUltimo && nuevo !== antes && !(C.juego === 'ticket' && (KT.lista.length || KT.ultimo))) K.numero = nuevo;
+  if (K.numero !== null && !K.falta) await kIr(K.numero, true); else kPintar();
+  if (!callado && ses === K.sesion && !K.errorSorteo) showToast('✅ Datos actualizados');
+}
+// La página quedó abierta y se cargó algo en otra (el sorteo en 🎱 Telekino o un cartón en Fijas): al volver, se trae
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !usuarioActual || !kUsa() || K.cargando || !K.cargado || K.descForm || Date.now() - K.ultima < 20 * 1000) return;
+  kActualizar(true);
+});
+function kMover(paso) { const i = K.lista.findIndex(x => x.numero === K.numero) - paso; if (K.lista[i]) kIr(K.lista[i].numero); }
+function kElegir(v) { const n = Number(v); if (n && n !== K.numero) kIr(n); }
+// El último día de sorteo que ya pasó (los de hoy, desde las 21): si es más nuevo que lo cargado, falta cargarlo
+function kUltimoJugado() {
+  const a = new Date(), hoy = fISO(a);
+  for (let i = 0; i < 7; i++) { const f = sumarDias(hoy, -i); if (K.dias.includes(diaSemana(f)) && (i || a.getHours() >= 21)) return f; }
+  return null;
+}
+const kIrATelekino = () => (usuarioActual && (usuarioActual.rol === 'superadmin' || usuarioActual.puede_usar_telekino) ? '<a href="telekino.html" style="color:inherit;font-weight:700;">🎱 Telekino</a>' : '🎱 Telekino (lo carga quien tiene ese permiso)');
+
+// =====================
+// LOS CARTONES DE CADA CLIENTE (las mismas reglas de Fijas)
+// =====================
+function kSuspendida(t, f) {
+  if (t.fijo === false || t.cuando_pide) return false;
+  return K.susp.some(s => s.cliente_id === t.cliente_id && s.desde <= f && (!s.hasta || s.hasta >= f) && (!s.tabla || (s.tabla === 'jugadas' && s.jugada_id === t.id)));
+}
+function kJuega(t, f) { return !t.cuando_pide && (t.dias || []).map(Number).includes(diaSemana(f)) && t.desde <= f && (!t.hasta || t.hasta >= f) && !kSuspendida(t, f); }
+// Los cartones de un cliente en el sorteo: uno por cada cartón que lleva cada jugada, esté anotado o no. Si una jugada ya
+// no juega ese día (se suspendió o se dio de baja después) pero tiene cartones anotados, también van: se compraron.
+function kCartones(cid, d = K.d) {
+  if (!d) return [];
+  const f = d.S.fecha, l = [];
+  K.jugadas.filter(t => t.cliente_id === cid).forEach(t => {
+    const juega = kJuega(t, f), cant = Number(t.cartones) || 1, an = d.tickets.filter(x => x.jugada_id === t.id && x.orden <= cant);
+    for (let o = 1; o <= cant; o++) {
+      const x = an.find(y => y.orden === o) || null;
+      if (!juega && !x) continue;
+      l.push({ t, orden: o, juega, nro: x && x.numero_carton ? x.numero_carton : null, numeros: x && Array.isArray(x.numeros) && x.numeros.length === K_CANT ? x.numeros.slice().sort() : [] });
+    }
+  });
+  return l;
+}
+const kSorteoListo = d => !!(d && !d.S.mal.length);
+function kResumen(cid, d = K.d) {
+  const cs = kCartones(cid, d), r = { cs, premiados: 0, total: 0, faltan: 0, sinAnotar: 0, sinNumeros: 0, sinNro: 0, dudas: 0 };
+  cs.forEach(c => {
+    if (!c.numeros.length && !c.nro) r.sinAnotar++; else if (!c.numeros.length) r.sinNumeros++; else if (!c.nro) r.sinNro++;
+    if (!kSorteoListo(d)) return;
+    c.r = kControlar(c.numeros, c.nro, d.S);
+    if (c.r.premios) r.premiados++;
+    r.total += c.r.total; r.faltan += c.r.faltan.length; r.dudas += c.r.dudas.length;
+  });
+  return r;
+}
+function kElegirPorDefecto() {
+  if (!K.d) return;
+  const con = clientesOrdenados().map(c => ({ id: c.id, cs: kCartones(c.id) })).filter(x => x.cs.length);
+  if (K.sel && con.some(x => x.id === K.sel)) return;
+  const v = con.find(x => x.cs.some(y => y.numeros.length)) || con[0];   // el primero con algo anotado
+  K.sel = v ? v.id : null;
+}
+// Lo anotado que no puede ser: el mismo N° de cartón, o los mismos 15 números, dos veces
+function kRepetidos() {
+  const porNro = {}, porNums = {}, avisos = [];
+  clientesOrdenados().forEach(c => kCartones(c.id).forEach((x, i) => {
+    const quien = `${c.nombre} (cartón ${i + 1})`;
+    if (x.nro) (porNro[Number(x.nro)] = porNro[Number(x.nro)] || []).push(quien);
+    if (x.numeros.length) (porNums[x.numeros.join(' ')] = porNums[x.numeros.join(' ')] || []).push(quien);
+  }));
+  Object.entries(porNro).forEach(([n, q]) => { if (q.length > 1) avisos.push(`El N° de cartón ${kCarton(n)} está anotado ${q.length} veces: ${unirY(q)}.`); });
+  Object.entries(porNums).forEach(([, q]) => { if (q.length > 1) avisos.push(`Los mismos 15 números están anotados ${q.length} veces: ${unirY(q)}.`); });
+  return avisos;
+}
+
+// =====================
+// PINTAR
+// =====================
+function kPintar() {
+  if (!usuarioActual) return;
+  if (C.juego === 'telekino') { kPintarSorteo('k'); kPintarDescuentos(); kPintarClientes(); }
+  if (C.juego === 'ticket' && TK.modo === 'telekino') { kPintarSorteo('kt'); ktPintarResultado(); ktPintarLista(); }
+  programarVista();
+}
+const kChips = (l, si, cls = 'k-ch') => l.map(x => `<span class="ch ${cls}${si && si.has(x) ? ' ok' : ''}">${x}</span>`).join('');
+// El sorteo: elegirlo, los números de los dos, los cartones ganadores y lo que se cobra. pre: 'k' (📺 Telekino) o 'kt' (🔎)
+function kPintarSorteo(pre) {
+  const cont = $(pre + '-sorteo');
+  let h = '';
+  if (K.error) { cont.innerHTML = `<div class="aviso aviso-rojo">⚠️ No se pudieron traer los datos: ${esc(textoError(K.error))}. <button class="btn-txt" onclick="kAbrir()">🔄 Volver a intentar</button></div>`; return; }
+  if (!K.cargado) { cont.innerHTML = '<div class="ayuda">Cargando…</div>'; return; }
+  if (K.falta) { cont.innerHTML = `<div class="aviso aviso-oro">⚠️ Falta preparar la base de datos: el Superadmin tiene que correr una sola vez el archivo <b>${K.falta}</b> en Supabase → SQL Editor.</div>`; return; }
+  const jugado = kUltimoJugado();
+  if (!K.lista.length) { cont.innerHTML = `<div class="aviso aviso-oro">⏳ Todavía no hay ningún sorteo cargado. Se carga en la página ${kIrATelekino()} y aparece acá.</div>`; return; }
+  const i = K.lista.findIndex(x => x.numero === K.numero);
+  h += `<div class="nav-sorteo"><button class="btn btn-ghost btn-chico" onclick="kMover(-1)" title="Sorteo anterior"${i >= K.lista.length - 1 ? ' disabled' : ''}>◀</button>
+    <select class="form-input" id="${pre}-sel" onchange="kElegir(this.value)" style="width:auto;max-width:100%;">${K.lista.map(x => `<option value="${x.numero}"${x.numero === K.numero ? ' selected' : ''}>N° ${kMiles(x.numero)} — ${esc(fechaLarga(x.fecha).toLowerCase())}</option>`).join('')}</select>
+    <button class="btn btn-ghost btn-chico" onclick="kMover(1)" title="Sorteo siguiente"${i <= 0 ? ' disabled' : ''}>▶</button></div>`;
+  if (jugado && K.lista.every(x => x.fecha < jugado)) h += `<div class="aviso aviso-oro">⏳ El sorteo del ${esc(fechaCorta(jugado))} todavía no está cargado: se carga en la página ${kIrATelekino()} y aparece acá.</div>`;
+  if (K.errorSorteo) { cont.innerHTML = h + `<div class="aviso aviso-rojo">⚠️ No se pudo traer este sorteo: ${esc(textoError(K.errorSorteo))}. <button class="btn-txt" onclick="kIr(K.numero)">🔄 Volver a intentar</button></div>`; return; }
+  if (!K.d) { cont.innerHTML = h + '<div class="ayuda">Cargando…</div>'; return; }
+  const S = K.d.S;
+  if (S.mal.length) h += `<div class="aviso aviso-rojo">⛔ <b>Con este sorteo no se puede controlar.</b> ${esc(S.mal.join(' · '))}. Corregilo en la página ${kIrATelekino()}.</div>`;
+  else h += '<div class="aviso aviso-verde">✅ Los números son los que se cargaron en la página 🎱 Telekino.</div>';
+  if (!K.dias.includes(diaSemana(S.fecha))) h += `<div class="aviso aviso-oro">⚠️ La fecha de este sorteo es un ${NOMBRE_DIA[diaSemana(S.fecha)].toLowerCase()} y en Fijas el Telekino se juega ${esc(unirY(K.dias.map(x => 'los ' + NOMBRE_DIA[x].toLowerCase().replace(/([^s])$/, '$1s'))))}: revisá la fecha en la página ${kIrATelekino()}.</div>`;
+  const u = pre === 'kt' && KT.ultimo && KT.ultimo.numeros.length ? new Set(KT.ultimo.numeros) : null;
+  [['tk', 'Telekino'], ['rk', 'Rekino']].forEach(([k, n]) => { if (S[k].length) h += `<div class="k-tit">${n}</div><div class="k-bolillas">${S[k].map(x => `<div class="bolilla k-bolilla${u && u.has(x) ? ' acierto' : ''}">${x}</div>`).join('')}</div>`; });
+  if (S.cart.length) h += `<div class="k-tit">N° de cartón ganadores</div><div class="k-cartones">${S.cart.map(n => `<span${pre === 'kt' && KT.ultimo && KT.ultimo.nro && Number(KT.ultimo.nro) === n ? ' class="ok"' : ''}>${kCarton(n)}</span>`).join('')}</div>`;
+  // Lo que se cobra
+  const filas = Object.keys(S.cats).map(Number).sort((a, b) => b - a).map(n => [`${n} aciertos`, kCobra(S, 'tk', n), S.cats[n].g === 0])
+    .concat([[`Rekino${S.rkCat ? ` (${S.rkCat} aciertos)` : ''}`, kCobra(S, 'rk'), S.rkG === 0], ['N° de cartón', kCobra(S, 'nro'), false]]);
+  h += `<div class="k-tit">Lo que se cobra</div><div class="k-cobra">${filas.map(([n, c, vac]) => `<div><span>${esc(n)}</span><b>${c.neto === null ? '<i>falta cargarlo</i>' : kPlata(c.neto)}</b><small>${c.pc === null ? (c.neto === null ? '' : 'el "Total a pagar" del extracto') : c.bruto === null ? '' : `${kPlata(c.bruto)} menos ${kPcTexto(c.pc)}`}${vac ? ' · vacante' : ''}</small></div>`).join('')}</div>`;
+  cont.innerHTML = h;
+}
+// Un renglón (Telekino o Rekino) de un cartón controlado
+function kLineaRes(o, S, que) {
+  if (!o.premio) return `<span class="gris">${o.n === 1 ? '1 acierto' : o.n + ' aciertos'} · sin premio</span>`;
+  if (o.duda) return `<b>${o.n} aciertos</b> <span class="falta">⚠️ revisar</span>`;
+  const det = o.pc !== null && o.neto !== null ? `<small>${kPlata(o.bruto)} menos ${kPcTexto(o.pc)}</small>` : '';
+  return `<b>${o.n} aciertos</b> ${o.neto === null ? `<span class="falta">falta ${esc(o.falta)}</span>` : `<span class="imp">${kPlata(o.neto)}</span>${det}`}${que === 'tk' && o.n === K_CANT ? '<small>y los otros premios de los 15 aciertos</small>' : ''}`;
+}
+function kCuerpoCarton(numeros, r, S) {
+  let h = '';
+  if (r.tk) [['tk', 'Telekino'], ['rk', 'Rekino']].forEach(([k, n]) => { h += `<div class="k-linea"><span class="k-mod">${n}</span><span class="k-nums">${kChips(numeros, r[k].aciertos)}</span><span class="tk-res">${kLineaRes(r[k], S, k)}</span></div>`; });
+  if (r.nro && r.nro.gana) h += `<div class="gano-id">🏆 Salió su N° de cartón: ${r.nro.neto === null ? 'falta el premio' : `${kPlata(r.nro.neto)} <small style="font-weight:500;color:var(--muted);">(${kPlata(r.nro.bruto)} menos ${kPcTexto(r.nro.pc)})</small>`}</div>`;
+  r.dudas.forEach(d => { h += `<div class="aviso aviso-rojo" style="margin:6px 0 0;">⚠️ Este cartón ${esc(d)}.</div>`; });
+  return h;
+}
+function kBuscar(v) { K.busqueda = v; kPintarClientes(); }
+function kVer(cid) { K.sel = cid; K.busqueda = ''; $('k-buscar').value = ''; kPintarClientes(); programarVista(); const el = $('kcli-' + cid); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function kSelCliente(cid) { K.sel = cid; kPintarClientes(); programarVista(); }
+function kPintarClientes() {
+  const cont = $('k-clientes'), res = $('k-resumen');
+  if (!K.d) { res.textContent = ''; cont.innerHTML = `<div class="vacio">${K.cargado && !K.falta && !K.lista.length ? 'Cuando haya un sorteo cargado, acá se controlan los cartones de los clientes.' : K.error || K.falta || K.errorSorteo ? '—' : 'Cargando…'}</div>`; return; }
+  const d = K.d, listo = kSorteoListo(d), q = clave(K.busqueda), todos = clientesOrdenados();
+  const R = new Map(todos.map(c => [c.id, kResumen(c.id)]));
+  let cant = 0; R.forEach(r => { cant += r.cs.length; });
+  res.textContent = `— ${cant === 1 ? '1 cartón' : cant + ' cartones'} en el sorteo del ${fechaCorta(d.S.fecha)}`;
+  let h = '';
+  if (listo) {
+    const gan = []; todos.forEach(c => R.get(c.id).cs.forEach((x, i) => { if (x.r && x.r.premios) gan.push({ c, i, r: x.r }); }));
+    if (gan.length) h += `<div class="aviso aviso-oro gano-aviso">🏆 <b>Con premio en este sorteo</b>${gan.map(g => `<br><b>${esc(g.c.nombre)}</b>, cartón ${g.i + 1}: ${esc(kTextoPremio(g.r))} <button class="btn-txt" onclick="kVer(${g.c.id})">Ver</button>`).join('')}</div>`;
+    else if (cant && todos.some(c => R.get(c.id).cs.some(x => x.numeros.length || x.nro))) h += '<div class="aviso" style="border:1px solid var(--border);color:var(--muted);">Ninguno de los cartones anotados tiene premio en este sorteo.</div>';
+  }
+  const falta = todos.map(c => ({ c, r: R.get(c.id) })).map(x => ({ c: x.c, n: x.r.sinAnotar + x.r.sinNumeros })).filter(x => x.n);
+  if (falta.length) { const n = falta.reduce((s, x) => s + x.n, 0); h += `<div class="aviso aviso-oro">✏️ <b>${n === 1 ? 'Falta anotar 1 cartón' : `Faltan anotar ${n} cartones`}</b> (sin los 15 números no se pueden contar los aciertos): ${esc(unirY(falta.map(x => x.c.nombre + (x.n > 1 ? ` (${x.n})` : ''))))}. Se anotan en <a href="fijas.html" style="color:inherit;font-weight:700;">📌 Fijas</a> → Telekino → ✏️ Cartones.</div>`; }
+  const sinNro = todos.filter(c => R.get(c.id).sinNro);
+  if (sinNro.length) h += `<div class="aviso aviso-oro">✏️ Falta el N° de cartón de: ${esc(unirY(sinNro.map(c => c.nombre)))}. Sin el N° no se puede saber si salió su cartón.</div>`;
+  kRepetidos().forEach(t => { h += `<div class="aviso aviso-rojo">⚠️ ${esc(t)} Revisá cuál está mal en Fijas.</div>`; });
+  const con = [], sin = [];
+  todos.filter(c => !q || clave(c.nombre).includes(q)).forEach(c => (R.get(c.id).cs.length ? con : sin).push(c));
+  if (!C.clientes.length) h += '<div class="vacio">Todavía no hay clientes: se cargan en 📌 Fijas.</div>';
+  else if (!con.length && !sin.length) h += '<div class="vacio">Ningún cliente coincide con la búsqueda.</div>';
+  else if (!con.length) h += '<div class="vacio">Ningún cliente juega al Telekino en este sorteo (se cargan en 📌 Fijas).</div>';
+  con.forEach(c => { h += kTarjeta(c, R.get(c.id), listo); });
+  if (sin.length && (con.length || q)) {
+    h += `<div class="sin-tickets"><div class="otros-tit" onclick="K.verSin=!K.verSin;kPintarClientes()">${K.verSin ? '▾' : '▸'} Clientes sin cartones en este sorteo (${sin.length})</div>${K.verSin || q ? sin.map(c => `<div class="sin-fila"><span>${esc(c.nombre)}</span></div>`).join('') : ''}</div>`;
+  }
+  cont.innerHTML = h;
+}
+// "13 aciertos en el Telekino, $ 59.232,31"
+function kTextoPremio(r) {
+  const p = [], plata = o => (o.duda ? 'a revisar' : o.neto === null ? 'falta el premio' : kPlata(o.neto));
+  if (r.tk && r.tk.premio) p.push(`${r.tk.n} aciertos, ${plata(r.tk)}`);
+  if (r.rk && r.rk.premio) p.push(`${r.rk.n} aciertos en el Rekino, ${plata(r.rk)}`);
+  if (r.nro && r.nro.gana) p.push(`salió su N° de cartón, ${plata(r.nro)}`);
+  return p.join(' · ');
+}
+function kTarjeta(c, r, listo) {
+  let sub = r.cs.length === 1 ? '1 cartón' : r.cs.length + ' cartones';
+  if (listo) {
+    if (r.premiados) sub += ` · <b>${r.premiados === 1 ? '1 con premio' : r.premiados + ' con premio'}</b>` + (r.total ? ` · <b>${kPlata(r.total)}</b>` : '') + (r.faltan ? ' · <i>falta un importe</i>' : '');
+    else if (r.sinAnotar + r.sinNumeros < r.cs.length) sub += ' · sin premio';
+  }
+  if (r.sinAnotar + r.sinNumeros) sub += ` · <i>${r.sinAnotar + r.sinNumeros === 1 ? 'falta anotar 1' : `faltan anotar ${r.sinAnotar + r.sinNumeros}`}</i>`;
+  const algo = r.cs.some(x => x.numeros.length || x.nro);
+  let h = `<div class="cli${K.sel === c.id ? ' sel' : ''}" id="kcli-${c.id}"><div class="cli-cab" onclick="kSelCliente(${c.id})">
+      <div class="cli-nombre">${esc(c.nombre)}<small>${sub}</small></div>
+      <div class="acciones" onclick="event.stopPropagation()">${listo && algo ? `<button class="btn btn-primary btn-chico" onclick="kImagen(${c.id})">🖼 Imagen</button>` : ''}</div>
+    </div><div class="tks">`;
+  r.cs.forEach((x, i) => {
+    const pide = x.t.numeros && x.t.numeros.length ? `pide ${x.t.numeros.join(' ')}` : '';
+    h += `<div class="k-carton"><div class="k-cab"><b>Cartón ${i + 1}</b>${x.nro ? ` <span class="k-nro">N° ${kCarton(x.nro)}</span>` : x.numeros.length ? ' <span class="falta">sin el N°</span>' : ''}
+      <span class="etiq${x.t.fijo !== false ? ' etiq-fijo' : ''}">${x.t.fijo !== false ? 'Fijo' : 'Solo este sorteo'}</span>${x.juega ? '' : ' <span class="etiq">en Fijas ya no juega este día</span>'}${pide || x.t.nota ? ` <span class="ayuda">${esc([pide, x.t.nota].filter(Boolean).join(' · '))}</span>` : ''}</div>`;
+    if (!x.numeros.length) h += `<div class="k-falta">✏️ ${x.nro ? 'Faltan sus 15 números: solo se controla el N° de cartón.' : 'Sin anotar.'}</div>`;
+    if (x.r) h += kCuerpoCarton(x.numeros, x.r, K.d.S);
+    else if (x.numeros.length) h += `<div class="k-linea"><span class="k-mod"></span><span class="k-nums">${kChips(x.numeros)}</span><span class="tk-res"><span class="gris">—</span></span></div>`;
+    h += '</div>';
+  });
+  return h + '</div></div>';
+}
+
+// ---- 💲 Descuentos (solo el Superadmin) ----
+function kPintarDescuentos() {
+  const card = $('k-card-desc'); if (!card) return;
+  card.style.display = puedeDisenar && K.cargado && !K.falta ? '' : 'none';
+  $('k-desc-flecha').textContent = K.verDesc ? '▾ Cerrar' : `▸ ${kPcTexto(K.desc.ley)} y ${kPcTexto(K.desc.comercial)}`;
+  $('k-desc-cuerpo').style.display = K.verDesc ? '' : 'none';
+  if (!K.descForm) { $('k-ley').value = String(K.desc.ley).replace('.', ','); $('k-com').value = String(K.desc.comercial).replace('.', ','); }
+  kPintarDescEj();
+}
+function kAbrirDesc() { K.verDesc = !K.verDesc; if (!K.verDesc) K.descForm = null; kPintarDescuentos(); }
+// "27,9" o "27.9" → 27.9; mal escrito → null
+function kLeerPc(txt) { const s = String(txt || '').replace(/[%\s]/g, '').replace(',', '.'); return /^\d{1,3}(\.\d{1,2})?$/.test(s) && Number(s) <= 100 ? Number(s) : null; }
+function kDescLeido() { const ley = kLeerPc($('k-ley').value), comercial = kLeerPc($('k-com').value); return { ley, comercial, ok: ley !== null && comercial !== null && ley + comercial <= 100 }; }
+function kCambiarDesc() { K.descForm = true; kPintarDescEj(); }
+function kPintarDescEj() {
+  const f = kDescLeido();
+  $('k-ley').classList.toggle('mal', f.ley === null); $('k-com').classList.toggle('mal', f.comercial === null);
+  const cambio = f.ok && (f.ley !== K.desc.ley || f.comercial !== K.desc.comercial);
+  $('k-desc-guardar').disabled = !cambio;
+  $('k-desc-ej').innerHTML = !f.ok ? '<span style="color:var(--red);">Escribí cada porcentaje así: 27,9</span>'
+    : `Quedan así: <b>Telekino y Rekino con 14 o 15 aciertos, ${kPcTexto(f.ley + f.comercial)}</b> · <b>los demás premios y el N° de cartón, ${kPcTexto(f.ley)}</b>. En 12 y 13 aciertos vale el "Total a pagar" del extracto.`;
+}
+function kDeshacerDesc() { K.descForm = null; kPintarDescuentos(); }
+async function kGuardarDesc() {
+  const f = kDescLeido(); if (!puedeDisenar || !f.ok || C.ocupado) return;
+  if (!(await dialogo({ titulo: 'Cambiar los descuentos', texto: `La ley: de ${kPcTexto(K.desc.ley)} a ${kPcTexto(f.ley)}.\nEl reglamento (14 y 15 aciertos): de ${kPcTexto(K.desc.comercial)} a ${kPcTexto(f.comercial)}.\n\nVale desde ahora para todos los sorteos que se controlen, también los anteriores.`, aceptar: 'Cambiar' }))) return;
+  C.ocupado = true;
+  try {
+    const r = await apiCambiar('telekino_descuentos?on_conflict=agencia_id', 'POST', [{ agencia_id: AG(), ley: f.ley, comercial: f.comercial }], true);
+    K.desc = { ley: Number(r[0].ley), comercial: Number(r[0].comercial) }; K.descForm = null;
+    registrarActividad('Telekino', `Cambió los descuentos: ley ${kPcTexto(K.desc.ley)}, reglamento ${kPcTexto(K.desc.comercial)}`);
+    showToast('✅ Descuentos guardados');
+  } catch (e) { errorGuardar(e); }
+  C.ocupado = false; kPintar();
+}
+
+// =====================
+// 🔎 CONTROLAR UN CARTÓN CUALQUIERA (no hace falta que esté en Fijas; no se guarda nada)
+// =====================
+function tModo(m) {
+  if (m !== 'poceada' && m !== 'telekino') return;
+  TK.modo = m;
+  try { localStorage.setItem('control_ticket_modo', m); } catch (e) { /* sin almacenamiento: no pasa nada */ }
+  tPintarModo(); if (puedeDisenar) pintarDiseno();
+  if (m === 'telekino') { ktPintarCasillas(); kAbrir(); } else { tAbrir(); programarVista(); }
+}
+function tPintarModo() {
+  const tele = TK.modo === 'telekino';
+  $('t-modo-poceada').classList.toggle('activa', !tele); $('t-modo-telekino').classList.toggle('activa', tele);
+  $('t-parte-poceada').style.display = tele ? 'none' : ''; $('t-parte-telekino').style.display = tele ? '' : 'none';
+}
+function ktPintarCasillas() {
+  $('kt-casillas').innerHTML = `<div class="kt-nums">${KT.nums.map((v, i) => `<input class="form-input kt-casilla" id="kt-n-${i}" inputmode="numeric" autocomplete="off" aria-label="Número ${i + 1}" value="${esc(v)}" oninput="ktNum(${i}, this)" onblur="ktCompletar(${i}, this)" onkeydown="ktTecla(event, ${i})" onfocus="this.select()">`).join('')}</div>
+    <div class="ayuda" id="kt-ayuda" style="margin-top:6px;"></div>
+    <label class="form-label" style="margin-top:12px;">N° de cartón <small>(para ver si salió; si no, dejalo vacío)</small></label>
+    <input class="form-input" id="kt-nro" inputmode="numeric" autocomplete="off" maxlength="14" style="max-width:220px;" placeholder="Ej: 0.098.570" value="${esc(KT.nro)}" oninput="KT.nro=this.value" onkeydown="ktTecla(event, ${K_CANT})" onfocus="this.select()">`;
+  ktMarcar();
+}
+function ktSaltar(i) { const el = i < K_CANT ? $('kt-n-' + i) : $('kt-nro'); if (el) { el.focus(); if (el.select) el.select(); } }
+// Mientras se escribe: en rojo lo que no puede ser, y cuántos van
+function ktMarcar() {
+  const v = KT.nums.map(x => (x.length ? dos2(x) : '')), cuantos = v.filter((x, i) => x && (KT.nums[i].length === 2 || document.activeElement !== $('kt-n-' + i))).length;
+  let mal = '';
+  v.forEach((x, i) => {
+    const el = $('kt-n-' + i); if (!el) return;
+    const escribiendo = document.activeElement === el && KT.nums[i].length < 2;
+    const m = x && !escribiendo && (Number(x) < K_MIN || Number(x) > K_MAX ? `El ${x} no va: son del 01 al 25.` : v.some((y, j) => j !== i && y === x && KT.nums[j].length === 2) ? `El ${x} está dos veces.` : '');
+    el.classList.toggle('mal', !!m); if (m && !mal) mal = m;
+  });
+  const a = $('kt-ayuda'); if (!a) return;
+  a.textContent = mal || (cuantos === K_CANT ? '✔ Están los 15: tocá Enter' : cuantos ? `Van ${cuantos} de 15` : 'Escribilos todos seguidos: salta solo de casilla en casilla.');
+  a.style.color = mal ? 'var(--red)' : cuantos === K_CANT ? 'var(--ok)' : 'var(--muted)';
+}
+// Cada casilla: 2 cifras. Si se escriben o pegan varias seguidas, se reparten de a 2 en las siguientes
+function ktNum(i, el) {
+  // Pegados con separadores ("1 3 5…"): cada uno en su casilla
+  const partes = el.value.split(/\D+/).filter(Boolean);
+  let l = partes.length > 1 && partes.every(x => x.length <= 2) ? partes.map(dos2) : null;
+  const dig = el.value.replace(/\D/g, '');
+  if (!l && dig.length <= 2) {
+    if (el.value !== dig) el.value = dig;
+    KT.nums[i] = dig;
+    if (dig.length === 2) ktSaltar(i + 1);
+    ktMarcar(); return;
+  }
+  if (!l) l = dig.match(/\d{1,2}/g);
+  let j = i;
+  for (const x of l) { if (j >= K_CANT) break; KT.nums[j] = x; $('kt-n-' + j).value = x; j++; }
+  ktSaltar(KT.nums[j - 1].length === 2 ? j : j - 1); ktMarcar();
+}
+function ktCompletar(i, el) { if (el.value.length === 1) { KT.nums[i] = el.value = dos2(el.value); } ktMarcar(); }   // "5" → "05"
+function ktTecla(ev, i) {
+  if (ev.key === 'Enter') { ev.preventDefault(); if (i < K_CANT) ktCompletar(i, ev.target); ktControlar(); return; }
+  if (i < K_CANT && ev.key === 'Backspace' && !ev.target.value && i > 0) { ev.preventDefault(); ktSaltar(i - 1); }
+}
+function ktOtro() { KT.nums = Array(K_CANT).fill(''); KT.nro = ''; ktPintarCasillas(); ktSaltar(0); }
+function ktNombre(el) { KT.nombre = el.value; programarVista(); }
+function ktOtraPersona() { KT.lista = []; KT.nombre = ''; KT.ultimo = null; $('kt-nombre').value = ''; ktOtro(); kPintar(); }
+function ktSacar(i) { KT.lista.splice(i, 1); ktPintarLista(); programarVista(); }
+function ktControlar() {
+  if (K.falta || K.error || !K.cargado || !K.d) { showToast(K.cargado && !K.falta && !K.lista.length ? '⚠️ Todavía no hay ningún sorteo cargado' : K.cargando || (K.cargado && !K.errorSorteo && !K.falta) ? 'Esperá un momento: se está trayendo el sorteo' : '⚠️ No están los datos del sorteo', 'err'); return; }
+  if (!kSorteoListo(K.d)) { showToast('⛔ Con este sorteo no se puede controlar: hay que corregirlo en la página 🎱 Telekino', 'err'); return; }
+  const v = KT.nums.map(x => (x ? dos2(x) : '')), hay = v.filter(Boolean).length, nro = String(KT.nro || '').replace(/[.\s]/g, '');
+  if (!hay && !nro) { showToast('⚠️ Escribí los números del cartón', 'err'); ktSaltar(0); return; }
+  if (nro && !/^\d{1,10}$/.test(nro)) { showToast('⚠️ El N° de cartón va solo con cifras', 'err'); ktSaltar(K_CANT); return; }
+  if (hay) {
+    const f = v.findIndex(x => !x); if (f >= 0) { showToast(`⚠️ Faltan números: el cartón tiene 15 y escribiste ${hay}`, 'err'); ktSaltar(f); return; }
+    const m = v.findIndex(x => Number(x) < K_MIN || Number(x) > K_MAX); if (m >= 0) { showToast(`⚠️ El ${v[m]} no va: los números son del 01 al 25`, 'err'); ktSaltar(m); return; }
+    const r = v.findIndex((x, i) => v.indexOf(x) !== i); if (r >= 0) { showToast(`⚠️ El ${v[r]} está dos veces: revisá el cartón`, 'err'); ktSaltar(r); return; }
+  }
+  const t = { numeros: hay ? v.sort() : [], nro: nro || null };
+  KT.ultimo = { ...t, hora: new Date() };
+  const gano = t.nro && K.d.S.cart.includes(Number(t.nro));
+  if (hay || gano) {   // a la imagen (solo con el N° y sin premio, no se suma)
+    const cl = x => x.numeros.join(' ') + '|' + (x.nro ? Number(x.nro) : '');
+    if (KT.lista.some(x => cl(x) === cl(t))) showToast('Ese cartón ya está en la imagen: no se suma de nuevo'); else KT.lista.push(t);
+  }
+  kPintar(); ktOtro();
+}
+function ktPintarResultado() {
+  const cont = $('kt-resultado'), u = KT.ultimo, d = K.d;
+  if (!u) { cont.innerHTML = '<div class="ayuda">Escribí los 15 números del cartón (y su N°) y tocá Enter.</div>'; return; }
+  if (!kSorteoListo(d)) { cont.innerHTML = '<div class="ayuda">—</div>'; return; }
+  const r = kControlar(u.numeros, u.nro, d.S);
+  let h = `<div class="ayuda" style="margin-bottom:8px;">Cartón controlado a las ${dos2(u.hora.getHours())}:${dos2(u.hora.getMinutes())}, con el sorteo N° ${kMiles(d.S.numero)} del ${esc(fechaLarga(d.S.fecha).toLowerCase())}:</div>`;
+  if (r.premios && !r.dudas.length) h += `<div class="t-res-linea"><b style="color:var(--ok);">✅ Tiene premio</b>${r.faltan.length ? '' : ` · cobra <span class="imp">${kPlata(r.total)}</span>`}</div>`;
+  else if (!r.premios) h += `<div class="t-res-linea" style="color:var(--muted);">${u.numeros.length ? 'Sin premio' : 'No salió su N° de cartón'}</div>`;
+  h += kCuerpoCarton(u.numeros, r, d.S);
+  if (u.nro && !r.nro.gana) h += `<div class="ayuda" style="margin-top:6px;">N° de cartón ${kCarton(u.nro)}: ${d.S.cart.length ? 'no salió.' : 'todavía no están cargados los cartones ganadores.'}</div>`;
+  if (!u.nro) h += '<div class="ayuda" style="margin-top:6px;">Sin el N° de cartón no se sabe si salió.</div>';
+  if (!u.numeros.length) h += '<div class="ayuda" style="margin-top:6px;">Sin los 15 números no se cuentan los aciertos.</div>';
+  cont.innerHTML = h + '<div class="ayuda" style="margin-top:10px;">Control informativo: lo que vale es lo que da la máquina. No se guarda nada.</div>';
+}
+function ktPintarLista() {
+  const cont = $('kt-lista'), n = KT.lista.length, d = K.d;
+  $('kt-lista-cuantos').textContent = n ? `— ${n === 1 ? '1 cartón' : n + ' cartones'}` : '';
+  $('kt-btn-imagen').disabled = !n;
+  if (!n) { cont.innerHTML = '<div class="ayuda">Cada cartón que controlás se suma acá, para mandarle a esa persona una sola imagen con todos.</div>'; return; }
+  let total = 0;
+  cont.innerHTML = KT.lista.map((t, i) => {
+    const r = kSorteoListo(d) ? kControlar(t.numeros, t.nro, d.S) : null; if (r) total += r.total;
+    return `<div class="pid-fila"><span><b>Cartón ${i + 1}</b>${t.nro ? ` · N° ${kCarton(t.nro)}` : ''}<div class="k-nums" style="margin-top:4px;">${t.numeros.map(x => `<span class="ch k-ch">${x}</span>`).join('')}</div></span>
+      <span class="tk-res">${!r ? '' : r.premios ? `<b>${esc(kTextoPremio(r))}</b>` : `<span class="gris">${r.tk.n} y ${r.rk.n} aciertos · sin premio</span>`}</span>
+      <span class="acciones"><button class="btn-ico" title="Sacarlo de la imagen" onclick="ktSacar(${i})">🗑</button></span></div>`;
+  }).join('') + `<div class="ayuda" style="margin-top:8px;">Total que cobra: <b>${kPlata(total)}</b></div>`;
+}
+
+// =====================
 // DISEÑO DE LA IMAGEN
 // =====================
 const LETRAS_IMG = {
@@ -2086,7 +2727,7 @@ const LETRAS_IMG = {
   'lora': { nombre: 'Lora', fam: 'Lora', w: 400 }
 };
 const ALINEAR = [['izquierda', 'Izquierda'], ['centro', 'Centro'], ['derecha', 'Derecha']];
-// [clave, nombre, como viene, ¿se puede alinear?, de qué pestaña: 'p' Poceada, 'q' Quiniela, 'a' las dos]
+// [clave, nombre, como viene, ¿se puede alinear?, de qué pestaña: 'p' Poceada, 'k' Telekino, 'q' Quiniela, 'a' todas]
 const PARTES_IMG = [
   ['marca', 'Encabezado: 1.er renglón (marca)', { letra: 'bebas', tam: 104, color: '#f0b429', alinear: 'centro', ls: 6 }, true, 'a'],
   ['lema', 'Encabezado: 2.º renglón (lema)', { letra: 'dmsans-cursiva', tam: 40, color: '#c9ccd3', alinear: 'centro', ls: 0 }, true, 'a'],
@@ -2095,25 +2736,33 @@ const PARTES_IMG = [
   ['juego', 'Nombre del juego ("POCEADA" / "QUINIELA …")', { letra: 'bebas', tam: 86, color: '#eef0f4', alinear: 'izquierda', ls: 4 }, true, 'a'],
   ['sorteo', 'Número de sorteo', { letra: 'dmsans-medio', tam: 38, color: '#c9ccd3', alinear: 'derecha', ls: 0 }, true, 'a'],
   ['fecha', 'Fecha del sorteo', { letra: 'dmsans-negrita', tam: 38, color: '#ffffff', alinear: 'derecha', ls: 0 }, true, 'a'],
-  ['titulos', 'Títulos ("Números sorteados", "ID ganadores" y "Números apostados")', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 3 }, true, 'p'],
+  ['titulos', 'Títulos ("Números sorteados", "ID ganadores" y "Números apostados")', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 3 }, true, 'pk'],
   ['sorteados', 'Números sorteados', { letra: 'bebas', tam: 64, color: '#f0b429', alinear: 'centro', ls: 0 }, false, 'p'],
   ['ganador_premio', 'ID ganadores: el premio y el día', { letra: 'dmsans-negrita', tam: 34, color: '#ffffff', alinear: 'izquierda', ls: 0 }, false, 'p'],
   ['ganador_id', 'ID ganadores: el ID', { letra: 'dmsans-medio', tam: 34, color: '#f0b429', alinear: 'derecha', ls: 0 }, false, 'p'],
-  ['cliente_et', '"Cliente:"', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, false, 'p'],
-  ['cliente', 'Nombre del cliente (alinea también "Cliente:")', { letra: 'dmsans-negrita', tam: 46, color: '#ffffff', alinear: 'izquierda', ls: 0 }, true, 'p'],
+  ['cliente_et', '"Cliente:"', { letra: 'dmsans', tam: 36, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, false, 'pk'],
+  ['cliente', 'Nombre del cliente (alinea también "Cliente:")', { letra: 'dmsans-negrita', tam: 46, color: '#ffffff', alinear: 'izquierda', ls: 0 }, true, 'pk'],
   ['ticket', '"Ticket"', { letra: 'dmsans-medio', tam: 34, color: '#8a909b', alinear: 'izquierda', ls: 0 }, true, 'p'],
   ['ticket_num', 'Número de ticket (1, 2, 3…)', { letra: 'bebas', tam: 48, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true, 'p'],
   ['apostados', 'Números apostados (sin acertar)', { letra: 'bebas', tam: 52, color: '#6d7380', alinear: 'centro', ls: 0 }, false, 'p'],
-  ['aciertos', '"2 aciertos"', { letra: 'dmsans-negrita', tam: 38, color: '#3ecf8e', alinear: 'derecha', ls: 0 }, true, 'p'],
+  ['aciertos', '"2 aciertos"', { letra: 'dmsans-negrita', tam: 38, color: '#3ecf8e', alinear: 'derecha', ls: 0 }, true, 'pk'],
   ['id_ticket', 'ID del ticket (debajo de sus números)', { letra: 'dmsans', tam: 30, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, true, 'p'],
   ['premio_id', 'Premio por ID ("🚗 Ganó el Auto 0 km…")', { letra: 'dmsans-negrita', tam: 40, color: '#f0b429', alinear: 'izquierda', ls: 0 }, true, 'p'],
+  ['k_sorteados', 'Números sorteados del Telekino y del Rekino', { letra: 'bebas', tam: 46, color: '#f0b429', alinear: 'centro', ls: 0 }, false, 'k'],
+  ['k_ganador', 'N° de cartón ganadores', { letra: 'bebas', tam: 44, color: '#f0b429', alinear: 'centro', ls: 1 }, false, 'k'],
+  ['k_carton', '"Cartón 1 · N° …"', { letra: 'dmsans-negrita', tam: 42, color: '#ffffff', alinear: 'izquierda', ls: 0 }, true, 'k'],
+  ['k_modalidad', '"Telekino" y "Rekino" en cada cartón', { letra: 'dmsans-medio', tam: 36, color: '#9aa0ab', alinear: 'izquierda', ls: 0 }, false, 'k'],
+  ['k_numeros', 'Números del cartón (sin acertar)', { letra: 'bebas', tam: 46, color: '#6d7380', alinear: 'centro', ls: 0 }, false, 'k'],
+  ['k_quince', 'Con 15 aciertos: los otros premios', { letra: 'dmsans-negrita', tam: 36, color: '#f0b429', alinear: 'derecha', ls: 0 }, true, 'k'],
+  ['k_sale', '"Salió tu N° de cartón"', { letra: 'dmsans-negrita', tam: 40, color: '#f0b429', alinear: 'izquierda', ls: 0 }, false, 'k'],
+  ['k_aviso', 'Aviso al pie', { letra: 'dmsans-cursiva', tam: 34, color: '#8a909b', alinear: 'centro', ls: 0 }, true, 'k'],
   ['q_t_quinielas', 'Ticket: las quinielas (BS. AS.-CIUDAD-…)', { letra: 'roboto', tam: 30, color: '#1c1c1c', alinear: 'centro', ls: 0 }, true, 'q'],
   ['q_t_renglon', 'Ticket: cada renglón (número, ubicación, $ e importe)', { letra: 'roboto', tam: 54, color: '#141414', alinear: 'izquierda', ls: 0 }, false, 'q'],
   ['q_t_total', 'Ticket: el total ("TOTAL: $" y el importe)', { letra: 'roboto-negrita', tam: 54, color: '#141414', alinear: 'izquierda', ls: 0 }, false, 'q'],
   ['q_numero', 'Número que salió (el del premio)', { letra: 'bebas', tam: 72, color: '#f0b429', alinear: 'izquierda', ls: 2 }, false, 'q'],
   ['q_detalle', 'Detalle del premio (quiniela, puesto y jugada)', { letra: 'dmsans', tam: 34, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, false, 'q'],
   ['importe', 'Importe del premio', { letra: 'bebas', tam: 58, color: '#f0b429', alinear: 'derecha', ls: 1 }, true, 'a'],
-  ['sin_premio', '"1 acierto / Sin premio" y "Sin aciertos"', { letra: 'dmsans-medio', tam: 36, color: '#8a909b', alinear: 'derecha', ls: 0 }, true, 'p'],
+  ['sin_premio', '"1 acierto / Sin premio" y "Sin aciertos"', { letra: 'dmsans-medio', tam: 36, color: '#8a909b', alinear: 'derecha', ls: 0 }, true, 'pk'],
   ['total_et', 'Total: el texto', { letra: 'dmsans-medio', tam: 36, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true, 'a'],
   ['total', 'Total: el importe', { letra: 'bebas', tam: 64, color: '#3ecf8e', alinear: 'derecha', ls: 1 }, true, 'a'],
   ['total_cero', 'Total: "Sin premio"', { letra: 'bebas', tam: 48, color: '#8a909b', alinear: 'derecha', ls: 1 }, true, 'a'],
@@ -2130,18 +2779,30 @@ const TEXTOS_IMG = [
   ['t_sorteados', 'Título de los sorteados', 'NÚMEROS SORTEADOS', 'p'],
   ['t_ganadores', 'Título de los ID ganadores', 'ID GANADORES', 'p'],
   ['ganador', 'Cada ID ganador ([PREMIO] = lo que se sorteó, [DIA] = el día)', '🚗 [PREMIO] · [DIA]', 'p'],
-  ['cliente_et', 'Antes del nombre', 'Cliente:', 'p'],
+  ['cliente_et', 'Antes del nombre', 'Cliente:', 'pk'],
   ['t_apostados', 'Título de los apostados', 'NÚMEROS APOSTADOS', 'p'],
   ['ticket', 'Antes del n.º de ticket', 'Ticket', 'p'],
-  ['aciertos', 'Después de la cantidad', 'aciertos', 'p'],
+  ['aciertos', 'Después de la cantidad', 'aciertos', 'pk'],
   ['un_acierto', 'Con 1 acierto (arriba)', '1 acierto', 'p'],
-  ['sin_premio', 'Con 1 acierto (abajo)', 'Sin premio', 'p'],
+  ['sin_premio', 'Con 1 acierto (abajo)', 'Sin premio', 'pk'],
   ['sin_aciertos', 'Con 0 aciertos', 'Sin aciertos', 'p'],
   ['id_ticket', 'Antes del ID del ticket', 'ID', 'p'],
   ['premio_id', 'Premio por ID ([PREMIO] = lo que ganó, [DIA] = el día)', '🚗 Ganó el [PREMIO] del [DIA]', 'p'],
   ['sin_premio_id', 'Al lado del ID que no ganó (si ya están todos los ID ganadores)', 'Sin premio por ID', 'p'],
-  ['total', 'Total: el texto', 'Total de premios de este sorteo', 'p'],
-  ['total_cero', 'Total sin premio', 'Sin premio', 'p'],
+  ['total', 'Total: el texto', 'Total de premios de este sorteo', 'pk'],
+  ['total_cero', 'Total sin premio', 'Sin premio', 'pk'],
+  ['k_juego', 'Nombre del juego', 'TELEKINO', 'k'],
+  ['k_t_telekino', 'Título de los números del Telekino', 'TELEKINO: NÚMEROS SORTEADOS', 'k'],
+  ['k_t_rekino', 'Título de los números del Rekino', 'REKINO: NÚMEROS SORTEADOS', 'k'],
+  ['k_t_ganadores', 'Título de los cartones ganadores', 'N° DE CARTÓN GANADORES', 'k'],
+  ['k_t_cartones', 'Título de los cartones del cliente', 'TUS CARTONES', 'k'],
+  ['k_carton', 'Cada cartón ([I] = 1, 2, 3… y [N] = su número)', 'Cartón [I] · N° [N]', 'k'],
+  ['k_carton_sin', 'Cada cartón, si no se anotó su número', 'Cartón [I]', 'k'],
+  ['k_telekino', 'En cada cartón: Telekino', 'Telekino', 'k'],
+  ['k_rekino', 'En cada cartón: Rekino', 'Rekino', 'k'],
+  ['k_quince', 'Con 15 aciertos en el Telekino', '+ los otros premios de los 15 aciertos', 'k'],
+  ['k_sale', 'Si salió su N° de cartón', '🏆 Salió tu N° de cartón', 'k'],
+  ['k_aviso', 'Aviso al pie', 'Importes con los descuentos ya restados. Control informativo: lo que vale es lo que da la máquina.', 'k'],
   ['q_t_total', 'Ticket: antes del total', 'TOTAL: $', 'q'],
   ['q_detalle', 'Detalle de cada premio ([QUINIELA], [PUESTO] y [JUGADA])', '[QUINIELA] · salió [PUESTO] · jugado: [JUGADA]', 'q'],
   ['q_total', 'Total: el texto', 'Total de premios del ticket', 'q'],
@@ -2161,17 +2822,17 @@ const TEXTOS_IMG = [
 const COLORES_IMG = [
   ['fondo', 'Fondo de la imagen', '#0a0c10', 'a'],
   ['linea', 'Línea debajo del encabezado', '#22262f', 'a'],
-  ['sorteado_fondo', 'Sorteados: fondo de la caja', '#181611', 'p'],
-  ['sorteado_borde', 'Sorteados: borde de la caja', '#f0b429', 'p'],
+  ['sorteado_fondo', 'Sorteados: fondo de la caja', '#181611', 'pk'],
+  ['sorteado_borde', 'Sorteados: borde de la caja', '#f0b429', 'pk'],
   ['ganador_fondo', 'ID ganadores: fondo de la caja', '#181611', 'p'],
   ['ganador_borde', 'ID ganadores: borde de la caja', '#f0b429', 'p'],
-  ['cliente_fondo', 'Cliente: fondo', '#111318', 'p'],
-  ['cliente_borde', 'Cliente: borde', '#22262f', 'p'],
-  ['apostado_fondo', 'Apostado: fondo de la caja', '#111318', 'p'],
-  ['apostado_borde', 'Apostado: borde de la caja', '#2c313b', 'p'],
-  ['acierto_fondo', 'Acertado: fondo de la caja', '#3ecf8e', 'p'],
-  ['acierto_texto', 'Acertado: color del número', '#06140d', 'p'],
-  ['separador', 'Línea entre tickets', '#1c1f26', 'p'],
+  ['cliente_fondo', 'Cliente: fondo', '#111318', 'pk'],
+  ['cliente_borde', 'Cliente: borde', '#22262f', 'pk'],
+  ['apostado_fondo', 'Apostado: fondo de la caja', '#111318', 'pk'],
+  ['apostado_borde', 'Apostado: borde de la caja', '#2c313b', 'pk'],
+  ['acierto_fondo', 'Acertado: fondo de la caja', '#3ecf8e', 'pk'],
+  ['acierto_texto', 'Acertado: color del número', '#06140d', 'pk'],
+  ['separador', 'Línea entre tickets', '#1c1f26', 'pk'],
   ['q_ticket_fondo', 'Ticket: fondo (el papel)', '#f5f5f2', 'q'],
   ['q_ticket_borde', 'Ticket: borde', '#d9d9d3', 'q'],
   ['q_ticket_linea', 'Ticket: líneas punteadas', '#7a7a7a', 'q'],
@@ -2185,8 +2846,9 @@ const COLORES_IMG = [
   ['total_cero_borde', 'Total sin premio: borde', '#2c313b', 'a']
 ];
 // ¿Esa parte, texto o color se muestra en el diseño de la pestaña elegida?
-const deEsteJuego = alc => alc === 'a' || alc === (C.juego === 'quiniela' ? 'q' : 'p');
-const OPCIONES_IMG = { sorteados_por_renglon: 10, mostrar_ganadores: true, cliente_mayusculas: true, mostrar_total: true, mostrar_linea: true, q_mostrar_ticket: true };
+const letraJuego = () => (C.juego === 'quiniela' ? 'q' : kUsa() ? 'k' : 'p');
+const deEsteJuego = alc => alc === 'a' || alc.includes(letraJuego());
+const OPCIONES_IMG = { sorteados_por_renglon: 10, mostrar_ganadores: true, cliente_mayusculas: true, mostrar_total: true, mostrar_linea: true, q_mostrar_ticket: true, k_ganadores: true };
 const TAM_MIN = 10, TAM_MAX = 200, LS_MAX = 30, TAM_CELULAR = 34;
 
 function disenoPorDefecto() {
@@ -2218,9 +2880,11 @@ function limpiarDiseno(x) {
   if (!conColor('partes', 'ganador_premio') && conColor('colores', 'sorteado_fondo') && d.colores.sorteado_fondo !== '#181611') d.partes.ganador_premio.color = d.partes.sorteados.color;
   if (!conColor('colores', 'ganador_fondo')) d.colores.ganador_fondo = d.colores.sorteado_fondo;
   if (!conColor('colores', 'ganador_borde')) d.colores.ganador_borde = d.colores.sorteado_borde;
+  // ... y uno guardado antes de que estuviera el Telekino: con la letra y los colores de los números de la Poceada
+  [['k_sorteados', 'sorteados'], ['k_ganador', 'sorteados'], ['k_numeros', 'apostados']].forEach(([k, de]) => { if (!(x.partes && x.partes[k])) { d.partes[k].letra = d.partes[de].letra; d.partes[k].color = d.partes[de].color; } });
   if (x.opciones && typeof x.opciones === 'object') {
     if ([5, 10].includes(Number(x.opciones.sorteados_por_renglon))) d.opciones.sorteados_por_renglon = Number(x.opciones.sorteados_por_renglon);
-    ['mostrar_ganadores', 'cliente_mayusculas', 'mostrar_total', 'mostrar_linea', 'q_mostrar_ticket'].forEach(k => { if (typeof x.opciones[k] === 'boolean') d.opciones[k] = x.opciones[k]; });
+    ['mostrar_ganadores', 'cliente_mayusculas', 'mostrar_total', 'mostrar_linea', 'q_mostrar_ticket', 'k_ganadores'].forEach(k => { if (typeof x.opciones[k] === 'boolean') d.opciones[k] = x.opciones[k]; });
   }
   return d;
 }
@@ -2249,7 +2913,10 @@ function pintarDiseno() {
   $('op-total').checked = d.opciones.mostrar_total;
   $('op-linea').checked = d.opciones.mostrar_linea;
   $('op-ticket').checked = d.opciones.q_mostrar_ticket;
-  document.querySelectorAll('#card-diseno .solo-poceada').forEach(el => { el.style.display = C.juego === 'quiniela' ? 'none' : ''; });
+  $('op-k-ganadores').checked = d.opciones.k_ganadores;
+  document.querySelectorAll('#card-diseno .solo-poceada').forEach(el => { el.style.display = letraJuego() === 'p' ? '' : 'none'; });
+  document.querySelectorAll('#card-diseno .solo-telekino').forEach(el => { el.style.display = letraJuego() === 'k' ? '' : 'none'; });
+  document.querySelectorAll('#card-diseno .no-quiniela').forEach(el => { el.style.display = C.juego === 'quiniela' ? 'none' : ''; });
   document.querySelectorAll('#card-diseno .solo-quiniela').forEach(el => { el.style.display = C.juego === 'quiniela' ? '' : 'none'; });
   $('dis-textos-ayuda').textContent = C.juego === 'quiniela'
     ? 'Si dejás un renglón del encabezado vacío, no sale. Los nombres de las quinielas y de los sorteos se usan en la imagen y en la página.'
@@ -2281,7 +2948,7 @@ function cambiarColor(k, v) { if (esColor(v)) { C.diseno.colores[k] = v.toLowerC
 function cambiarOpcion(k, v) { C.diseno.opciones[k] = v; pintarEstadoDiseno(); programarVista(); }
 function deshacerDiseno() { C.diseno = clonar(C.config); pintarDiseno(); programarVista(); }
 async function disenoOriginal() {
-  if (!(await dialogo({ titulo: 'Diseño original', texto: 'Vuelve todo (textos, letras, tamaños, colores y opciones, de la Poceada y de la Quiniela) a como venía la primera vez. No se guarda hasta que toques 💾 Guardar diseño.', aceptar: 'Volver al original' }))) return;
+  if (!(await dialogo({ titulo: 'Diseño original', texto: 'Vuelve todo (textos, letras, tamaños, colores y opciones, de la Poceada, del Telekino y de la Quiniela) a como venía la primera vez. No se guarda hasta que toques 💾 Guardar diseño.', aceptar: 'Volver al original' }))) return;
   C.diseno = disenoPorDefecto(); pintarDiseno(); programarVista();
 }
 async function guardarDiseno() {
@@ -2676,10 +3343,195 @@ function componerImagen(ctx, D, dis, pintar) {
   return { alto: Math.ceil(y), achicados };
 }
 
+// =====================
+// LA IMAGEN DEL TELEKINO (para el cliente): los números de los dos sorteos, los cartones ganadores y cada cartón
+// =====================
+// cs: [{ numeros, nro }], en el orden en que salen ("Cartón 1", "Cartón 2"…)
+function kDatos(cs, nombre, S) {
+  const faltan = new Set(); let dudas = 0, total = 0;
+  const cartones = cs.map((c, i) => {
+    const r = kControlar(c.numeros, c.nro, S);
+    r.faltan.forEach(x => faltan.add(x)); dudas += r.dudas.length; total += r.total;
+    return { i: i + 1, nro: c.nro ? kCarton(c.nro) : '', numeros: c.numeros, tk: r.tk, rk: r.rk, sale: r.nro && r.nro.gana ? { neto: r.nro.neto } : null };
+  });
+  const nros = new Set(cs.filter(c => c.nro).map(c => Number(c.nro))), f = Array.from(faltan).map(x => `falta ${x} (en la página 🎱 Telekino)`);
+  if (dudas) f.unshift(dudas === 1 ? 'hay un cartón para revisar (está marcado en rojo)' : 'hay cartones para revisar (están marcados en rojo)');
+  return { faltan: f, D: { juego: 'telekino', numero: String(S.numero), fecha: S.fecha, tk: S.tk, rk: S.rk, cart: S.cart.map(n => ({ txt: kCarton(n), gano: nros.has(n) })), cliente: nombre, cartones, total } };
+}
+const kNoListo = d => (!d ? 'todavía no están los datos del sorteo' : `con el sorteo N° ${kMiles(d.S.numero)} no se puede controlar: ${d.S.mal[0]}`);
+// Los cartones de un cliente que van en la imagen: los que tienen los 15 números, y los que ganaron por el N°
+function kDatosCliente(cid) {
+  const c = cliente(cid), d = K.d;
+  if (!c || !kSorteoListo(d)) return { faltan: [kNoListo(d)], sin: 0 };
+  const cs = kCartones(cid).map(x => ({ numeros: x.numeros, nro: x.nro })), van = cs.filter(x => x.numeros.length || (x.nro && d.S.cart.includes(Number(x.nro))));
+  if (!van.length) return { faltan: [`${c.nombre} no tiene cartones con los 15 números anotados en este sorteo`], sin: cs.length };
+  return { ...kDatos(van, c.nombre, d.S), sin: cs.length - van.length, cliente: c };
+}
+async function kImagen(cid) {
+  const r = kDatosCliente(cid);
+  if (r.faltan.length) { showToast('⚠️ No se puede generar todavía: ' + r.faltan[0] + '.', 'err'); return; }
+  K.sel = cid; kPintarClientes(); programarVista();
+  if (r.sin && !(await dialogo({ titulo: r.sin === 1 ? 'Hay un cartón sin anotar' : `Hay ${r.sin} cartones sin anotar`, texto: `A ${r.cliente.nombre} ${r.sin === 1 ? 'le falta anotar 1 cartón' : `le faltan anotar ${r.sin} cartones`} de este sorteo en Fijas. La imagen sale solo con los que están anotados.`, aceptar: 'Generar igual' }))) return;
+  await generarImagenes([r.D]);
+}
+function ktDatosImagen() {
+  if (!KT.lista.length) return { faltan: ['controlá al menos un cartón'] };
+  if (!kSorteoListo(K.d)) return { faltan: [kNoListo(K.d)] };
+  return kDatos(KT.lista, String(KT.nombre || '').trim(), K.d.S);
+}
+async function ktImagen() {
+  const r = ktDatosImagen();
+  if (r.faltan.length) { showToast('⚠️ No se puede generar todavía: ' + r.faltan[0] + '.', 'err'); return; }
+  await generarImagenes([r.D]);
+}
+// Para diseñar sin cartones anotados: el sorteo del 13/12/2026
+function kEjemplo() {
+  const S = kSorteoListo(K.d) ? K.d.S : kLeer({ numero: 2458, fecha: '2026-12-13', datos: { tk: [1, 2, 6, 9, 10, 11, 12, 15, 17, 18, 19, 20, 22, 23, 24], rk: [1, 2, 5, 7, 8, 11, 12, 13, 15, 16, 18, 20, 22, 23, 24],
+    cats: [[15, 0, 61946133100], [14, 16, 104996200], [13, 610, 8312900], [12, 6839, 2542800]], pag13: 5993601, pag12: 1833359, rkCat: 14, rkG: 17, rkP: 36599900, cartP: 400000000, cart: [[98570], [158284], [301733], [326653], [793406]] } });
+  const fuera = []; for (let i = 1; i <= K_MAX; i++) if (!S.tk.includes(dos2(i))) fuera.push(dos2(i));
+  const con = n => S.tk.slice(0, n).concat(fuera.slice(0, K_CANT - n)).sort();
+  return kDatos([{ numeros: con(13), nro: '485099' }, { numeros: con(8), nro: S.cart.length ? String(S.cart[0]) : '98570' }], 'Cliente de ejemplo', S).D;
+}
+// Lo que va en la vista previa: { D, faltan, etiqueta, boton }
+function kVista() {
+  if (C.juego === 'ticket') {
+    if (!KT.lista.length || !kSorteoListo(K.d)) return { D: kEjemplo(), faltan: [], etiqueta: 'Ejemplo (controlá un cartón para ver su imagen)', boton: false };
+    const r = ktDatosImagen();
+    return { D: r.D, faltan: r.faltan, etiqueta: `${String(KT.nombre || '').trim() || 'Sin nombre'} · sorteo del ${fechaCorta(K.d.S.fecha)}`, boton: true };
+  }
+  const r = K.sel && kSorteoListo(K.d) ? kDatosCliente(K.sel) : null;
+  if (!r || !r.D) return { D: kEjemplo(), faltan: [], etiqueta: 'Ejemplo (elegí un cliente con cartones anotados para ver su imagen)', boton: false };
+  return { D: r.D, faltan: r.faltan.concat(r.sin ? [r.sin === 1 ? 'falta anotar 1 cartón en Fijas' : `faltan anotar ${r.sin} cartones en Fijas`] : []), etiqueta: `${r.cliente.nombre} · sorteo del ${fechaCorta(K.d.S.fecha)}`, boton: true };
+}
+
+// Arma (y si pintar es true, dibuja) la imagen del Telekino. Devuelve el alto y, por parte, con qué tamaño salió si no entraba
+function componerTelekino(ctx, D, dis, pintar) {
+  const W = IMG_ANCHO, M = IMG_MARGEN, CW = W - 2 * M;
+  const P = k => dis.partes[k], T = k => (dis.textos[k] || '').trim(), Co = k => dis.colores[k];
+  const achicados = {}, anotar = (k, tam) => { achicados[k] = Math.min(achicados[k] || Infinity, Math.round(tam * 10) / 10); };
+  const medir = (k, txt, ancho) => {
+    const p = P(k); let tam = p.tam, font = fuenteDe(p, tam), w = anchoTexto(ctx, txt, font, p.ls);
+    if (txt && w > ancho) { tam = Math.max(6, p.tam * ancho / w * 0.995); font = fuenteDe(p, tam); w = anchoTexto(ctx, txt, font, p.ls * tam / p.tam); anotar(k, tam); }
+    const m = metricas(ctx, font, tam);
+    return { k, txt, p, tam, font, w, asc: m.asc, desc: m.desc, alto: m.asc + m.desc + tam * 0.12, ls: p.tam ? p.ls * tam / p.tam : 0 };
+  };
+  const poner = (r, x0, ancho, top, alinear) => { if (pintar && r.txt) escribir(ctx, r.txt, r.font, r.p.color, r.ls, xAlineado(alinear || r.p.alinear, x0, ancho, r.w), top + r.asc); };
+  let y = 56;
+  // Encabezado (el mismo de la Poceada)
+  let hubo = false;
+  [['marca', 0], ['lema', 6], ['linea1', 16], ['linea2', 4]].forEach(([k, gap]) => { const txt = T(k); if (!txt) return; if (hubo) y += gap; const r = medir(k, txt, CW); poner(r, M, CW, y); y += r.alto; hubo = true; });
+  if (hubo) { y += 30; if (dis.opciones.mostrar_linea) { if (pintar) { ctx.fillStyle = Co('linea'); ctx.fillRect(M, y, CW, 2); } y += 2; } y += 30; }
+  // Juego, número de sorteo y fecha
+  {
+    const pj = P('juego'), ps = P('sorteo'), pf = P('fecha'), txtJ = T('k_juego'), txtS = T('sorteo').replace(/\[N\]/gi, D.numero), txtF = fechaLarga(D.fecha);
+    const lados = (pj.alinear === 'izquierda' && ps.alinear === 'derecha' && pf.alinear === 'derecha') || (pj.alinear === 'derecha' && ps.alinear === 'izquierda' && pf.alinear === 'izquierda');
+    if (lados) {
+      const rj = medir('juego', txtJ, CW * 0.55), resto = CW - (txtJ ? rj.w + 24 : 0), rs = medir('sorteo', txtS, resto), rf = medir('fecha', txtF, resto);
+      const hSF = (txtS ? rs.alto + 4 : 0) + rf.alto, banda = Math.max(txtJ ? rj.alto : 0, hSF);
+      if (txtJ) poner(rj, M, CW, y + banda - rj.alto);
+      let ys = y + banda - hSF; if (txtS) { poner(rs, M, CW, ys); ys += rs.alto + 4; } poner(rf, M, CW, ys); y += banda;
+    } else {
+      let primero = true;
+      [['juego', txtJ, 0], ['sorteo', txtS, 10], ['fecha', txtF, 4]].forEach(([k, txt, gap]) => { if (!txt) return; if (!primero) y += gap; const r = medir(k, txt, CW); poner(r, M, CW, y); y += r.alto; primero = false; });
+    }
+  }
+  // Una fila de casillas con números (los 15, o los cartones ganadores de a 5)
+  const fila = (k, lista, n, gap, estilo) => {
+    const p = P(k), bw = (CW - gap * (n - 1)) / n, borde = bw * 0.1; let tam = p.tam, font = fuenteDe(p, tam);
+    const w = Math.max(...lista.map(x => anchoTexto(ctx, x, font, p.ls)));
+    if (w > bw - 2 * borde) { tam = Math.max(6, tam * (bw - 2 * borde) / w * 0.995); font = fuenteDe(p, tam); anotar(k, tam); }
+    const ls = p.ls * tam / p.tam, bh = Math.round(Math.max(tam * 1.42, 30)), md = metricas(ctx, font, tam, '0123456789'), filas = Math.ceil(lista.length / n);
+    if (pintar) lista.forEach((txt, i) => {
+      const x = M + (i % n) * (bw + gap), yy = y + Math.floor(i / n) * (bh + gap), e = estilo(txt, i), wt = anchoTexto(ctx, txt, font, ls);
+      caja(ctx, x, yy, bw, bh, Math.min(12, bw * 0.16), e.fondo, e.borde, 2);
+      escribir(ctx, txt, font, e.color || p.color, ls, x + (bw - wt) / 2, yy + bh / 2 + (md.asc - md.desc) / 2);
+    });
+    y += filas * bh + (filas - 1) * gap;
+  };
+  const titulo = txt => { if (!txt) return; const r = medir('titulos', txt, CW); poner(r, M, CW, y); y += r.alto + 12; };
+  const ACIERTO = { fondo: Co('acierto_fondo'), borde: Co('acierto_fondo'), color: Co('acierto_texto') };
+  // Los números de los dos sorteos
+  [['tk', 'k_t_telekino', 30], ['rk', 'k_t_rekino', 24]].forEach(([k, t, gap]) => { y += gap; titulo(T(t)); fila('k_sorteados', D[k], K_CANT, 7, () => ({ fondo: Co('sorteado_fondo'), borde: Co('sorteado_borde') })); });
+  // Los cartones ganadores (en verde, si uno es de esta persona)
+  if (dis.opciones.k_ganadores && D.cart.length) { y += 24; titulo(T('k_t_ganadores')); fila('k_ganador', D.cart.map(c => c.txt), 5, 10, (t, i) => (D.cart[i].gano ? ACIERTO : { fondo: Co('sorteado_fondo'), borde: Co('sorteado_borde') })); }
+  // El cliente (sin nombre, no va el recuadro)
+  const nombre = dis.opciones.cliente_mayusculas ? String(D.cliente || '').toLocaleUpperCase('es-AR').trim() : String(D.cliente || '').trim();
+  if (nombre) {
+    y += 34;
+    const padX = 26, padY = 20, inner = CW - 2 * padX - 4, pc = P('cliente'), et = T('cliente_et'), re = medir('cliente_et', et, inner * 0.5), gapEN = et ? 12 : 0, x0 = M + padX + 2;
+    if ((et ? re.w : 0) + gapEN + anchoTexto(ctx, nombre, fuenteDe(pc, pc.tam), pc.ls) <= inner) {
+      const rn = medir('cliente', nombre, inner - (et ? re.w : 0) - gapEN), asc = Math.max(et ? re.asc : 0, rn.asc), h = asc + Math.max(et ? re.desc : 0, rn.desc) + 2 * padY + 8;
+      if (pintar) {
+        caja(ctx, M, y, CW, h, 16, Co('cliente_fondo'), Co('cliente_borde'), 2);
+        let x = xAlineado(pc.alinear, x0, inner, (et ? re.w : 0) + gapEN + rn.w); const base = y + padY + 4 + asc;
+        if (et) { escribir(ctx, et, re.font, re.p.color, re.ls, x, base); x += re.w + gapEN; }
+        escribir(ctx, nombre, rn.font, rn.p.color, rn.ls, x, base);
+      }
+      y += h;
+    } else {   // no entra: "Cliente:" arriba y el nombre abajo, en hasta 2 renglones
+      let tam = pc.tam, font, ls, lineas;
+      for (;;) { font = fuenteDe(pc, tam); ls = pc.ls * tam / pc.tam; lineas = partirTexto(ctx, nombre, font, ls, inner); if ((lineas.length <= 2 && Math.max(...lineas.map(l => anchoTexto(ctx, l, font, ls))) <= inner) || tam <= 8) break; tam = Math.max(8, tam * 0.95); }
+      if (tam < pc.tam) anotar('cliente', tam);
+      const m = metricas(ctx, font, tam), altoL = m.asc + m.desc + tam * 0.12, h = (et ? re.alto + 4 : 0) + lineas.length * altoL + 2 * padY + 8;
+      if (pintar) {
+        caja(ctx, M, y, CW, h, 16, Co('cliente_fondo'), Co('cliente_borde'), 2); let yy = y + padY + 4;
+        if (et) { poner(re, x0, inner, yy, pc.alinear); yy += re.alto + 4; }
+        lineas.forEach(l => { escribir(ctx, l, font, pc.color, ls, xAlineado(pc.alinear, x0, inner, anchoTexto(ctx, l, font, ls)), yy + m.asc); yy += altoL; });
+      }
+      y += h;
+    }
+  }
+  // Cada cartón: su número y, para cada sorteo, los 15 con los acertados en verde, cuántos fueron y lo que cobra
+  y += 30; titulo(T('k_t_cartones'));
+  D.cartones.forEach(c => {
+    const rc = medir('k_carton', T(c.nro ? 'k_carton' : 'k_carton_sin').replace(/\[I\]/gi, c.i).replace(/\[N\]/gi, c.nro), CW);
+    if (rc.txt) { poner(rc, M, CW, y); y += rc.alto + 8; }
+    [['tk', 'k_telekino'], ['rk', 'k_rekino']].forEach(([k, et]) => {
+      const o = c[k]; if (!o) return;
+      // Un renglón: "Telekino" a la izquierda; a la derecha, "13 aciertos" y lo que cobra
+      const rI = o.premio ? medir('importe', o.neto === null ? '$ —' : kPlata(o.neto), CW * 0.45) : null, txtA = `${o.n} ${o.n === 1 ? 'acierto' : T('aciertos')}`.trim() + (o.premio || !T('sin_premio') ? '' : ' · ' + T('sin_premio'));
+      const rA = medir(o.premio ? 'aciertos' : 'sin_premio', txtA, CW * 0.5 - (rI ? 0 : 20)), rE = medir('k_modalidad', T(et), CW - rA.w - (rI ? rI.w + 24 : 0) - 24);
+      const asc = Math.max(rE.asc, rA.asc, rI ? rI.asc : 0), desc = Math.max(rE.desc, rA.desc, rI ? rI.desc : 0);
+      if (pintar) {
+        const base = y + asc; if (rE.txt) escribir(ctx, rE.txt, rE.font, rE.p.color, rE.ls, M, base);
+        let xd = M + CW; if (rI) { xd -= rI.w; escribir(ctx, rI.txt, rI.font, rI.p.color, rI.ls, xd, base); xd -= 24; }
+        escribir(ctx, rA.txt, rA.font, rA.p.color, rA.ls, xd - rA.w, base);
+      }
+      y += asc + desc + 10;
+      if (k === 'tk' && o.n === K_CANT && T('k_quince')) { const r = medir('k_quince', T('k_quince'), CW); poner(r, M, CW, y); y += r.alto + 6; }
+      fila('k_numeros', c.numeros, K_CANT, 7, n => (o.aciertos.has(n) ? ACIERTO : { fondo: Co('apostado_fondo'), borde: Co('apostado_borde') }));
+      y += 16;
+    });
+    if (c.sale) {   // salió su N° de cartón
+      const rI = medir('importe', c.sale.neto === null ? '$ —' : kPlata(c.sale.neto), CW * 0.45), rS = medir('k_sale', T('k_sale'), CW - rI.w - 24), asc = Math.max(rS.asc, rI.asc);
+      if (pintar) { if (rS.txt) escribir(ctx, rS.txt, rS.font, rS.p.color, rS.ls, M, y + asc); escribir(ctx, rI.txt, rI.font, rI.p.color, rI.ls, M + CW - rI.w, y + asc); }
+      y += asc + Math.max(rS.desc, rI.desc) + 14;
+    }
+    y += 4; if (pintar) { ctx.fillStyle = Co('separador'); ctx.fillRect(M, y, CW, 2); } y += 22;
+  });
+  // Total
+  if (dis.opciones.mostrar_total) {
+    const con = D.total > 0, kv = con ? 'total' : 'total_cero', padX = 26, padY = 18, inner = CW - 2 * padX - 4, x0 = M + padX + 2, etTxt = T('total'), valTxt = con ? kPlata(D.total) : T('total_cero'), pe = P('total_et'), pv = P(kv);
+    const lados = (pe.alinear === 'izquierda' && pv.alinear === 'derecha') || (pe.alinear === 'derecha' && pv.alinear === 'izquierda'); let h;
+    const marco = () => { if (pintar) caja(ctx, M, y, CW, h, 16, con ? Co('total_fondo') : Co('total_cero_fondo'), con ? Co('total_borde') : Co('total_cero_borde'), 2); };
+    if (lados && etTxt && valTxt) {
+      const rv = medir(kv, valTxt, inner * 0.6), re = medir('total_et', etTxt, inner - rv.w - 24), asc = Math.max(re.asc, rv.asc); h = asc + Math.max(re.desc, rv.desc) + 2 * padY + 8; marco();
+      if (pintar) { const base = y + padY + 4 + asc; escribir(ctx, etTxt, re.font, pe.color, re.ls, xAlineado(pe.alinear, x0, inner, re.w), base); escribir(ctx, valTxt, rv.font, pv.color, rv.ls, xAlineado(pv.alinear, x0, inner, rv.w), base); }
+    } else {
+      const l = []; if (etTxt) l.push(medir('total_et', etTxt, inner)); if (valTxt) l.push(medir(kv, valTxt, inner));
+      h = l.reduce((s, r) => s + r.alto, 0) + Math.max(0, l.length - 1) * 6 + 2 * padY + 8; marco(); let yl = y + padY + 4; l.forEach(r => { poner(r, x0, inner, yl); yl += r.alto + 6; });
+    }
+    y += h;
+  }
+  // Aviso al pie
+  if (T('k_aviso')) { y += 24; const pa = P('k_aviso'); partirTexto(ctx, T('k_aviso'), fuenteDe(pa, pa.tam), pa.ls, CW).forEach(l => { const r = medir('k_aviso', l, CW); poner(r, M, CW, y); y += r.alto; }); }
+  return { alto: Math.ceil(y + 50), achicados };
+}
+
 const lienzoMedir = document.createElement('canvas');
 function dibujarImagen(canvas, D, dis) {
   const ctxM = lienzoMedir.getContext('2d');
-  const componer = D.juego === 'quiniela' ? componerQuiniela : componerImagen;
+  const componer = D.juego === 'quiniela' ? componerQuiniela : D.juego === 'telekino' ? componerTelekino : componerImagen;
   const r = componer(ctxM, D, dis, false);
   canvas.width = IMG_ANCHO;
   canvas.height = r.alto;
@@ -2710,7 +3562,7 @@ function idGanadorSinGuardar() {
 // Avisos que no frenan: el sorteo no tiene ID ganadores cargados, o (al generar) quedó uno escrito sin guardar
 function avisosGanadores(lista, alGenerar) {
   if (!idActivo() || !C.diseno) return '';
-  const poc = (lista || []).filter(D => D && D.juego !== 'quiniela' && Array.isArray(D.idGanadores));
+  const poc = (lista || []).filter(D => D && D.juego !== 'quiniela' && D.juego !== 'telekino' && Array.isArray(D.idGanadores));
   const avisos = [];
   if (alGenerar && C.juego === 'poceada' && poc.some(D => D.fecha === C.fecha) && idGanadorSinGuardar()) {
     avisos.push('Hay un ID ganador escrito sin guardar en "Datos del sorteo": tocá 💾 Guardar para que salga en la imagen.');
@@ -2789,7 +3641,11 @@ async function dibujarVista() {
   if (!C.diseno) return;
   await fuentesListas();
   let D, faltan = [], etiqueta;
-  if (C.juego === 'ticket') {
+  if (kUsa()) {
+    const r = kVista();
+    D = r.D; faltan = r.faltan; etiqueta = r.etiqueta;
+    $('btn-vista-imagen').style.display = r.boton ? '' : 'none';
+  } else if (C.juego === 'ticket') {
     // 🔎 Controlar un ticket: los tickets controlados para esa persona
     if (TK.lista.length && TK.d && !TK.d.suspendido) {
       const r = tDatosImagen();
@@ -2853,6 +3709,7 @@ const IMG = { lista: [], idx: 0, urls: [] };
 function nombreArchivo(D) {
   const p = D.fecha.split('-');
   if (D.juego === 'quiniela') return `Quiniela ${sinAcentos(qNombreSorteo(D.sorteo, C.diseno)).replace(/[^A-Za-z0-9 ]+/g, '').trim() || D.sorteo} ${p[2]}-${p[1]}-${p[0]}.png`;
+  if (D.juego === 'telekino') return `Telekino ${p[2]}-${p[1]}-${p[0]} - ${sinAcentos(D.cliente).replace(/[^A-Za-z0-9 ]+/g, '').trim().replace(/\s+/g, ' ') || 'cliente'}.png`;
   const nom = sinAcentos(D.cliente).replace(/[^A-Za-z0-9 ]+/g, '').trim().replace(/\s+/g, ' ') || 'cliente';
   return `Poceada ${p[2]}-${p[1]}-${p[0]} - ${nom}.png`;
 }
@@ -2876,7 +3733,7 @@ async function imagenCliente(cid) {
   C.sel = cid; pintarClientes(); programarVista();
   await generarImagenes([r.D]);
 }
-function imagenDeLaVista() { if (C.juego === 'quiniela') qImagen(); else if (C.juego === 'ticket') tImagen(); else if (C.sel) imagenCliente(C.sel); }
+function imagenDeLaVista() { if (C.juego === 'telekino') { if (K.sel) kImagen(K.sel); } else if (C.juego === 'quiniela') qImagen(); else if (kUsa()) ktImagen(); else if (C.juego === 'ticket') tImagen(); else if (C.sel) imagenCliente(C.sel); }
 
 async function variosSorteos(cid) {
   const c = cliente(cid);
