@@ -647,10 +647,10 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             </div>
           </div>
 
-          <!-- DISEÑO (solo Superadmin) -->
+          <!-- DISEÑO (el Superadmin y los que tienen el permiso "Control: diseño") -->
           <div class="card" id="card-diseno" style="display:none;">
             <div class="card-header">
-              <div class="card-title">🎨 Diseño de la imagen <small>— solo el Superadmin</small></div>
+              <div class="card-title">🎨 Diseño de la imagen <small>— queda igual para todos</small></div>
             </div>
             <div class="card-body">
               <div class="op-titulo">Textos</div>
@@ -741,7 +741,7 @@ const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
 
 let usuarioActual = null;
 let puedeEditar = false;    // datos del sorteo e importes (los clientes y los tickets se cargan en Fijas)
-let puedeDisenar = false;   // diseño de la imagen (solo Superadmin)
+let puedeDisenar = false;   // diseño de la imagen: el Superadmin y los que tienen el permiso "Control: diseño"
 let puedeVerPoceada = false; // pestaña 🎱 Poceada (permiso de Control)
 let puedeQuiniela = false;   // pestaña 🎰 Quiniela (permiso de Quiniela)
 let puedeTicket = false;     // pestaña 🔎 Controlar un ticket (permiso "Controlar un ticket")
@@ -939,7 +939,7 @@ async function login() {
     const esSuper = usuarioActual.rol === 'superadmin';
     const esNivel2 = usuarioActual.rol === 'admin';
     puedeEditar = esSuper || (esNivel2 && usuarioActual.puede_editar_control);
-    puedeDisenar = esSuper;
+    puedeDisenar = esSuper || (esNivel2 && r.puede_disenar_control === true);
     puedeVerPoceada = puedeEditar || (esNivel2 && usuarioActual.puede_ver_control);
     puedeQuiniela = esSuper || (esNivel2 && usuarioActual.puede_usar_quiniela);
     puedeTicket = esSuper || (esNivel2 && usuarioActual.puede_controlar_ticket);
@@ -2195,7 +2195,7 @@ function tPintarResultado() {
 
 // =====================
 // 📺 TELEKINO — Los cartones de los clientes (anotados en 📌 Fijas) contra el sorteo cargado en la página 🎱 Telekino.
-// Acá no se escribe ningún número del sorteo. Lo que se cobra: en 12 y 13 aciertos, el "Total a pagar" del extracto;
+// Acá no se escribe ningún número del sorteo. Lo que se cobra: en 12 y 13 aciertos, el "Total a pagar" del extracto (si está cargado);
 // en los demás, el premio del extracto menos los descuentos (💲 Descuentos, los cambia el Superadmin).
 // La plata, en centavos (números enteros), para que las cuentas den exacto.
 // =====================
@@ -2256,7 +2256,8 @@ function kLeer(fila) {
 function kCobra(S, que, n) {
   if (que === 'tk') {
     const c = S.cats[n]; if (!c) return null;
-    if (n === 12 || n === 13) return { bruto: c.p, pc: null, neto: S.pag[n], falta: `el "Total a pagar" de ${n} aciertos` };
+    // 12 y 13: el "Total a pagar" del extracto; si no se cargó, se calcula con el descuento de la ley (da lo mismo, al centavo)
+    if ((n === 12 || n === 13) && S.pag[n] !== null) return { bruto: c.p, pc: null, neto: S.pag[n], falta: '' };
     const pc = kDescuento('tk', n); return { bruto: c.p, pc, neto: c.p === null ? null : kNeto(c.p, pc), falta: `el premio de ${n} aciertos` };
   }
   if (que === 'rk') { const pc = kDescuento('rk', S.rkCat); return { bruto: S.rkP, pc, neto: S.rkP === null ? null : kNeto(S.rkP, pc), falta: 'el premio del Rekino' }; }
@@ -2564,7 +2565,7 @@ function kTarjeta(c, r, listo) {
 // ---- 💲 Descuentos (solo el Superadmin) ----
 function kPintarDescuentos() {
   const card = $('k-card-desc'); if (!card) return;
-  card.style.display = puedeDisenar && K.cargado && !K.falta ? '' : 'none';
+  card.style.display = usuarioActual.rol === 'superadmin' && K.cargado && !K.falta ? '' : 'none';
   $('k-desc-flecha').textContent = K.verDesc ? '▾ Cerrar' : `▸ ${kPcTexto(K.desc.ley)} y ${kPcTexto(K.desc.comercial)}`;
   $('k-desc-cuerpo').style.display = K.verDesc ? '' : 'none';
   if (!K.descForm) { $('k-ley').value = String(K.desc.ley).replace('.', ','); $('k-com').value = String(K.desc.comercial).replace('.', ','); }
@@ -2585,7 +2586,7 @@ function kPintarDescEj() {
 }
 function kDeshacerDesc() { K.descForm = null; kPintarDescuentos(); }
 async function kGuardarDesc() {
-  const f = kDescLeido(); if (!puedeDisenar || !f.ok || C.ocupado) return;
+  const f = kDescLeido(); if (!usuarioActual || usuarioActual.rol !== 'superadmin' || !f.ok || C.ocupado) return;
   if (!(await dialogo({ titulo: 'Cambiar los descuentos', texto: `La ley: de ${kPcTexto(K.desc.ley)} a ${kPcTexto(f.ley)}.\nEl reglamento (14 y 15 aciertos): de ${kPcTexto(K.desc.comercial)} a ${kPcTexto(f.comercial)}.\n\nVale desde ahora para todos los sorteos que se controlen, también los anteriores.`, aceptar: 'Cambiar' }))) return;
   C.ocupado = true;
   try {
@@ -2958,6 +2959,7 @@ async function guardarDiseno() {
     const res = await apiCambiar('control_config?on_conflict=agencia_id', 'POST', [{ agencia_id: AG(), diseno: C.diseno, ...sello() }], true);
     C.config = limpiarDiseno(res[0].diseno);
     C.diseno = clonar(C.config);
+    registrarActividad('Control', 'Cambió el diseño de las imágenes');
     showToast('✅ Diseño guardado');
   } catch (e) { errorGuardar(e); }
   C.ocupado = false;
@@ -3490,7 +3492,7 @@ function componerTelekino(ctx, D, dis, pintar) {
       const o = c[k]; if (!o) return;
       // Un renglón: "Telekino" a la izquierda; a la derecha, "13 aciertos" y lo que cobra
       const rI = o.premio ? medir('importe', o.neto === null ? '$ —' : kPlata(o.neto), CW * 0.45) : null, txtA = `${o.n} ${o.n === 1 ? 'acierto' : T('aciertos')}`.trim() + (o.premio || !T('sin_premio') ? '' : ' · ' + T('sin_premio'));
-      const rA = medir(o.premio ? 'aciertos' : 'sin_premio', txtA, CW * 0.5 - (rI ? 0 : 20)), rE = medir('k_modalidad', T(et), CW - rA.w - (rI ? rI.w + 24 : 0) - 24);
+      const rA = medir(o.premio ? 'aciertos' : 'sin_premio', txtA, rI ? CW * 0.36 : CW * 0.5 - 20), rE = medir('k_modalidad', T(et), CW - rA.w - (rI ? rI.w + 24 : 0) - 24);
       const asc = Math.max(rE.asc, rA.asc, rI ? rI.asc : 0), desc = Math.max(rE.desc, rA.desc, rI ? rI.desc : 0);
       if (pintar) {
         const base = y + asc; if (rE.txt) escribir(ctx, rE.txt, rE.font, rE.p.color, rE.ls, M, base);
@@ -4698,15 +4700,17 @@ function dialogo({ titulo, texto, conInput = false, valor = '', aceptar = 'Acept
 // Lo de esta página para "Permisos al día" (más abajo)
 const VIGIA = {
   pagina: 'el Control',
-  columnas: 'activo,rol,agencia_id,puede_ver_control,puede_editar_control,puede_usar_quiniela,puede_controlar_ticket',
+  columnas: 'activo,rol,agencia_id,puede_ver_control,puede_editar_control,puede_usar_quiniela,puede_controlar_ticket,puede_disenar_control',
   ahora: r => {
     const n2 = r.rol === 'admin';
     const poceada = r.rol === 'superadmin' || (n2 && (r.puede_ver_control === true || r.puede_editar_control === true));
     const quiniela = r.rol === 'superadmin' || (n2 && r.puede_usar_quiniela === true);
     const ticket = r.rol === 'superadmin' || (n2 && r.puede_controlar_ticket === true);
-    return { entra: poceada || quiniela || ticket, poceada, quiniela, ticket, editar: r.rol === 'superadmin' || (n2 && r.puede_editar_control === true), rol: r.rol, agencia: r.agencia_id || '670-00' };
+    return { entra: poceada || quiniela || ticket, poceada, quiniela, ticket, editar: r.rol === 'superadmin' || (n2 && r.puede_editar_control === true), disenar: r.rol === 'superadmin' || (n2 && r.puede_disenar_control === true), rol: r.rol, agencia: r.agencia_id || '670-00' };
   },
-  antes: () => ({ poceada: puedeVerPoceada, quiniela: puedeQuiniela, ticket: puedeTicket, editar: puedeEditar, rol: usuarioActual.rol, agencia: usuarioActual.agencia_id })
+  antes: () => ({ poceada: puedeVerPoceada, quiniela: puedeQuiniela, ticket: puedeTicket, editar: puedeEditar, disenar: puedeDisenar, rol: usuarioActual.rol, agencia: usuarioActual.agencia_id }),
+  // Se lo dieron con la página abierta: aparece el panel
+  alDia: r => { if (VIGIA.ahora(r).disenar && !puedeDisenar && C.diseno) { puedeDisenar = true; $('card-diseno').style.display = 'block'; pintarDiseno(); } }
 };
 // =====================
 // PERMISOS AL DÍA — Cada minuto (solo con la página a la vista; si no, apenas se vuelve a ella) se revisa
