@@ -2767,6 +2767,7 @@ const PARTES_IMG = [
   ['total_et', 'Total: el texto', { letra: 'dmsans-medio', tam: 36, color: '#c9ccd3', alinear: 'izquierda', ls: 0 }, true, 'a'],
   ['total', 'Total: el importe', { letra: 'bebas', tam: 64, color: '#3ecf8e', alinear: 'derecha', ls: 1 }, true, 'a'],
   ['total_cero', 'Total: "Sin premio"', { letra: 'bebas', tam: 48, color: '#8a909b', alinear: 'derecha', ls: 1 }, true, 'a'],
+  ['q_falta', 'Aviso de lo que falta controlar', { letra: 'dmsans-negrita', tam: 36, color: '#f0b429', alinear: 'centro', ls: 0 }, true, 'q'],
   ['q_aviso', 'Aviso al pie ("Control informativo…")', { letra: 'dmsans-cursiva', tam: 34, color: '#8a909b', alinear: 'centro', ls: 0 }, true, 'q']
 ];
 const TEXTOS_IMG = [
@@ -2808,6 +2809,9 @@ const TEXTOS_IMG = [
   ['q_detalle', 'Detalle de cada premio ([QUINIELA], [PUESTO] y [JUGADA])', '[QUINIELA] · salió [PUESTO] · jugado: [JUGADA]', 'q'],
   ['q_total', 'Total: el texto', 'Total de premios del ticket', 'q'],
   ['q_sin_premio', 'Sin premio', 'Sin premio', 'q'],
+  ['q_total_parcial', 'Total: el texto, si falta controlar algo', 'Total de premios hasta ahora', 'q'],
+  ['q_sin_premio_parcial', 'Sin premio, si falta controlar algo', 'Sin premio hasta ahora', 'q'],
+  ['q_falta', 'Si falta controlar algo ([FALTA] = lo que falta)', 'Falta controlar: [FALTA]', 'q'],
   ['q_aviso', 'Aviso (en la imagen y en la página)', 'Control informativo: lo que vale es lo que da la máquina de Lotería Chaqueña.', 'q'],
   ['q_provincia', 'Nombre de la quiniela: Buenos Aires', 'Bs. As.', 'q'],
   ['q_ciudad', 'Nombre de la quiniela: Ciudad', 'Ciudad', 'q'],
@@ -3825,7 +3829,7 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('modal
 const QPROV = [['provincia', 'Bs. As.'], ['ciudad', 'Ciudad'], ['chaquena', 'Chaqueña'], ['corrientes', 'Corrientes'], ['cordoba', 'Córdoba']];
 const QSORTEOS = [['previa', 'Previa'], ['primera', 'Primera'], ['matutina', 'Matutina'], ['vespertina', 'Vespertina'], ['nocturna', 'Nocturna']];
 const Q = {
-  base: null,            // { pagos, espera, minimoCent }: la tabla de pagos, cuándo se puede controlar y la apuesta mínima
+  base: null,            // { pagos, minimoCent }: la tabla de pagos y la apuesta mínima
                          // por quiniela (admin → Super Admin → 🧾 Pagos Quiniela)
   dia: null,             // los números del día elegido (ver qLeerDia)
   error: null,
@@ -3853,6 +3857,26 @@ const qUbicTicket = u => String(u).padStart(2, '0');
 const qImpTicket = cent => { const c = Math.round(cent); return String(Math.floor(c / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '.' + String(c % 100).padStart(2, '0'); };
 const qNombreTicket = (p, dis) => qNombreProv(p, dis).toUpperCase().replace(/[ÁÉÍÓÚÜ]/g, ch => ({ 'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ü': 'U' })[ch]);
 const qPuesto = n => `${n}.°`;
+// Lugares seguidos, juntos: [3, 8, 9, 10] → "el 3.° y del 8.° al 10.°"
+function qLugares(l) {
+  const t = [];
+  for (let i = 0; i < l.length;) {
+    let j = i;
+    while (j + 1 < l.length && l[j + 1] === l[j] + 1) j++;
+    if (j - i >= 2) t.push(`del ${qPuesto(l[i])} al ${qPuesto(l[j])}`);
+    else for (let k = i; k <= j; k++) t.push(`el ${qPuesto(l[k])}`);
+    i = j + 1;
+  }
+  return qUnirY(t);
+}
+// Lo que falta controlar, en palabras: "Córdoba; del 8.° al 10.° de Corrientes" (la que no tiene ningún número, solo el nombre)
+function qTextoFalta(faltas, dis = C.config) {
+  const t = [], nada = faltas.filter(x => x.nada).map(x => qNombreProv(x.p, dis)), iguales = new Map();
+  if (nada.length) t.push(qUnirY(nada));
+  faltas.filter(x => !x.nada).forEach(x => { const k = qLugares(x.lugares); iguales.set(k, (iguales.get(k) || []).concat(qNombreProv(x.p, dis))); });
+  iguales.forEach((ps, k) => t.push(`${k} de ${qUnirY(ps)}`));
+  return t.join('; ');
+}
 const qUnirY = l => (l.length <= 1 ? (l[0] || '') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
 const qAviso = () => ((C.config && C.config.textos.q_aviso) || '').trim();
 
@@ -3883,7 +3907,7 @@ async function qActualizar() {
   else {
     Q.error = null;
     const cfg = r[1] && r[1][0];
-    Q.base = { pagos: r[0] || [], espera: cfg && cfg.espera === 'quiniela' ? 'quiniela' : 'todas', minimoCent: qMinimoCent(cfg) };
+    Q.base = { pagos: r[0] || [], minimoCent: qMinimoCent(cfg) };
     Q.dia = r[2];
     if (!Q.sorteoElegido) Q.sorteo = qSorteoPorDefecto();
   }
@@ -4056,14 +4080,17 @@ function qRedoblona(L) {
   const [n1, u1, n2, u2] = L.u1 <= L.u2 ? [L.a, L.u1, L.b, L.u2] : [L.b, L.u2, L.a, L.u1];
   return { n1, u1, n2, u2, desde2: u1 < u2 ? u1 : 1 };
 }
-// Por renglón y por quiniela: 'premio' / 'nada' (controlado), o 'espera' (faltan números),
-// 'no-controla' (juega más ubicaciones de las que se cargan) o 'sin-sorteo' (ese día no hubo).
+// Se controla siempre, con los números que estén cargados. Por renglón y por quiniela: 'premio' / 'nada', 'falta'
+// (de los lugares que juega ese renglón no hay ninguno cargado) o 'sin-sorteo' (ese día no hubo). q.faltan = los lugares
+// que juega ese renglón y no están: o todavía no se cargaron, o son más de los que se cargan (juega a los 20 y se cargan 10).
+// Con algo en q.faltan, lo que dice es "hasta ahora": puede haber más premio. El importe se reparte siempre entre todas
+// las quinielas del ticket, también las que faltan.
 function qCalcular() {
   const s = Q.sorteo, d = Q.dia;
   const quinielas = QPROV.map(x => x[0]).filter(p => Q.quinielas.has(p));
   const nQ = quinielas.length;
   const est = qEstadoSorteo(s);
-  const R = { lineas: [], totalCent: 0, apostadoCent: 0, errores: 0, vacios: 0, nQ, est, quinielas, completo: false };
+  const R = { lineas: [], totalCent: 0, apostadoCent: 0, errores: 0, vacios: 0, nQ, est, quinielas, completo: false, faltas: [], algo: false };
   Q.renglones.forEach((r, i) => {
     const L = qLeerRenglon(r);
     L.i = i; L.id = r.id;
@@ -4074,10 +4101,13 @@ function qCalcular() {
       const ep = est.prov.find(x => x.p === p);
       const q = { p, n: ep.n, cargados: ep.cargados, completa: ep.completa };
       if (est.sinSorteo) { q.estado = 'sin-sorteo'; return q; }
-      if (Math.max(L.u1, L.u2 || 0) > ep.n) { q.estado = 'no-controla'; return q; }
-      if (Q.base.espera === 'todas' ? !est.todas : !ep.completa) { q.estado = 'espera'; return q; }
-      const nums = d.numeros[s][p];
+      const nums = d.numeros[s][p], hasta = Math.max(L.u1, L.u2 || 0);
+      q.nada = !Object.keys(nums).length;   // esa quiniela no tiene ningún número cargado
+      q.faltan = [];
+      for (let pos = 1; pos <= hasta; pos++) if (!nums[pos]) q.faltan.push(pos);
       q.salidas = [];
+      if (q.faltan.length === hasta) { q.estado = 'falta'; return q; }
+      R.algo = true;
       if (L.tipo === 'redoblona') {
         // Redoblona (como en Lotería Chaqueña): el 1.º número es el de la ubicación más chica y cuenta del 1.er lugar
         // hasta su ubicación; el 2.º cuenta desde la ubicación del 1.º hasta la suya, las dos incluidas (24 a los 5 y
@@ -4106,8 +4136,19 @@ function qCalcular() {
     R.lineas.push(L);
   });
   R.completo = Q.renglones.length > 0 && nQ > 0 && !R.errores && !R.vacios
-    && R.lineas.every(L => L.porQ.every(q => q.estado === 'premio' || q.estado === 'nada'));
+    && R.lineas.every(L => L.porQ.every(q => (q.estado === 'premio' || q.estado === 'nada') && !q.faltan.length));
+  R.faltas = qFaltas(R.lineas);
   return R;
+}
+// Lo que falta de cada quiniela del ticket, juntando los renglones: [{ p, n, nada, lugares }]
+function qFaltas(lineas) {
+  const m = new Map();
+  lineas.forEach(L => (L.porQ || []).forEach(q => {
+    if (!q.faltan || !q.faltan.length) return;
+    if (!m.has(q.p)) m.set(q.p, { p: q.p, n: q.n, nada: q.nada, set: new Set() });
+    q.faltan.forEach(x => m.get(q.p).set.add(x));
+  }));
+  return QPROV.filter(([p]) => m.has(p)).map(([p]) => { const x = m.get(p); return { p, n: x.n, nada: x.nada, lugares: [...x.set].sort((a, b) => a - b) }; });
 }
 
 // =====================
@@ -4179,11 +4220,7 @@ function qPintarSorteo() {
       : e.prov.map(x => `<span class="${x.completa ? 'ok' : x.cargados ? 'falta' : ''}" id="q-p-${x.p}">${esc(qNombreProv(x.p))}: ${x.completa ? '✅ ' : ''}${x.cargados} de ${x.n}</span>`).join(''))
       + (num ? `<span>Sorteo N° ${esc(num)}</span>` : '');
   } else $('q-prov').innerHTML = '';
-  $('q-espera-txt').textContent = !Q.base ? ''
-    : (Q.base.espera === 'todas'
-      ? 'Se controla cuando están completas todas las quinielas del sorteo'
-      : 'Cada quiniela se controla apenas está completa')
-      + ' (completa = con todos los números que dice la programación del admin).';
+  $('q-espera-txt').textContent = !Q.base ? '' : 'Se controla con los números que ya están cargados. Si falta alguno de los que juega el ticket, te avisa.';
   $('q-aviso').textContent = qAviso() ? '⚠️ ' + qAviso() : '';
 }
 function qPintarQuinielas() {
@@ -4369,24 +4406,17 @@ function qPintarResultado() {
   let h = '';
   if (!R.nQ) h += `<div class="aviso aviso-oro" id="q-av-quinielas">Marcá en qué quinielas se jugó (las que dice el ticket arriba de los números).</div>`;
   if (R.est.sinSorteo) h += `<div class="aviso aviso-rojo">Según el admin, el ${esc(fechaCorta(Q.fecha))} no hubo sorteo de la ${esc(S)}: no se puede controlar.</div>`;
-  // Hay que esperar
-  const esperan = new Set();
-  R.lineas.forEach(L => { if (L.ok) L.porQ.forEach(q => { if (q.estado === 'espera') esperan.add(q.p); }); });
-  if (esperan.size) {
-    const faltan = Q.base.espera === 'todas' ? R.est.prov.filter(x => !x.completa) : R.est.prov.filter(x => esperan.has(x.p));
-    const lista = qUnirY(faltan.map(x => `${qNombreProv(x.p)} (${x.cargados} de ${x.n})`));
-    h += `<div class="aviso aviso-oro" id="q-av-espera">⏳ Todavía no se puede controlar${Q.base.espera === 'todas' ? `: hay que esperar a que estén completas todas las quinielas de la ${esc(S)}` : ''}. Faltan números de ${esc(lista)}. Tocá 🔄 Actualizar cuando estén.</div>`;
+  // Falta algo de lo que juega el ticket: se controla igual, con un aviso
+  if (R.faltas.length) {
+    const falta = esc(qTextoFalta(R.faltas)), porCargar = R.faltas.some(x => x.lugares.some(l => l <= x.n));
+    const deMas = R.faltas.filter(x => !x.nada && x.lugares.some(l => l > x.n));
+    h += `<div class="aviso aviso-oro" id="q-av-falta">` + (R.algo
+      ? `⚠️ <b>Falta controlar:</b> ${falta}. El resultado no lo incluye: <b>puede haber más premio</b>.`
+      : `⏳ Todavía no hay nada para controlar en la ${esc(S)}. Falta: ${falta}.`)
+      + (porCargar ? ' Cuando estén cargados esos números, tocá 🔄 Actualizar.' : '')
+      + (deMas.length ? ` En ${esc(qUnirY(deMas.map(x => qNombreProv(x.p))))} se cargan solo los primeros ${qUnirY([...new Set(deMas.map(x => x.n))].map(String))} (así está programado en el admin): los demás miralos en el extracto.` : '')
+      + '</div>';
   }
-  // No se puede controlar: juega más ubicaciones de las que se cargan
-  R.lineas.forEach(L => {
-    if (!L.ok) return;
-    const no = L.porQ.filter(q => q.estado === 'no-controla');
-    if (!no.length) return;
-    const porN = {};
-    no.forEach(q => { (porN[q.n] = porN[q.n] || []).push(qNombreProv(q.p)); });
-    const det = Object.entries(porN).map(([n, ps]) => `en ${qUnirY(ps)} se cargan solo los primeros ${n}`).join('; ');
-    h += `<div class="aviso aviso-rojo q-av-nocontrola">🚫 No se puede controlar "${esc(L.jugada)}": ${esc(det)} (así está programado en el admin).</div>`;
-  });
   if (R.errores) h += `<div class="aviso aviso-rojo">Revisá los renglones marcados en rojo.</div>`;
   if (R.vacios) h += `<div class="aviso aviso-oro">Completá los renglones vacíos (o sacalos con ✕).</div>`;
   // Cada renglón, por quiniela
@@ -4394,15 +4424,16 @@ function qPintarResultado() {
     if (!L.ok) { if (!L.vacio) h += `<div class="q-linea" id="q-res-${L.id}"><div class="q-linea-tit">Renglón ${L.i + 1} <small style="color:var(--red);">${esc(L.error)}</small></div></div>`; return; }
     h += `<div class="q-linea ${L.premioCent > 0 ? 'premio' : ''}" id="q-res-${L.id}"><div class="q-linea-tit">${esc(L.jugada)} <small>· ${fmtPesos(L.cent / 100)} · paga ${qVeces(L.pago)} por cada $1</small></div>`;
     // Las quinielas con premio, una por una; las demás, juntas en un renglón
-    const resto = { nada: [], espera: [], 'no-controla': [], 'sin-sorteo': [] };
+    const resto = { nada: [], hastaAhora: [], falta: [], 'sin-sorteo': [] };
     L.porQ.forEach(q => {
-      if (q.estado !== 'premio') { resto[q.estado].push(q); return; }
+      if (q.estado !== 'premio') { resto[q.estado === 'nada' && q.faltan.length ? 'hastaAhora' : q.estado].push(q); return; }
       h += `<div class="q-res" data-p="${q.p}"><span>${esc(qNombreProv(q.p))}</span><span><b>${q.salidas.map(sal => sal.map(x => `${esc(x.numero)} (${qPuesto(x.pos)})`).join(' y ')).join(' · ')}</b>${q.veces > 1 ? ` <span class="gris">(${q.veces} veces)</span>` : ''} <span class="imp">${fmtPesos(q.cent / 100)}</span></span></div>`;
     });
     const nombres = l => esc(qUnirY(l.map(q => qNombreProv(q.p))));
     if (resto.nada.length) h += `<div class="q-res q-res-nada"><span class="gris">Sin premio en ${nombres(resto.nada)}</span></div>`;
-    if (resto.espera.length) h += `<div class="q-res q-res-espera"><span class="falta">⏳ Falta controlar ${esc(qUnirY(resto.espera.map(q => qNombreProv(q.p) + (q.completa ? ' (ya está completa: espera a las otras)' : ` (${q.cargados} de ${q.n})`))))}</span></div>`;
-    if (resto['no-controla'].length) h += `<div class="q-res q-res-no"><span class="mal">🚫 No se puede controlar en ${nombres(resto['no-controla'])}: se cargan menos números que la ubicación jugada</span></div>`;
+    if (resto.hastaAhora.length) h += `<div class="q-res q-res-parcial"><span class="gris">Sin premio hasta ahora en ${nombres(resto.hastaAhora)}</span></div>`;
+    const faltaL = qFaltas([L]);
+    if (faltaL.length) h += `<div class="q-res q-res-falta"><span class="falta">⚠️ Falta: ${esc(qTextoFalta(faltaL))}</span></div>`;
     if (resto['sin-sorteo'].length) h += `<div class="q-res"><span class="mal">No hubo sorteo</span></div>`;
     h += '</div>';
   });
@@ -4410,6 +4441,7 @@ function qPintarResultado() {
     ? `<div class="q-total" id="q-total"><span>🏆 Premio del ticket</span><span class="imp">${fmtPesos(R.totalCent / 100)}</span></div>`
     : `<div class="q-total cero" id="q-total"><span>Sin premio</span><span class="imp">$ 0</span></div>`;
   else if (R.totalCent > 0) h += `<div class="q-total parcial" id="q-total"><span>Premio hasta ahora (falta controlar una parte)</span><span class="imp">${fmtPesos(R.totalCent / 100)}</span></div>`;
+  else if (R.algo && !R.errores && !R.vacios) h += `<div class="q-total parcial" id="q-total"><span>Sin premio hasta ahora (falta controlar una parte): <b>guardá el ticket</b></span></div>`;
   if (qAviso()) h += `<div class="ayuda" style="margin-top:10px;">⚠️ ${esc(qAviso())}</div>`;
   cont.innerHTML = h;
 }
@@ -4423,8 +4455,7 @@ function qDatosImagen() {
   if (!R.nQ) faltan.push('marcá en qué quinielas se jugó');
   if (R.est.sinSorteo) faltan.push(`ese día no hubo sorteo de la ${qNombreSorteo(Q.sorteo)}`);
   if (R.errores || R.vacios) faltan.push('hay renglones sin completar o mal escritos');
-  if (R.lineas.some(L => L.ok && L.porQ.some(q => q.estado === 'espera'))) faltan.push('todavía faltan números del sorteo');
-  if (R.lineas.some(L => L.ok && L.porQ.some(q => q.estado === 'no-controla'))) faltan.push('hay jugadas que no se pueden controlar (juegan más ubicaciones de las que se cargan)');
+  if (R.nQ && !R.est.sinSorteo && !R.algo && R.lineas.some(L => L.ok)) faltan.push('todavía no hay ningún número cargado de lo que juega el ticket');
   const premios = [];
   R.lineas.forEach(L => {
     if (!L.ok) return;
@@ -4438,7 +4469,7 @@ function qDatosImagen() {
     gana: (L.porQ || []).some(q => q.estado === 'premio') }));
   const ticket = { quinielas: R.quinielas, renglones, totalCent: renglones.reduce((a, r) => a + r.cent, 0) };
   return { faltan, D: { juego: 'quiniela', fecha: Q.fecha, sorteo: Q.sorteo, numero: Q.dia.numero[Q.sorteo] || '', premios,
-    totalCent: premios.reduce((a, x) => a + x.cent, 0), ticket } };
+    totalCent: premios.reduce((a, x) => a + x.cent, 0), ticket, faltas: R.faltas } };
 }
 // Para diseñar sin un ticket cargado
 function qEjemplo() {
@@ -4619,8 +4650,10 @@ function componerQuiniela(ctx, D, dis, pintar) {
 
   // Total (con premio, si está tildado "Mostrar el total"; sin premio, siempre)
   const con = D.premios.length > 0;
-  const etTxt = con ? T('q_total').trim() : '';
-  const valTxt = con ? fmtPesos(D.totalCent / 100) : T('q_sin_premio').trim();
+  // Si falta controlar algo, lo dice siempre: con esos textos vacíos en el diseño, van los de fábrica
+  const falta = !!(D.faltas && D.faltas.length), fijo = k => T(k).trim() || TEXTOS_IMG.find(x => x[0] === k)[2];
+  const etTxt = con ? (falta && T('q_total').trim() ? fijo('q_total_parcial') : T('q_total').trim()) : '';
+  const valTxt = con ? fmtPesos(D.totalCent / 100) : falta ? fijo('q_sin_premio_parcial') : T('q_sin_premio').trim();
   if ((con && dis.opciones.mostrar_total) || (!con && valTxt)) {
     y += con ? 10 : 0;
     const pX = 26, pY = 18, inn = CW - 2 * pX - 4;
@@ -4652,6 +4685,14 @@ function componerQuiniela(ctx, D, dis, pintar) {
       }
     }
     y += h;
+  }
+
+  // Lo que falta controlar
+  if (falta) {
+    y += 24;
+    const pf = P('q_falta'), que = qTextoFalta(D.faltas, dis), plantilla = fijo('q_falta');
+    const txt = /\[FALTA\]/i.test(plantilla) ? plantilla.replace(/\[FALTA\]/gi, () => que) : `${plantilla} ${que}`;
+    partirTexto(ctx, '⚠️ ' + txt, fuenteDe(pf, pf.tam), pf.ls, CW).forEach(l => { const r = medir('q_falta', l, CW); poner(r, M, CW, y); y += r.alto; });
   }
 
   // Aviso al pie
