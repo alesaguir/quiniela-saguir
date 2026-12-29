@@ -620,7 +620,7 @@ async function login() {
 
     // 2. Obtener rol y permiso de reportes
     const rolRes = await fetchConRenovacion(
-      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${data.user.id}&select=nombre,rol,activo,puede_hacer_reportes`,
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${data.user.id}&select=*`,
       { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${data.access_token}` } }
     );
     const rolData = await rolRes.json();
@@ -632,6 +632,8 @@ async function login() {
 
     const esSuperadmin = rolData[0].rol === 'superadmin';
     const tienePermiso = rolData[0].puede_hacer_reportes === true;
+    // El diseño de la imagen: el Superadmin y los que tienen el permiso "Reportes: diseño"
+    const puedeDisenar = esSuperadmin || (rolData[0].rol === 'admin' && rolData[0].puede_disenar_reportes === true);
 
     if (!esSuperadmin && !tienePermiso) {
       mostrarErrorLogin('Tu usuario no tiene permiso para acceder a Reportes.');
@@ -647,6 +649,7 @@ async function login() {
       nombre: rolData[0].nombre,
       rol: rolData[0].rol,
       esSuperadmin: esSuperadmin,
+      puedeDisenar: puedeDisenar,
       email: email,
       token: data.access_token,
       refreshToken: data.refresh_token
@@ -666,9 +669,14 @@ async function login() {
       setTabReportes('carga', document.querySelector('#tabs-reportes .tab'));
     }
 
+    pintarPermisoDiseno();
+    // Si antes estuvo el Superadmin en esta misma página, lo suyo no queda a la vista
+    if (!esSuperadmin) {
+      ['tab-config-juegos', 'btn-nueva-subagencia'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+      if (document.getElementById('panel-juegos').style.display !== 'none') setTabReportes('carga', document.querySelector('#tabs-reportes .tab'));
+    }
     if (esSuperadmin) {
       document.getElementById('tab-config-juegos').style.display = 'block';
-      document.getElementById('tab-diseno-imagen').style.display = 'block';
       document.getElementById('btn-nueva-subagencia').style.display = 'inline-flex';
       cargarJuegosConfig();
     }
@@ -676,7 +684,7 @@ async function login() {
     // cargarImagenConfig() no tiene nada que ver con las subagencias — antes su "await" frenaba
     // que initCarga() (que trae las pestañas de subagencia) ni siquiera arrancara hasta que
     // terminara. Ahora las tres corren al mismo tiempo, sin esperarse entre sí.
-    cargarImagenConfig().then(() => { if (esSuperadmin) cargarDisenoImagenForm(); });
+    cargarImagenConfig().then(() => { if (puedeDisenar) cargarDisenoImagenForm(); });
     cargarAjustesGenerales().then(() => { if (esSuperadmin) cargarFormAjustesGenerales(); mostrarAtajoEnBoton(); });
     initCarga();
     cargarSubagenciasContactos();
@@ -2552,8 +2560,26 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
 
 // Dibuja el reporte de una subagencia en un canvas — mismo canvas se usa para la imagen individual y para cada página del PDF combinado
 // =====================
-// DISEÑO DE IMAGEN (config global, editable solo por superadmin)
+// DISEÑO DE IMAGEN (igual para todos; lo cambian el Superadmin y los que tienen el permiso "Reportes: diseño")
 // =====================
+function pintarPermisoDiseno() {
+  const si = !!(usuarioActual && usuarioActual.puedeDisenar);
+  document.getElementById('tab-diseno-imagen').style.display = si ? 'block' : 'none';
+  if (!si) {
+    document.getElementById('preview-diseno-wrap').innerHTML = '';
+    if (document.getElementById('panel-diseno').style.display !== 'none') setTabReportes('carga', document.querySelector('#tabs-reportes .tab'));
+  }
+}
+async function anotarDiseno() {
+  try {
+    const dispositivo = `${navigator.platform} — ${navigator.userAgent.split('(')[1]?.split(')')[0] || 'Desconocido'}`.substring(0, 100);
+    await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/actividad_log`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+      body: JSON.stringify([{ usuario: usuarioActual.nombre, accion: 'Reportes', detalle: 'Cambió el diseño de la imagen del reporte', dispositivo }])
+    });
+  } catch (e) { console.error('No se pudo registrar actividad', e); }
+}
 let imagenConfigCache = {
   color_fondo: '#12151A', color_texto: '#E9E7E1', color_texto_secundario: '#8B93A3',
   color_acento: '#f0b429', color_negativo: '#e15353', fuente: 'sans-serif',
@@ -2607,21 +2633,24 @@ function leerFormDiseno() {
 }
 
 async function guardarDisenoImagen() {
+  if (!usuarioActual || !usuarioActual.puedeDisenar) return;
   const payload = leerFormDiseno();
   try {
     const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/imagen_config?id=eq.true`, {
       method: 'PATCH',
       headers: {
         'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`,
-        'Content-Type': 'application/json', 'Prefer': 'return=minimal'
+        'Content-Type': 'application/json', 'Prefer': 'return=representation'
       },
       body: JSON.stringify(payload)
     });
-    if (res.ok) {
+    const filas = res.ok ? await res.json().catch(() => []) : [];
+    if (filas.length) {
       imagenConfigCache = { ...imagenConfigCache, ...payload };
       showToast('✅ Diseño guardado', 'ok');
+      anotarDiseno();
     } else {
-      showToast('Error al guardar el diseño', 'err');
+      showToast(res.ok || res.status === 403 ? 'No se guardó: tu usuario no tiene permiso para cambiar el diseño' : 'Error al guardar el diseño', 'err');
     }
   } catch(e) { console.error(e); showToast('Error de conexión', 'err'); }
 }
@@ -3070,9 +3099,11 @@ async function borrarTodosLosReportesDelDia() {
 // Lo de esta página para "Permisos al día" (más abajo)
 const VIGIA = {
   pagina: 'Reportes',
-  columnas: 'activo,rol,puede_hacer_reportes',
-  ahora: r => ({ entra: r.rol === 'superadmin' || r.puede_hacer_reportes === true, rol: r.rol }),
-  antes: () => ({ rol: usuarioActual.rol })
+  columnas: 'activo,rol,puede_hacer_reportes,puede_disenar_reportes',
+  ahora: r => ({ entra: r.rol === 'superadmin' || r.puede_hacer_reportes === true, disenar: r.rol === 'superadmin' || (r.rol === 'admin' && r.puede_disenar_reportes === true), rol: r.rol }),
+  antes: () => ({ disenar: !!usuarioActual.puedeDisenar, rol: usuarioActual.rol }),
+  // Se lo dieron con la página abierta: aparece la pestaña
+  alDia: r => { if (VIGIA.ahora(r).disenar && !usuarioActual.puedeDisenar) { usuarioActual.puedeDisenar = true; cargarDisenoImagenForm(); pintarPermisoDiseno(); } }
 };
 // =====================
 // PERMISOS AL DÍA — Cada minuto (solo con la página a la vista; si no, apenas se vuelve a ella) se revisa
