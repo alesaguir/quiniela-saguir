@@ -215,7 +215,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             <div class="g g3">
               <label><span class="form-label">N° de sorteo</span><input class="form-input num" data-k="numero" data-t="ent" inputmode="numeric" maxlength="7"></label>
               <label><span class="form-label">Realizado</span><input class="form-input" type="date" data-k="fecha"></label>
-              <label><span class="form-label">Caduca</span><input class="form-input" type="date" data-k="caduca"></label>
+              <label data-m="caduca"><span class="form-label">Caduca</span><input class="form-input" type="date" data-k="caduca"></label>
             </div>
           </div></div>
           <div class="card"><div class="card-header"><div class="card-title">🎱 Telekino <small>los 15 números, como en el oficial</small></div>
@@ -226,8 +226,8 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             <div id="cats"></div>
             <div class="nota" id="nota-cats">Si está vacante, poné <b>0</b> ganadores: sale "VACANTE".</div>
             <label style="display:block;margin-top:12px;"><span class="form-label">Aclaración debajo de los premios (si la hay)</span><input class="form-input" data-k="acl" data-t="may" maxlength="120" placeholder="Ej: PREMIO DE 15 ACIERTOS - VENDIDO EN CHACO"></label>
-            <div class="sub">Total a pagar (Ley 20.630)</div>
-            <div class="g g2">
+            <div class="sub" data-m="pagar">Total a pagar (Ley 20.630)</div>
+            <div class="g g2" data-m="pagar">
               <label><span class="form-label">13 aciertos ($)</span><input class="form-input num" data-k="pag13" data-t="plata" inputmode="decimal" maxlength="22"></label>
               <label><span class="form-label">12 aciertos ($)</span><input class="form-input num" data-k="pag12" data-t="plata" inputmode="decimal" maxlength="22"></label>
             </div>
@@ -248,24 +248,24 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
             <div id="cartones"></div>
             <button class="btn btn-ghost btn-chico" id="btn-carton" onclick="agregarCarton()">➕ Otro cartón</button>
           </div></div>
-          <div class="card"><div class="card-header"><div class="card-title">🧮 Totales <small>sirven para controlar lo cargado</small></div></div><div class="card-body">
+          <div class="card" data-m="totG totP"><div class="card-header"><div class="card-title">🧮 Totales <small>sirven para controlar lo cargado</small></div></div><div class="card-body">
             <div class="g g2">
-              <label><span class="form-label">Total de ganadores</span><input class="form-input num" data-k="totG" data-t="ent" inputmode="numeric" maxlength="11"></label>
-              <label><span class="form-label">Total en premios ($)</span><input class="form-input num" data-k="totP" data-t="plata" inputmode="decimal" maxlength="22"></label>
+              <label data-m="totG"><span class="form-label">Total de ganadores</span><input class="form-input num" data-k="totG" data-t="ent" inputmode="numeric" maxlength="11"></label>
+              <label data-m="totP"><span class="form-label">Total en premios ($)</span><input class="form-input num" data-k="totP" data-t="plata" inputmode="decimal" maxlength="22"></label>
             </div>
           </div></div>
-          <div class="card"><div class="card-header"><div class="card-title">📅 Próximo sorteo</div></div><div class="card-body">
+          <div class="card" data-m="proximo"><div class="card-header"><div class="card-title">📅 Próximo sorteo</div></div><div class="card-body">
             <div class="g g3">
               <label><span class="form-label">N° de sorteo</span><input class="form-input num" data-k="pn" data-t="ent" inputmode="numeric" maxlength="7"></label>
               <label><span class="form-label">Fecha</span><input class="form-input" type="date" data-k="pf"></label>
-              <label><span class="form-label">Color de cartón</span><input class="form-input" data-k="pc" data-t="may" maxlength="30" list="colores"></label>
+              <label data-m="color"><span class="form-label">Color de cartón</span><input class="form-input" data-k="pc" data-t="may" maxlength="30" list="colores"></label>
             </div>
             <div class="g g2" style="margin-top:12px;">
-              <label><span class="form-label">Pozo a los 15 aciertos (en millones)</span><input class="form-input num" data-k="pozo" data-t="mill" inputmode="decimal" maxlength="20" placeholder="1.000"></label>
-              <label><span class="form-label">Total estimado en premios (en millones)</span><input class="form-input num" data-k="ptot" data-t="mill" inputmode="decimal" maxlength="20" placeholder="1.300"></label>
+              <label data-m="pozo"><span class="form-label">Pozo a los 15 aciertos (en millones)</span><input class="form-input num" data-k="pozo" data-t="mill" inputmode="decimal" maxlength="20" placeholder="1.000"></label>
+              <label data-m="ptot"><span class="form-label">Total estimado en premios (en millones)</span><input class="form-input num" data-k="ptot" data-t="mill" inputmode="decimal" maxlength="20" placeholder="1.300"></label>
             </div>
-            <label style="display:block;margin-top:12px;"><span class="form-label">Otros premios del pozo (uno por renglón)</span><textarea class="form-input" data-k="extras" data-t="lineas" maxlength="900" placeholder="UN VIAJE A EUROPA&#10;UN CRUCERO"></textarea></label>
-            <button class="btn btn-ghost btn-chico" id="btn-traer" style="margin-top:8px;" onclick="traerExtras()">↩ Traer los del sorteo anterior</button>
+            <label data-m="extras" style="display:block;margin-top:12px;"><span class="form-label">Otros premios del pozo (uno por renglón)</span><textarea class="form-input" data-k="extras" data-t="lineas" maxlength="900" placeholder="UN VIAJE A EUROPA&#10;UN CRUCERO"></textarea></label>
+            <button class="btn btn-ghost btn-chico" data-m="extras" id="btn-traer" style="margin-top:8px;" onclick="traerExtras()">↩ Traer los del sorteo anterior</button>
           </div></div>
         </div>
         <div class="col-der">
@@ -285,7 +285,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
         </div>
       </div>
       <div class="card" id="card-diseno">
-        <div class="card-header plegable" onclick="plegarDiseno()"><div class="card-title">🎨 Diseño del extracto <small>textos, letra, tamaños y márgenes (queda igual para todos)</small></div><span id="dis-flecha">▸</span></div>
+        <div class="card-header plegable" onclick="plegarDiseno()"><div class="card-title">🎨 Diseño del extracto <small>textos, letra, tamaños, márgenes y qué datos salen (queda igual para todos)</small></div><span id="dis-flecha">▸</span></div>
         <div class="card-body" id="dis-cuerpo" style="display:none;"></div>
       </div>
       <datalist id="provincias"></datalist>
@@ -453,7 +453,8 @@ function fueraDeLugar(lista) {
   return v.filter((o, i) => !fijos.has(i)).map(o => o.i);
 }
 const enLista = l => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1]);
-function revisar(D, previo, descuento) {
+// ve(k): ¿ese dato se carga? (los que se destildan en el diseño no se piden ni se revisan)
+function revisar(D, previo, descuento, ve = () => true) {
   const campos = {}, frena = [], avisa = [], ordenar = { tk: false, rk: false };
   const roja = k => { campos[k] = 'rojo'; }, oro = k => { if (!campos[k]) campos[k] = 'oro'; };
   // --- El sorteo ---
@@ -481,32 +482,35 @@ function revisar(D, previo, descuento) {
   // --- Lo que falta o no se entiende ---
   const falta = [], raro = [];
   const ver = (k, v, nombre) => { if (v === '') { oro(k); falta.push(nombre); } else if (v === null) { roja(k); raro.push(nombre); } };
-  if (!D.caduca) { oro('caduca'); falta.push('la caducidad'); }
+  if (ve('caduca') && !D.caduca) { oro('caduca'); falta.push('la caducidad'); }
   D.cats.forEach((c, i) => { ver(`cats.${i}.g`, c.g, `los ganadores de ${c.a} aciertos`); ver(`cats.${i}.p`, c.p, `el premio de ${c.a} aciertos`); });
-  ver('pag13', D.pag13, 'el total a pagar de 13 aciertos'); ver('pag12', D.pag12, 'el total a pagar de 12 aciertos');
+  if (ve('pagar')) { ver('pag13', D.pag13, 'el total a pagar de 13 aciertos'); ver('pag12', D.pag12, 'el total a pagar de 12 aciertos'); }
   ver('rkG', D.rkG, 'los ganadores del Rekino'); ver('rkP', D.rkP, 'el premio del Rekino'); ver('cartP', D.cartP, 'el premio de los cartones');
   const cart = D.cart.map((c, i) => ({ ...c, i })).filter(c => c.n !== '' || c.v);
   if (!cart.length) { oro('cart.0.n'); falta.push('los cartones ganadores'); }
   cart.forEach(c => { ver(`cart.${c.i}.n`, c.n, `el número del cartón ${c.i + 1}`); if (!c.v) { oro(`cart.${c.i}.v`); falta.push(`dónde se vendió el cartón ${c.i + 1}`); } });
-  ver('totG', D.totG, 'el total de ganadores'); ver('totP', D.totP, 'el total en premios'); ver('pn', D.pn, 'el número del próximo sorteo');
-  if (!D.pf) { oro('pf'); falta.push('la fecha del próximo sorteo'); }
-  if (!D.pc) { oro('pc'); falta.push('el color del cartón'); }
-  ver('pozo', D.pozo, 'el pozo a los 15 aciertos'); ver('ptot', D.ptot, 'el total estimado en premios');
+  if (ve('totG')) ver('totG', D.totG, 'el total de ganadores');
+  if (ve('totP')) ver('totP', D.totP, 'el total en premios');
+  if (ve('proximo')) ver('pn', D.pn, 'el número del próximo sorteo');
+  if (ve('proximo') && !D.pf) { oro('pf'); falta.push('la fecha del próximo sorteo'); }
+  if (ve('color') && !D.pc) { oro('pc'); falta.push('el color del cartón'); }
+  if (ve('pozo')) ver('pozo', D.pozo, 'el pozo a los 15 aciertos');
+  if (ve('ptot')) ver('ptot', D.ptot, 'el total estimado en premios');
   if (raro.length) avisa.push(`No se entiende: ${enLista(raro)}`);
   if (falta.length) avisa.push(falta.length > 6 ? `Faltan ${falta.length} datos (están marcados en amarillo)` : `Falta ${enLista(falta)}`);
   const n = v => typeof v === 'number';
   // --- Fechas (Excel: la caducidad, después del sorteo; el próximo, después del sorteo y antes de la caducidad) ---
   if (D.fecha && diaDe(D.fecha) !== 'domingo') { oro('fecha'); avisa.push(`El ${ddmmaaaa(D.fecha)} es ${diaDe(D.fecha)}: el Telekino se sortea los domingos`); }
-  if (D.fecha && D.caduca) {
+  if (ve('caduca') && D.fecha && D.caduca) {
     if (D.caduca <= D.fecha) { roja('caduca'); avisa.push('La caducidad tiene que ser después del sorteo'); }
     else if (diasEntre(D.fecha, D.caduca) > 60) { oro('caduca'); avisa.push(`La caducidad es ${diasEntre(D.fecha, D.caduca)} días después del sorteo: fijate si está bien`); }
   }
-  if (D.pf) {
+  if (ve('proximo') && D.pf) {
     if (D.fecha && D.pf <= D.fecha) { roja('pf'); avisa.push(D.pf === D.fecha ? 'El próximo sorteo tiene la misma fecha que este' : 'El próximo sorteo tiene una fecha anterior a este'); }
-    else if (D.caduca && D.pf >= D.caduca) { roja('pf'); avisa.push(D.pf === D.caduca ? 'El próximo sorteo tiene la misma fecha que la caducidad' : 'El próximo sorteo tiene una fecha posterior a la caducidad'); }
+    else if (ve('caduca') && D.caduca && D.pf >= D.caduca) { roja('pf'); avisa.push(D.pf === D.caduca ? 'El próximo sorteo tiene la misma fecha que la caducidad' : 'El próximo sorteo tiene una fecha posterior a la caducidad'); }
     else if (diaDe(D.pf) !== 'domingo') { oro('pf'); avisa.push(`El próximo sorteo (${ddmmaaaa(D.pf)}) cae ${diaDe(D.pf)}: el Telekino se sortea los domingos`); }
   }
-  if (n(D.numero) && n(D.pn) && D.pn !== D.numero + 1) { oro('pn'); avisa.push(`El próximo sorteo tendría que ser el N° ${miles(D.numero + 1)}`); }
+  if (ve('proximo') && n(D.numero) && n(D.pn) && D.pn !== D.numero + 1) { oro('pn'); avisa.push(`El próximo sorteo tendría que ser el N° ${miles(D.numero + 1)}`); }
   // --- Premios: cada categoría paga más que la de abajo, y no hay dos iguales (Excel) ---
   D.cats.forEach((c, i) => {
     const s = D.cats[i + 1]; if (!n(c.p)) return;
@@ -529,20 +533,20 @@ function revisar(D, previo, descuento) {
   // --- Totales: la suma de ganadores, y ganadores × premio, tienen que dar lo del extracto ---
   const partes = D.cats.map(c => [c.g, c.p]).concat([[D.rkG, D.rkP]]);
   let cierra = 0;
-  if (n(D.totG) && partes.every(x => n(x[0]))) {
+  if (ve('totG') && n(D.totG) && partes.every(x => n(x[0]))) {
     const s = partes.reduce((t, x) => t + x[0], 0);
     if (s !== D.totG) { oro('totG'); avisa.push(`Total de ganadores: el extracto dice ${miles(D.totG)} y la suma da ${miles(s)}. Revisá los ganadores`); } else cierra++;
   }
-  if (n(D.totP) && partes.every(x => n(x[0]) && n(x[1]))) {
+  if (ve('totP') && n(D.totP) && partes.every(x => n(x[0]) && n(x[1]))) {
     const s = partes.reduce((t, x) => t + x[0] * x[1], 0);
     if (s !== D.totP) { oro('totP'); avisa.push(`Total en premios: el extracto dice $ ${textoPlata(D.totP)} y la cuenta da $ ${textoPlata(s)} (diferencia $ ${textoPlata(Math.abs(s - D.totP))}). Revisá los ganadores y los premios`); } else cierra++;
   }
   // --- El total a pagar: el premio menos el descuento (el oficial calcula con centavos que no se ven: hasta $ 1 de diferencia) ---
-  [[13, 'pag13'], [12, 'pag12']].forEach(([a, k]) => { const c = D.cats.find(x => x.a === a); if (!c || !n(c.p) || !n(D[k]) || !(descuento > 0)) return;
+  if (ve('pagar')) [[13, 'pag13'], [12, 'pag12']].forEach(([a, k]) => { const c = D.cats.find(x => x.a === a); if (!c || !n(c.p) || !n(D[k]) || !(descuento > 0)) return;
     const neto = Math.round(c.p * (100 - descuento) / 100);
     if (Math.abs(neto - D[k]) > 100) { oro(k); avisa.push(`Total a pagar de ${a} aciertos: con el ${String(descuento).replace('.', ',')}% de descuento serían $ ${textoPlata(neto, true)}`); } });
-  if (n(D.pozo) && n(D.ptot) && D.ptot < D.pozo) { oro('ptot'); avisa.push('El total estimado en premios es menor que el pozo a los 15 aciertos'); }
-  return { campos, frena, avisa, ordenar, cierra: cierra === 2, noSeEntiende: raro.length > 0 };
+  if (ve('pozo') && ve('ptot') && n(D.pozo) && n(D.ptot) && D.ptot < D.pozo) { oro('ptot'); avisa.push('El total estimado en premios es menor que el pozo a los 15 aciertos'); }
+  return { campos, frena, avisa, ordenar, cierra: cierra > 0 && cierra === (ve('totG') ? 1 : 0) + (ve('totP') ? 1 : 0), noSeEntiende: raro.length > 0 };
 }
 
 // =====================
@@ -581,7 +585,12 @@ const TEXTOS = [
   ['pozo', 'Pozo del próximo', 'Pozo 15 aciertos'], ['prox_total', 'Total estimado del próximo', 'Total en premios'], ['millones', 'Después del pozo', 'MILLONES'],
   ['leyenda', 'Leyenda de abajo', '*En caso de divergencia entre los resultados aquí expuestos y el extracto oficial, este último será tenido en cuenta como válido.*', 3]
 ];
-const MOSTRAR = [['pagar', 'Total a pagar de 13 y 12 aciertos'], ['cartones', 'Cartones ganadores'], ['totales', 'Total de ganadores y en premios'], ['proximo', 'Próximo sorteo'], ['extras', 'Otros premios del próximo'], ['leyenda', 'Leyenda de abajo']];
+// Qué datos salen. Lo destildado tampoco se carga (salvo los cartones, que los usa el Control). [clave, nombre, ¿depende del próximo sorteo?]
+const MOSTRAR = [['caduca', 'Caducidad'], ['pagar', 'Total a pagar de 13 y 12 aciertos (Ley 20.630)'], ['cartones', 'Cartones ganadores (se siguen cargando igual: los usa el Control)'],
+  ['totG', 'Total de ganadores'], ['totP', 'Total en premios del sorteo'], ['proximo', 'Próximo sorteo (todo)'],
+  ['color', 'Color del cartón', true], ['pozo', 'Pozo a los 15 aciertos', true], ['extras', 'Otros premios del pozo', true], ['ptot', 'Total en premios del próximo', true], ['leyenda', 'Leyenda de abajo']];
+// ¿Sale (y se carga) ese dato con este diseño?
+const saleDato = (dis, k) => dis.mostrar[k] && (dis.mostrar.proximo || !MOSTRAR.find(m => m[0] === k)[2]);
 const MEDIDAS = [['superior', 'Margen de arriba (para abrochar)', 10, 5, 40], ['lateral', 'Márgenes de los costados', 5, 0, 30], ['inferior', 'Margen de abajo', 5, 0, 30], ['separacion', 'Entre un extracto y otro', 4, 0, 30]];
 function disenoOriginal() {
   const d = { letra: 'calibri', partes: {}, textos: {}, mostrar: {}, medidas: {}, descuento: 27.9 };
@@ -599,6 +608,8 @@ function limpiarDiseno(x) {
       color: /^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color.toLowerCase() : p.color, alinear: ['left', 'center', 'right'].includes(o.alinear) ? o.alinear : p.alinear }; });
   TEXTOS.forEach(([k]) => { if (x.textos && typeof x.textos[k] === 'string') d.textos[k] = x.textos[k].slice(0, 400); });
   MOSTRAR.forEach(([k]) => { if (x.mostrar && typeof x.mostrar[k] === 'boolean') d.mostrar[k] = x.mostrar[k]; });
+  // Un diseño guardado antes de separar los totales: valía una sola casilla para los dos
+  if (x.mostrar && x.mostrar.totales === false) ['totG', 'totP'].forEach(k => { if (!(k in x.mostrar)) d.mostrar[k] = false; });
   MEDIDAS.forEach(([k, , v, a, b]) => { if (x.medidas) d.medidas[k] = entre(x.medidas[k], a, b, v); });
   d.descuento = entre(x.descuento, 0, 100, d.descuento);
   return d;
@@ -617,7 +628,7 @@ function limpiarImpresion(x) {
 // EL DIBUJO: el extracto en HTML, igual en la vista previa y en la hoja
 // =====================
 function htmlExtracto(D, dis) {
-  const T = k => esc(dis.textos[k]), n = v => typeof v === 'number', M = dis.mostrar;
+  const T = k => esc(dis.textos[k]), n = v => typeof v === 'number', M = {}; MOSTRAR.forEach(([k]) => { M[k] = saleDato(dis, k); });
   const lineas = (t, p) => t.split('\n').map(x => `<div class="c p-${p}"><span>${x.trim() ? esc(x.trim()) : '&nbsp;'}</span></div>`).join('');
   const par = (a, b, pb = 'valores') => `<div class="l"><span class="p-nombres">${a}</span><span class="p-${pb}">${b}</span></div>`;
   const plata = (v, c) => (n(v) ? '$ ' + textoPlata(v, c) : ''), gan = v => (n(v) ? (v === 0 ? T('vacante') : miles(v)) : '');
@@ -628,20 +639,21 @@ function htmlExtracto(D, dis) {
   let h = dis.textos.titulo.trim() ? `<div class="c p-titulo"><span>${T('titulo')}</span></div>` : '';
   h += '<div class="caja">';
   if (dis.textos.encabezado.trim()) h += `<div>${lineas(dis.textos.encabezado.trim(), 'encabezado')}</div>`;
-  h += `<div class="s">${par(T('sorteo'), n(D.numero) ? miles(D.numero) : '')}${par(T('realizado'), ddmmaaaa(D.fecha))}${par(T('caduca'), ddmmaaaa(D.caduca))}</div>`;
+  h += `<div class="s">${par(T('sorteo'), n(D.numero) ? miles(D.numero) : '')}${par(T('realizado'), ddmmaaaa(D.fecha))}${M.caduca ? par(T('caduca'), ddmmaaaa(D.caduca)) : ''}</div>`;
   h += titulo(T('telekino')) + bolillas(D.tk);
   h += `<table class="s t"><tr class="p-columnas linea"><td>${T('categoria')}</td><td>${T('ganadores')}</td><td>${T('premio')}</td></tr>${D.cats.map(c => cat(c.a, c.g, c.p)).join('')}</table>${aclara(D.acl)}`;
   if (M.pagar && (n(D.pag13) || n(D.pag12))) h += titulo(T('pagar')) + `<div class="s">${n(D.pag13) ? par(T('aciertos').replace(/\[N\]/g, 13), plata(D.pag13, true)) : ''}${n(D.pag12) ? par(T('aciertos').replace(/\[N\]/g, 12), plata(D.pag12, true)) : ''}</div>`;
   h += titulo(T('rekino')) + bolillas(D.rk) + `<table class="s t">${cat(D.rkCat, D.rkG, D.rkP)}</table>${aclara(D.rkAcl)}`;
   const cart = D.cart.filter(c => n(c.n) || c.v);
   if (M.cartones && cart.length) h += titulo(T('cartones').replace(/\[PREMIO\]/g, () => plata(D.cartP)), 'columnas') + `<table class="s k p-cartones">${cart.map(c => `<tr><td>${n(c.n) ? textoCarton(c.n) : ''}</td><td>${esc(c.v)}</td></tr>`).join('')}</table>`;
-  if (M.totales && (n(D.totG) || n(D.totP))) h += `<div class="s">${par(T('tot_g'), n(D.totG) ? miles(D.totG) : '')}${par(T('tot_p'), plata(D.totP))}</div>`;
+  const totG = M.totG && (n(D.totG) || n(D.totP)), totP = M.totP && (n(D.totG) || n(D.totP));
+  if (totG || totP) h += `<div class="s">${totG ? par(T('tot_g'), n(D.totG) ? miles(D.totG) : '') : ''}${totP ? par(T('tot_p'), plata(D.totP)) : ''}</div>`;
   if (M.proximo) {
     const mill = v => (n(v) ? `$ ${textoMillones(v)} ${T('millones')}` : '');
     h += titulo(T('proximo').replace(/\[N\]/g, n(D.pn) ? miles(D.pn) : ''));
-    h += `<div class="s"><div class="l"><span class="p-nombres">${T('prox_fecha')} ${ddmmaaaa(D.pf)}</span><span class="p-proximo">${D.pc ? `${T('prox_color')} ${esc(D.pc)}` : ''}</span></div>${par(T('pozo'), mill(D.pozo), 'proximo')}`;
+    h += `<div class="s"><div class="l"><span class="p-nombres">${T('prox_fecha')} ${ddmmaaaa(D.pf)}</span><span class="p-proximo">${M.color && D.pc ? `${T('prox_color')} ${esc(D.pc)}` : ''}</span></div>${M.pozo ? par(T('pozo'), mill(D.pozo), 'proximo') : ''}`;
     if (M.extras && D.extras.length) h += `<div class="x p-extras">${D.extras.map(x => '+ ' + esc(x)).join(' ')}</div>`;
-    h += par(T('prox_total'), mill(D.ptot), 'proximo') + '</div>';
+    h += (M.ptot ? par(T('prox_total'), mill(D.ptot), 'proximo') : '') + '</div>';
   }
   h += '</div>';
   if (M.leyenda && dis.textos.leyenda.trim()) h += `<div class="x p-leyenda">${T('leyenda')}</div>`;
@@ -755,6 +767,7 @@ async function login() {
       rol: r.rol,
       agencia_id: r.agencia_id || '670-00',
       puede_usar_telekino: r.puede_usar_telekino === true,
+      puede_disenar: r.rol === 'superadmin' || (r.rol === 'admin' && r.puede_disenar_telekino === true),
       puede_ver_control: r.rol === 'superadmin' || r.puede_ver_control === true || r.puede_editar_control === true,
       email,
       token: data.access_token,
@@ -913,7 +926,7 @@ async function initApp() {
     T.descuento = desc ? (desc[0] ? Number(desc[0].ley) : 27.9) : null;   // null: todavía sin migracion_control_telekino.sql
     $('btn-ir-control').style.display = desc && usuarioActual.puede_ver_control ? '' : 'none';
     T.cargado = true; T.ultimaRevision = Date.now();
-    pintarImpresion();
+    pintarPermisoDiseno(); pintarImpresion();
     mostrarSolo('contenido');
     const b = leerBorrador();
     if (b) await abrirBorrador(b);
@@ -1112,7 +1125,7 @@ document.addEventListener('focusin', ev => { const el = ev.target; if (el.datase
 // Enter pasa al cuadro que sigue; en los números, también las flechas y Borrar
 document.addEventListener('keydown', ev => {
   const el = ev.target, k = el.dataset && el.dataset.k; if (!k) return;
-  const todos = Array.from(document.querySelectorAll('#contenido .cols [data-k]')), ir = d => { const o = todos[todos.indexOf(el) + d]; if (o) { ev.preventDefault(); o.focus(); } };
+  const todos = Array.from(document.querySelectorAll('#contenido .cols [data-k]')).filter(x => x.offsetParent !== null), ir = d => { const o = todos[todos.indexOf(el) + d]; if (o) { ev.preventDefault(); o.focus(); } };
   if (ev.key === 'Enter' && el.tagName !== 'TEXTAREA') ir(1);
   else if (el.dataset.t === 'bol') {
     if (ev.key === 'ArrowRight') ir(1); else if (ev.key === 'ArrowLeft') ir(-1);
@@ -1125,8 +1138,18 @@ document.addEventListener('keydown', ev => {
 // CADA CAMBIO: se revisa, se marca y se dibuja
 // =====================
 let relojVista = null;
+// Lo destildado en "Qué datos salen" desaparece de la carga. Lo que ya tenía escrito no se borra: vuelve al tildarlo
+let camposOcultos = null;
+function ocultarCampos() {
+  const clave = JSON.stringify(T.diseno.mostrar); if (clave === camposOcultos) return; camposOcultos = clave;
+  document.querySelectorAll('#contenido [data-m]').forEach(el => {
+    if (el.dataset.disp === undefined) el.dataset.disp = el.style.display;   // cómo se muestra cuando va
+    el.style.display = el.dataset.m.split(' ').some(k => saleDato(T.diseno, k)) ? el.dataset.disp : 'none';
+  });
+}
 function cambio(ya) {
-  T.D = leerForm(T.F); T.rev = revisar(T.D, T.previo, T.descuento === null ? T.diseno.descuento : T.descuento);
+  ocultarCampos();
+  T.D = leerForm(T.F); T.rev = revisar(T.D, T.previo, T.descuento === null ? T.diseno.descuento : T.descuento, k => k === 'cartones' || saleDato(T.diseno, k));
   document.querySelectorAll('#contenido [data-k]').forEach(i => { const c = T.rev.campos[i.dataset.k]; i.classList.toggle('rojo', c === 'rojo'); i.classList.toggle('oro', c === 'oro'); });
   ['tk', 'rk'].forEach(k => { $('ord-' + k).style.display = T.rev.ordenar[k] ? '' : 'none'; });
   const r = T.rev;
@@ -1239,6 +1262,7 @@ function pintarImpresion() {
 }
 let relojImp = null;
 function cambiarImpresion(k, v) {
+  if (k !== 'cant' && !(usuarioActual && usuarioActual.puede_disenar)) { pintarImpresion(); return; }
   T.impresion = limpiarImpresion({ ...T.impresion, [k]: v }); pintarVista();
   // Queda elegido para la próxima, en cualquier computadora
   clearTimeout(relojImp); relojImp = setTimeout(async () => { try { await guardarConfig({ impresion: T.impresion }); } catch (e) { console.error(e); } }, 1200);
@@ -1275,19 +1299,28 @@ async function abrirImpresion(doc, nombre) {
 // =====================
 // 🎨 EL DISEÑO
 // =====================
+// El diseño y el tipo de hoja, con el permiso "Telekino: diseño" (lo cuida también la base). La cantidad por hoja, cualquiera
+function pintarPermisoDiseno() {
+  const si = !!(usuarioActual && usuarioActual.puede_disenar);
+  $('card-diseno').style.display = si ? '' : 'none';
+  if (!si) { $('dis-cuerpo').style.display = 'none'; $('dis-cuerpo').innerHTML = ''; $('dis-flecha').textContent = '▸'; }
+  ['imp-hoja', 'imp-pos'].forEach(id => { $(id).disabled = !si; $(id).title = si ? '' : 'Lo cambian los que tienen el permiso de diseño'; });
+}
 function plegarDiseno() { const c = $('dis-cuerpo'), abrir = c.style.display === 'none'; c.style.display = abrir ? 'block' : 'none'; $('dis-flecha').textContent = abrir ? '▾' : '▸'; if (abrir) pintarDiseno(); }
 function pintarDiseno() {
+  if (!usuarioActual || !usuarioActual.puede_disenar) return;
   const d = T.diseno, letras = v => Object.entries(LETRAS).map(([k, [n]]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(n)}</option>`).join('');
   const num = (dato, v, a, b) => `<input class="form-input" type="number" step="any" min="${a}" max="${b}" data-d="${dato}" value="${v}">`;
   $('dis-cuerpo').innerHTML = `
-    <div class="g g3"><label><span class="form-label">Letra general</span><select class="form-input" data-d="letra">${letras(d.letra)}</select></label></div>
+    <div class="sub">Qué datos salen</div>
+    <div class="ayuda" style="margin-bottom:8px;">Lo que destildes desaparece del extracto y también de la carga. Lo que ya estaba cargado no se borra.</div>
+    <div id="dis-datos">${MOSTRAR.map(([k, n, h]) => `<label class="chk" style="display:flex;${h ? 'margin-left:26px;' : ''}"><input type="checkbox" data-d="mostrar.${k}" ${h ? 'data-hija="1"' : ''} ${d.mostrar[k] ? 'checked' : ''} ${h && !d.mostrar.proximo ? 'disabled' : ''}> ${esc(n)}</label>`).join('')}</div>
+    <div class="g g3" style="margin-top:18px;"><label><span class="form-label">Letra general</span><select class="form-input" data-d="letra">${letras(d.letra)}</select></label></div>
     <div class="ayuda" style="margin-top:8px;">El tamaño de la letra se ajusta solo para que entre en la hoja. Acá se cambia cuánto más grande o más chica es cada parte (100 = normal).</div>
     <div class="sub">Letra, tamaño y color de cada parte</div>
     ${PARTES.map(([k, n, , al]) => { const p = d.partes[k]; return `<div class="dis-fila"><span>${esc(n)}</span><select class="form-input" data-d="partes.${k}.letra"><option value="">La general</option>${letras(p.letra)}</select>${num(`partes.${k}.tam`, p.tam, 30, 300)}<label title="Negrita"><input type="checkbox" data-d="partes.${k}.negrita" ${p.negrita ? 'checked' : ''}> <b>N</b></label><input type="color" data-d="partes.${k}.color" value="${p.color}" title="Color">${al ? `<select class="form-input" data-d="partes.${k}.alinear"><option value="left" ${p.alinear === 'left' ? 'selected' : ''}>Izquierda</option><option value="center" ${p.alinear === 'center' ? 'selected' : ''}>Centro</option><option value="right" ${p.alinear === 'right' ? 'selected' : ''}>Derecha</option></select>` : '<span></span>'}</div>`; }).join('')}
     <div class="sub">Textos</div>
     <div class="g g3">${TEXTOS.map(([k, n, , alto]) => `<label ${alto ? 'style="grid-column:1/-1"' : ''}><span class="form-label">${esc(n)}</span>${alto ? `<textarea class="form-input" rows="${alto}" maxlength="400" data-d="textos.${k}">${esc(d.textos[k])}</textarea>` : `<input class="form-input" maxlength="80" data-d="textos.${k}" value="${esc(d.textos[k])}">`}</label>`).join('')}</div>
-    <div class="sub">Qué partes salen</div>
-    <div>${MOSTRAR.map(([k, n]) => `<label class="chk"><input type="checkbox" data-d="mostrar.${k}" ${d.mostrar[k] ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>
     <div class="sub">Márgenes de la hoja (en milímetros)</div>
     <div class="g g3">${MEDIDAS.map(([k, n, , a, b]) => `<label><span class="form-label">${esc(n)}</span>${num(`medidas.${k}`, d.medidas[k], a, b)}</label>`).join('')}
       ${T.descuento === null ? `<label><span class="form-label">Descuento, para controlar el total a pagar (%)</span>${num('descuento', d.descuento, 0, 100)}</label>` : ''}</div>
@@ -1302,9 +1335,10 @@ document.addEventListener('input', ev => {
   const r = k.split('.'), u = r.pop(), d = JSON.parse(JSON.stringify(T.diseno));
   r.reduce((o, x) => o[x], d)[u] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (el.value === '' ? NaN : Number(el.value)) : el.value;
   T.diseno = limpiarDiseno(d); pintarBotonesDiseno(); cambio();
+  if (k === 'mostrar.proximo') document.querySelectorAll('#dis-datos [data-hija]').forEach(x => { x.disabled = !T.diseno.mostrar.proximo; });
 });
 async function guardarDiseno() {
-  if (T.ocupado) return; T.ocupado = true; $('dis-guardar').disabled = true; const d = T.diseno, ses = T.sesion;
+  if (T.ocupado || !usuarioActual || !usuarioActual.puede_disenar) return; T.ocupado = true; $('dis-guardar').disabled = true; const d = T.diseno, ses = T.sesion;
   try { const f = await guardarConfig({ diseno: d }); if (ses !== T.sesion) return; if (!f || !f.length) { const e = new Error('x'); e.code = 'sin-filas'; throw e; } T.disenoGuardado = JSON.stringify(d); registrarActividad('Cambió el diseño del extracto'); showToast('✅ Diseño guardado'); }
   catch (e) { showToast('❌ No se pudo guardar el diseño: ' + textoError(e), 'err'); }
   finally { T.ocupado = false; pintarBotonesDiseno(); pintarEstado(); }
@@ -1347,9 +1381,10 @@ function dialogo({ titulo, texto, aceptar = 'Aceptar', peligro = false, solo = f
 // Lo de esta página para "Permisos al día" (más abajo)
 const VIGIA = {
   pagina: 'Telekino',
-  columnas: 'activo,rol,agencia_id,puede_usar_telekino',
-  ahora: r => ({ entra: r.rol === 'superadmin' || (r.rol === 'admin' && r.puede_usar_telekino === true), rol: r.rol, agencia: r.agencia_id || '670-00' }),
-  antes: () => ({ rol: usuarioActual.rol, agencia: usuarioActual.agencia_id })
+  columnas: 'activo,rol,agencia_id,puede_usar_telekino,puede_disenar_telekino',
+  ahora: r => ({ entra: r.rol === 'superadmin' || (r.rol === 'admin' && r.puede_usar_telekino === true), disenar: r.rol === 'superadmin' || (r.rol === 'admin' && r.puede_disenar_telekino === true), rol: r.rol, agencia: r.agencia_id || '670-00' }),
+  antes: () => ({ disenar: usuarioActual.puede_disenar, rol: usuarioActual.rol, agencia: usuarioActual.agencia_id }),
+  alDia: r => { if (VIGIA.ahora(r).disenar && !usuarioActual.puede_disenar) { usuarioActual.puede_disenar = true; pintarPermisoDiseno(); } }
 };
 // =====================
 // PERMISOS AL DÍA — Cada minuto (solo con la página a la vista; si no, apenas se vuelve a ella) se revisa
