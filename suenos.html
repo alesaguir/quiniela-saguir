@@ -144,8 +144,19 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .rv-item .ent-n{font-size:19px;}
   .rv-item .rv-cuerpo{flex:1;min-width:200px;font-size:14px;line-height:1.5;}
   .rv-opc{display:inline-flex;align-items:center;gap:2px;margin-right:12px;white-space:nowrap;}
-  .faltan{display:flex;flex-wrap:wrap;gap:5px;}
-  .faltan span{font-family:'Bebas Neue',sans-serif;font-size:17px;border:1px dashed rgba(230,57,70,.55);color:var(--red);border-radius:7px;padding:2px 7px 1px;}
+  .rv-item > .btn, .rv-item > .btn-txt{flex:none;}
+  .rv-lista{margin-bottom:8px;}
+  .rv-cab{display:flex;width:100%;align-items:center;gap:10px 14px;flex-wrap:wrap;background:transparent;border:0;color:var(--text);text-align:left;cursor:pointer;padding:12px 16px;font:500 13.5px 'DM Sans',sans-serif;}
+  .rv-cab:hover{background:rgba(255,255,255,.02);}
+  .rv-resumen{flex:1 1 200px;color:#b6bcc8;line-height:1.45;}
+  .rv-flecha{color:var(--muted);font-size:16px;}
+  .rv-rojo{color:var(--red);}
+  .rv-grupo{font-weight:700;font-size:15px;margin:20px 0 8px;padding-top:14px;border-top:1px solid var(--border);}
+  .rv-grupo small{color:var(--muted);font-weight:500;}
+  .rv-tit .btn-txt{margin-left:8px;font-weight:500;}
+  .rv-marcado{color:var(--muted);}
+  .btn-txt{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:6px 10px;cursor:pointer;font:500 12.5px 'DM Sans',sans-serif;}
+  .btn-txt:hover{border-color:var(--gold);}
 
   /* Ventanas */
   .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
@@ -470,6 +481,8 @@ async function logout() {
   S.listas = []; S.entradas = new Map(); S.versiones = new Map(); S.grupos = []; S.porNumero = new Map();
   S.listaSel = null; S.ocupado = false; S.pegar = null; S.subir = null; S.filtroLista = ''; S.verTodo = false; S.vista = 'buscar'; S.modo = 'contiene';
   S.borrador = { numero: '', texto: '' };
+  S.revisado = new Map(); S.faltaRevisado = false; S.revs = []; S.revAbierta = null; S.revMarcado = false; S.revTodo = new Set();
+  $('r-contenido').innerHTML = '';
   $('q').value = '';
   mostrarVista('buscar');
   $('login-wrap').style.display = 'flex';
@@ -508,8 +521,8 @@ async function api(ruta, { method = 'GET', body, prefer } = {}) {
   return data;
 }
 // Cambios: se pide que devuelva lo que cambió, para saber si de verdad se guardó
-async function apiCambiar(ruta, method, body) {
-  const filas = await api(ruta, { method, body, prefer: 'return=representation' });
+async function apiCambiar(ruta, method, body, prefer = '') {
+  const filas = await api(ruta, { method, body, prefer: prefer + 'return=representation' });
   if (!Array.isArray(filas) || filas.length === 0) {
     const err = new Error('No se guardó');
     err.code = 'sin-filas';
@@ -558,6 +571,12 @@ const S = {
   pegar: null,          // { texto } mientras se pega desde Google Sheets
   subir: null,          // { archivos: [{ archivo, nombre, texto, error }] } mientras se suben archivos
   borrador: { numero: '', texto: '' },   // lo escrito en "Agregar" (no se pierde si la lista se vuelve a dibujar)
+  revisado: new Map(),  // 🧐 Revisar (solo el Superadmin): lista_id → lo que ya se marcó (clave → huella)
+  faltaRevisado: false, // falta migracion_recordatorios.sql: no se puede marcar
+  revs: [],             // lo que hay para revisar en cada lista
+  revAbierta: null,     // la lista abierta en Revisar
+  revMarcado: false,    // ver también lo marcado
+  revTodo: new Set(),   // de qué tipos se pidió ver todo
   ocupado: false,
   ultimaSync: 0
 };
@@ -614,8 +633,12 @@ async function traerEntradas(ids) {
 // desde acá (lo cambiado ya está en la página: si nadie más las tocó, no se vuelven a traer).
 async function sincronizar(propias = {}) {
   const ses = S.sesion;
-  const listas = await api(`suenos_listas?agencia_id=eq.${agq()}&select=id,nombre,color,orden,version&order=orden.asc,id.asc`);
+  // (lo marcado en Revisar, solo para el Superadmin y no después de cada cambio propio)
+  const [listas, revisado] = await Promise.all([
+    api(`suenos_listas?agencia_id=eq.${agq()}&select=id,nombre,color,orden,version&order=orden.asc,id.asc`),
+    puedeEditar && !Object.keys(propias).length ? traerRevisado() : null]);
   if (ses !== S.sesion) return false;
+  if (revisado) { S.revisado = revisado.marcas; S.faltaRevisado = revisado.falta; }
   let copia = null;
   const nuevas = new Map(), faltan = [];
   for (const l of listas || []) {
@@ -1549,7 +1572,7 @@ async function pdfLista(id) {
 
 // =====================
 // 🧐 REVISAR (solo el Superadmin): repetidas, un número con varios significados, un significado con varios
-// números y los números que faltan (en las listas de 2 cifras)
+// números y los números que faltan (en las listas de 2 cifras). Un renglón por lista: se abre y se dibuja una sola.
 // =====================
 function revisarLista(l) {
   const es = S.entradas.get(l.id) || [];
@@ -1577,58 +1600,174 @@ function revisarLista(l) {
   }
   return { repetidas, numVarios, sigVarios, faltan, total: repetidas.length + numVarios.length + sigVarios.length + faltan.length };
 }
+// Lo que ya se miró: cada aviso tiene una clave (qué es) y una huella (cómo estaba). "Está bien" guarda las dos: si ese
+// renglón cambia, la huella ya no es la misma y vuelve a avisar. "Es normal en esta lista" guarda el tipo entero ("t|n").
+function huellaDe(t) {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+const TIPOS_REVISAR = { n: 'Un número con varios significados', s: 'Un significado con varios números', f: 'Números que faltan' };
+// Una lista, con lo que falta mirar ("pend") y lo que ya se marcó ("marc")
+function estadoRevisar(l) {
+  const r = revisarLista(l), marcas = S.revisado.get(l.id) || new Map();
+  const separar = (items, normal) => ({ normal, pend: normal ? [] : items.filter(x => marcas.get(x.clave) !== x.huella), marc: normal ? items : items.filter(x => marcas.get(x.clave) === x.huella) });
+  const rep = separar(r.repetidas.map(g => ({ g, clave: `r|${g[0].numero}|${normalizar(g[0].significado)}`, huella: huellaDe(String(g.length)) })), false);
+  const n = separar(r.numVarios.map(g => ({ g, clave: `n|${g.numero}`, huella: huellaDe(g.entradas.map(e => normalizar(e.significado)).sort().join('|')) })), marcas.has('t|n'));
+  const s = separar(r.sigVarios.map(g => ({ g, clave: `s|${normalizar(g[0].significado)}`, huella: huellaDe(g.map(e => e.numero).join('|')) })), marcas.has('t|s'));
+  const f = separar(r.faltan.length ? [{ g: r.faltan, clave: 'f', huella: huellaDe(r.faltan.join('|')) }] : [], marcas.has('t|f'));
+  const total = rep.pend.length + n.pend.length + s.pend.length + f.pend.length;
+  const marcados = rep.marc.length + [n, s, f].reduce((c, x) => c + (x.normal ? (x.marc.length ? 1 : 0) : x.marc.length), 0);
+  return { l, rep, n, s, f, total, marcados };
+}
 function pintarCuentaRevisar() {
   const b = $('pestana-revisar');
-  if (!puedeEditar) { b.style.display = 'none'; return; }
+  if (!puedeEditar) { b.style.display = 'none'; S.revs = []; return; }
   b.style.display = '';
-  const n = S.listas.reduce((s, l) => s + revisarLista(l).total, 0);
+  S.revs = S.listas.map(estadoRevisar);
+  const n = S.revs.reduce((s, x) => s + x.total, 0);
   b.innerHTML = `🧐 Revisar${n ? `<span class="cuenta">${n}</span>` : ''}`;
+}
+// "07, 12 y del 15 al 99"
+function rangos(nums) {
+  const t = [];
+  for (let i = 0; i < nums.length; i++) {
+    let j = i;
+    while (j + 1 < nums.length && Number(nums[j + 1]) === Number(nums[j]) + 1) j++;
+    if (j - i >= 2) { t.push(`del ${nums[i]} al ${nums[j]}`); i = j; } else t.push(nums[i]);
+  }
+  return t.length < 2 ? t.join('') : t.slice(0, -1).join(', ') + ' y ' + t[t.length - 1];
 }
 const opc = e => `<span class="rv-opc">${esc(e.significado)}<button class="btn-ico" title="Corregir" onclick="formEntrada(${e.id})">✏️</button><button class="btn-ico" title="Borrar" onclick="borrarEntrada(${e.id})">🗑</button></span>`;
 const opcNum = e => `<span class="rv-opc"><b class="ent-n" style="min-width:0;font-size:18px;">${esc(e.numero)}</b><button class="btn-ico" title="Corregir" onclick="formEntrada(${e.id})">✏️</button><button class="btn-ico" title="Borrar" onclick="borrarEntrada(${e.id})">🗑</button></span>`;
+const CUANTOS_REVISAR = 25;   // de entrada, por tipo (el resto, con un botón)
 function pintarRevisar() {
   const cont = $('r-contenido');
   if (!puedeEditar) { cont.innerHTML = ''; return; }
-  const revs = S.listas.map(l => ({ l, r: revisarLista(l) })).filter(x => x.r.total);
-  const intro = `<div class="ayuda" style="margin-bottom:12px;">Esto lo ve solo el Superadmin: cosas que conviene mirar en las listas. No son errores seguros
-    (un significado puede tener 2 números a propósito); corregí o borrá lo que haga falta.</div>`;
-  if (!revs.length) { cont.innerHTML = intro + '<div class="aviso aviso-verde">✅ No hay nada para revisar.</div>'; return; }
-  cont.innerHTML = intro + revs.map(({ l, r }) => {
-    const sobran = r.repetidas.reduce((s, a) => s + a.length - 1, 0);
-    let h = '';
-    if (r.repetidas.length) {
-      h += `<div class="rv-tit">Repetidas iguales (mismo número y significado) <small>· ${r.repetidas.length}</small>
-        <button class="btn btn-ghost btn-chico" style="margin-left:8px;" onclick="dejarUna(${l.id}, null)">Dejar una sola de cada una (se borran ${sobran})</button></div>`
-        + r.repetidas.map((a, i) => `<div class="rv-item"><span class="ent-n">${esc(a[0].numero)}</span><div class="rv-cuerpo">${esc(a[0].significado)}
-            <span class="ayuda">· está ${a.length} veces</span></div>
-            <button class="btn btn-ghost btn-chico" onclick="dejarUna(${l.id}, ${i})">Dejar una sola</button></div>`).join('');
-    }
-    if (r.numVarios.length) {
-      h += `<div class="rv-tit">Un número con varios significados <small>· ${r.numVarios.length}</small></div>`
-        + r.numVarios.map(x => `<div class="rv-item"><span class="ent-n">${esc(x.numero)}</span><div class="rv-cuerpo">${x.entradas.map(opc).join('')}</div></div>`).join('');
-    }
-    if (r.sigVarios.length) {
-      h += `<div class="rv-tit">Un significado con varios números <small>· ${r.sigVarios.length}</small></div>`
-        + r.sigVarios.map(a => `<div class="rv-item"><div class="rv-cuerpo"><b>${esc(a[0].significado)}</b>: ${a.map(opcNum).join('')}</div></div>`).join('');
-    }
-    if (r.faltan.length) {
-      h += `<div class="rv-tit">Números que faltan (del 00 al 99) <small>· ${r.faltan.length}</small></div>
-        <div class="faltan">${r.faltan.map(n => `<span>${n}</span>`).join('')}</div>`;
-    }
-    return `<div class="card" data-revisar="${l.id}"><div class="card-header"><div class="card-title">${etiqueta(l, 'grande')} <small>${plural(r.total, 'cosa para revisar', 'cosas para revisar')}</small></div>
-      <button class="btn btn-ghost btn-chico" onclick="elegirVista('listas');elegirLista(${l.id})">Ver la lista</button></div>
-      <div class="card-body">${h}</div></div>`;
+  // Primero las que tienen algo; la que está abierta no se mueve de lugar al terminarla
+  const con = S.revs.filter(x => x.total || x.l.id === S.revAbierta), ya = S.revs.filter(x => !con.includes(x) && x.marcados), nada = S.revs.filter(x => !con.includes(x) && !ya.includes(x));
+  let h = `<div class="ayuda" style="margin-bottom:12px;">Esto lo ve solo el Superadmin. Tocá una lista para ver lo que hay para mirar.</div>`;
+  if (S.faltaRevisado) h += '<div class="aviso aviso-oro">Para poder marcar <b>Está bien</b> y <b>Es normal en esta lista</b>, corré una sola vez <b>migracion_recordatorios.sql</b> en Supabase → SQL Editor.</div>';
+  if (!con.some(x => x.total)) h += '<div class="aviso aviso-verde">✅ No hay nada para revisar.</div>';
+  h += con.concat(ya).map(x => {
+    const abierta = S.revAbierta === x.l.id, partes = [];
+    if (x.rep.pend.length) partes.push(`<b class="rv-rojo">${plural(x.rep.pend.length, 'repetida', 'repetidas')}</b>`);
+    if (x.n.pend.length) partes.push(plural(x.n.pend.length, 'número con varios significados', 'números con varios significados'));
+    if (x.s.pend.length) partes.push(plural(x.s.pend.length, 'significado con varios números', 'significados con varios números'));
+    if (x.f.pend.length) partes.push(`${x.f.pend[0].g.length === 1 ? 'falta' : 'faltan'} ${x.f.pend[0].g.length}`);
+    return `<div class="card rv-lista" data-revisar="${x.l.id}"><button class="rv-cab" aria-expanded="${abierta}" onclick="abrirRevisar(${x.l.id})">${etiqueta(x.l, 'grande')}
+      <span class="rv-resumen">${partes.length ? partes.join(' · ') : '✅ todo revisado'}</span><span class="rv-flecha">${abierta ? '▾' : '▸'}</span></button>${abierta ? `<div class="card-body">${cuerpoRevisar(x)}</div>` : ''}</div>`;
   }).join('');
+  if (nada.length && nada.length < S.revs.length) h += `<div class="ayuda" style="margin-top:4px;">✅ Sin nada para revisar: ${nada.map(x => esc(x.l.nombre)).join(', ')}.</div>`;
+  cont.innerHTML = h;
 }
-// Repetidas iguales: deja la primera y borra las otras (de un grupo, o de todos los de la lista)
-async function dejarUna(listaId, cual) {
+function abrirRevisar(id) {
+  S.revAbierta = S.revAbierta === id ? null : id;
+  S.revMarcado = false; S.revTodo = new Set();
+  pintarRevisar();
+}
+// Lo de una lista: primero lo que seguro es un error; después, lo que conviene mirar
+function cuerpoRevisar(x) {
+  const id = x.l.id, puede = !S.faltaRevisado;
+  const bien = i => (puede ? `<button class="btn-txt rv-bien" data-clave="${esc(i.clave)}" onclick="marcarBien(${id}, this.dataset.clave)" title="No avisar más de esto (si cambia, vuelve a avisar)">✓ Está bien</button>` : '');
+  const normal = t => (puede ? ` <button class="btn-txt rv-normal" onclick="marcarNormal(${id}, '${t}')" title="No avisar más de esto en esta lista">Es normal en esta lista</button>` : '');
+  const varios = (t, items, dibujar) => {
+    const ver = S.revTodo.has(t) ? items : items.slice(0, CUANTOS_REVISAR);
+    return ver.map(dibujar).join('') + (ver.length < items.length ? `<button class="btn btn-ghost btn-chico" style="margin-top:8px;" onclick="S.revTodo.add('${t}');pintarRevisar()">Ver ${items.length - ver.length === 1 ? 'el que falta' : `los ${items.length - ver.length} que faltan`}</button>` : '');
+  };
+  let h = `<div style="display:flex;justify-content:flex-end;margin-bottom:4px;"><button class="btn btn-ghost btn-chico" onclick="elegirVista('listas');elegirLista(${id})">Ver la lista</button></div>`;
+  if (x.rep.pend.length) {
+    const sobran = x.rep.pend.reduce((s, i) => s + i.g.length - 1, 0);
+    h += `<div class="rv-grupo rv-rojo">❌ Repetidas iguales (mismo número y significado) <small>· ${x.rep.pend.length}</small></div>
+      <button class="btn btn-ghost btn-chico" onclick="dejarUna(${id}, null)">Dejar una sola de cada una (se ${sobran === 1 ? 'borra 1' : `borran ${sobran}`})</button>`
+      + varios('r', x.rep.pend, i => `<div class="rv-item"><span class="ent-n">${esc(i.g[0].numero)}</span><div class="rv-cuerpo">${esc(i.g[0].significado)} <span class="ayuda">· está ${i.g.length} veces</span></div>
+          <button class="btn btn-ghost btn-chico" data-clave="${esc(i.clave)}" onclick="dejarUna(${id}, this.dataset.clave)">Dejar una sola</button>${bien(i)}</div>`);
+  }
+  if (x.n.pend.length || x.s.pend.length || x.f.pend.length) h += '<div class="rv-grupo">👀 Para mirar <small>· puede estar bien así</small></div>';
+  if (x.n.pend.length) h += `<div class="rv-tit">${TIPOS_REVISAR.n} <small>· ${x.n.pend.length}</small>${normal('n')}</div>`
+    + varios('n', x.n.pend, i => `<div class="rv-item"><span class="ent-n">${esc(i.g.numero)}</span><div class="rv-cuerpo">${i.g.entradas.map(opc).join('')}</div>${bien(i)}</div>`);
+  if (x.s.pend.length) h += `<div class="rv-tit">${TIPOS_REVISAR.s} <small>· ${x.s.pend.length}</small>${normal('s')}</div>`
+    + varios('s', x.s.pend, i => `<div class="rv-item"><div class="rv-cuerpo"><b>${esc(i.g[0].significado)}</b>: ${i.g.map(opcNum).join('')}</div>${bien(i)}</div>`);
+  if (x.f.pend.length) {
+    const i = x.f.pend[0];
+    h += `<div class="rv-tit">${TIPOS_REVISAR.f}${normal('f')}</div><div class="rv-item"><div class="rv-cuerpo rv-faltan">${i.g.length === 1 ? 'Falta 1' : `Faltan ${i.g.length}`}: ${rangos(i.g)}</div>${bien(i)}</div>`;
+  }
+  if (!x.total) h += '<div class="aviso aviso-verde">✅ En esta lista no queda nada para revisar.</div>';
+  if (x.marcados) {
+    h += `<button class="btn-txt" id="rv-ver-marcado" style="margin-top:14px;" onclick="S.revMarcado=!S.revMarcado;pintarRevisar()">${S.revMarcado ? '▾ Ocultar' : '▸ Ver'} lo marcado (${x.marcados})</button>`;
+    if (S.revMarcado) {
+      const otra = clave => `<button class="btn-txt rv-otra" data-clave="${esc(clave)}" onclick="volverARevisar(${id}, this.dataset.clave)">Volver a avisar</button>`;
+      const una = (i, cont) => `<div class="rv-item rv-marcado"><div class="rv-cuerpo">✓ ${cont}</div>${otra(i.clave)}</div>`;
+      h += ['n', 's', 'f'].filter(t => x[t].normal && x[t].marc.length).map(t => `<div class="rv-item rv-marcado"><div class="rv-cuerpo">✓ Es normal: ${TIPOS_REVISAR[t].toLowerCase()} <span class="ayuda">· ${t === 'f' ? x.f.marc[0].g.length : x[t].marc.length}</span></div>${otra('t|' + t)}</div>`).join('')
+        + x.rep.marc.map(i => una(i, `<b>${esc(i.g[0].numero)}</b> ${esc(i.g[0].significado)} <span class="ayuda">· está ${i.g.length} veces</span>`)).join('')
+        + (x.n.normal ? '' : x.n.marc.map(i => una(i, `<b>${esc(i.g.numero)}</b> ${i.g.entradas.map(e => esc(e.significado)).join(' · ')}`)).join(''))
+        + (x.s.normal ? '' : x.s.marc.map(i => una(i, `<b>${esc(i.g[0].significado)}</b>: ${i.g.map(e => esc(e.numero)).join(', ')}`)).join(''))
+        + (x.f.normal ? '' : x.f.marc.map(i => una(i, `${i.g.length === 1 ? 'Falta' : 'Faltan'} ${i.g.length}: ${rangos(i.g)}`)).join(''));
+    }
+  }
+  return h;
+}
+// Guardar o sacar una marca (queda en la base: se ve igual en la compu y en el celular)
+async function cambiarMarca(listaId, clave, huella) {
+  if (!puedeEditar || !listaDe(listaId)) return false;
+  if (S.ocupado) { showToast('Esperá a que termine lo anterior…', 'err'); return false; }
+  const ses = S.sesion;
+  let ok = false;
+  S.ocupado = true;
+  try {
+    if (huella !== null) {
+      await apiCambiar('suenos_revisado?on_conflict=agencia_id,lista_id,clave', 'POST', [{ agencia_id: AG(), lista_id: listaId, clave, huella }], 'resolution=merge-duplicates,');
+    } else await api(`suenos_revisado?agencia_id=eq.${agq()}&lista_id=eq.${listaId}&clave=eq.${encodeURIComponent(clave)}`, { method: 'DELETE' });
+    if (ses !== S.sesion) return false;
+    if (!S.revisado.has(listaId)) S.revisado.set(listaId, new Map());
+    if (huella !== null) S.revisado.get(listaId).set(clave, huella); else S.revisado.get(listaId).delete(clave);
+    ok = true;
+  } catch (e) { if (ses === S.sesion) errorGuardar(e); }
+  if (ses !== S.sesion) return false;
+  S.ocupado = false;
+  pintar();
+  return ok;
+}
+async function marcarBien(listaId, clave) {
+  const x = S.revs.find(y => y.l.id === listaId), i = x && [].concat(x.rep.pend, x.n.pend, x.s.pend, x.f.pend).find(z => z.clave === clave);
+  if (!i) { pintar(); return; }
+  if (await cambiarMarca(listaId, clave, i.huella)) showToast('✓ Está bien: no avisa más de eso (si cambia, vuelve a avisar)');
+}
+async function marcarNormal(listaId, tipo) {
+  const x = S.revs.find(y => y.l.id === listaId);
+  if (!x || !TIPOS_REVISAR[tipo]) return;
+  if (await cambiarMarca(listaId, 't|' + tipo, '1')) showToast(`✓ En ${x.l.nombre} no avisa más de eso`);
+}
+async function volverARevisar(listaId, clave) {
+  if (await cambiarMarca(listaId, clave, null)) showToast('↩ Vuelve a avisar');
+}
+// Las marcas guardadas (solo el Superadmin). Si falta el SQL, Revisar anda igual, sin poder marcar.
+async function traerRevisado() {
+  const DE_A = 1000, marcas = new Map();
+  try {
+    for (let desde = 0; ;) {
+      const filas = await api(`suenos_revisado?agencia_id=eq.${agq()}&select=lista_id,clave,huella&order=lista_id.asc,clave.asc&limit=${DE_A}&offset=${desde}`);
+      (filas || []).forEach(f => { if (!marcas.has(f.lista_id)) marcas.set(f.lista_id, new Map()); marcas.get(f.lista_id).set(f.clave, f.huella); });
+      desde += (filas || []).length;
+      if (!filas || filas.length < 200) break;   // (si vinieron muchas, puede haber más)
+    }
+    return { marcas, falta: false };
+  } catch (e) {
+    if (esFaltaSQL(e)) return { marcas: new Map(), falta: true };
+    console.error(e);
+    return null;   // las listas se ven igual: quedan las marcas que ya estaban
+  }
+}
+// Repetidas iguales: deja la primera y borra las otras (de un grupo, o de todos los de la lista que no se marcaron como "Está bien")
+async function dejarUna(listaId, clave) {
   const l = listaDe(listaId);
   if (!l || !puedeEditar) return;
-  const r = revisarLista(l);
-  const grupos = cual === null ? r.repetidas : [r.repetidas[cual]].filter(Boolean);
+  const pend = estadoRevisar(l).rep.pend, grupos = (clave === null ? pend : pend.filter(i => i.clave === clave)).map(i => i.g);
   const ids = [].concat(...grupos.map(a => a.slice(1).map(e => e.id)));
   if (!ids.length) return;
-  if (cual === null && !(await dialogo({ titulo: 'Dejar una sola', texto: `En ${l.nombre} se borran ${plural(ids.length, 'repetida', 'repetidas')} (queda una de cada una).`, aceptar: 'Borrar las repetidas', peligro: true }))) return;
+  if (clave === null && !(await dialogo({ titulo: 'Dejar una sola', texto: `En ${l.nombre} se borran ${plural(ids.length, 'repetida', 'repetidas')} (queda una de cada una).`, aceptar: 'Borrar las repetidas', peligro: true }))) return;
   const ok = await cambiarEntradas(l.id, async () => {
     const filas = await apiCambiar(`suenos_entradas?id=in.(${ids.join(',')})&lista_id=eq.${l.id}`, 'DELETE');
     const fuera = new Set(filas.map(f => f.id));
@@ -1718,7 +1857,7 @@ const VIGIA = {
 //  · si no cambió nada (o le dieron más permisos) → no pasa nada: no se pierde lo que se está cargando.
 // En la misma consulta viene si el Superadmin pidió actualizar las páginas (después de subir código nuevo:
 // admin → Super Admin → 🎨 Visual): abajo aparece un aviso con un botón, y a los minutos que eligió se
-// actualiza sola. También en la pantalla de ingreso.
+// actualiza sola. También en la pantalla de ingreso. Y vienen los recordatorios que hay que avisar.
 // Es una consulta chiquita (solo las columnas que hacen falta). Lo de esta página está en VIGIA (arriba).
 // =====================
 (function () {
@@ -1743,6 +1882,7 @@ const VIGIA = {
     if (!conSesion && !conRpc) return;   // en el ingreso, solo se revisa la versión (y eso necesita el SQL)
     revisando = true;
     ultima = Date.now();
+    const quien = conSesion ? usuarioDelToken(usuarioActual.token) : null;   // (por si justo sale uno y entra otro)
     const primera = alAbrir;   // solo la primerísima revisión (aunque falle) cuenta como "apenas se abrió"
     alAbrir = false;
     try {
@@ -1761,6 +1901,7 @@ const VIGIA = {
           const j = await res.json();
           if (saliendo) return;
           revisarVersion(j, primera);
+          if (conSesion && window.recordatoriosLlegaron) recordatoriosLlegaron(j, quien);   // ⏰ los recordatorios (más abajo)
           if (!conSesion || typeof usuarioActual === 'undefined' || !usuarioActual) return;
           r = j && j.usuario;
         }
@@ -1889,6 +2030,228 @@ const VIGIA = {
     if (deLaCopia) { alAbrir = true; revisar(); }   // salió de la copia guardada: se revisa ya (una consulta chiquita)
   }
   if (document.readyState === 'complete') alCargar(); else window.addEventListener('load', alCargar, { once: true });
+})();
+
+// =====================
+// ⏰ RECORDATORIOS: EL CARTEL — Cuando llega la hora de algo anotado en Recordatorios, aparece abajo a la izquierda
+// en cualquier página con la sesión iniciada. Sin sonido, y sin sacar el cursor de donde se está escribiendo.
+//  · Lo que hay que avisar viene en la revisión de cada minuto ("Permisos al día", arriba), con 2 minutos de
+//    anticipación: así sale a la hora justa y no hay consultas de más (una sola, chiquita, al entrar).
+//  · Vale la hora de la base: no importa si el reloj de esta compu está adelantado o atrasado.
+//  · Si falta migracion_recordatorios.sql o no se tiene el permiso, no pasa nada.
+// Este bloque es igual en todas las páginas.
+// =====================
+(function () {
+  const GRACIA = 90 * 1000;             // lo que se acaba de resolver acá no vuelve a aparecer por una respuesta que venía en camino
+  const EN_LA_PAGINA = /\/recordatorios\.html$/.test(location.pathname);   // ahí ya se ve la lista: al entrar, el cartel va achicado
+  let quien = null, entroEn = 0, pedido = false, estreno = true, lista = [], desfase = 0, achicado = false;
+  let vistos = new Set(), resueltos = new Map(), eligiendo = null, ocupado = null, nota = null, firma = '';
+  const clave = x => x.id + '|' + Date.parse(x.avisa_en);
+  const usuarioDe = t => { try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; } };
+  const sesion = () => {
+    try { return !window.vigiaSaliendo && typeof usuarioActual !== 'undefined' && usuarioActual && usuarioActual.token ? usuarioDe(usuarioActual.token) : null; } catch (e) { return null; }
+  };
+  const ahora = () => Date.now() + desfase;
+  const resuelto = x => { const t = resueltos.get(clave(x)); return t !== undefined && Date.now() - t < GRACIA; };
+  const vencidos = () => lista.filter(x => Date.parse(x.avisa_en) <= ahora() && !resuelto(x));
+
+  // Lo que llega de la base (en la revisión de cada minuto o en la consulta de al entrar)
+  function llegaron(j, de) {
+    if (!j || !Array.isArray(j.avisos) || !de || de !== sesion()) { if (j && j.avisos === null && de && de === sesion()) lista = []; pintar(); return; }
+    const b = Date.parse(j.ahora);
+    if (Number.isFinite(b)) desfase = b - Date.now();
+    lista = j.avisos;
+    pintar();
+    estreno = false;
+  }
+  async function llamar(funcion, cuerpo) {
+    const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+    const res = await pedir(`${SUPABASE_URL}/rest/v1/rpc/${funcion}`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo)
+    });
+    if (!res.ok) { const e = new Error('Error ' + res.status); e.status = res.status; throw e; }
+    return res.json();
+  }
+  async function pedir() {
+    const de = sesion();
+    if (!de) return;
+    // (la misma revisión de cada minuto, sin pedir permisos; si falta migracion_recordatorios.sql, no trae avisos)
+    try { llegaron(await llamar('revisar_sesion', { p_columnas: [] }), de); } catch (e) { /* sin conexión: se espera a la revisión de cada minuto */ }
+  }
+
+  // Marcar como hecho, posponer o deshacer
+  async function hacer(x, funcion, cuerpo) {
+    if (ocupado) return;
+    const de = sesion();
+    if (!de) return;
+    ocupado = x.id; nota = null; pintar();
+    try {
+      const r = await llamar(funcion, { p_id: x.id, ...cuerpo });
+      if (de !== sesion()) return;
+      if (cuerpo.p_hecho === false) {           // Deshacer
+        if (r.estado === 'pendiente') { resueltos.delete(clave(x)); if (!lista.some(y => y.id === x.id)) lista.push(x); }
+        else poner(r.estado === 'siguio' ? 'Ya no se puede deshacer: el próximo también está hecho.' : 'Ese recordatorio ya no está.', null);
+      } else {
+        resueltos.set(clave(x), Date.now());
+        eligiendo = null;
+        if (r.estado === 'hecho') poner('✓ Hecho.' + (r.siguiente ? ` El próximo: ${cuando(r.siguiente)}.` : ''), x);
+        else if (r.estado === 'pospuesto') poner(`⏳ Avisa de nuevo ${cuando(r.fila)}.`, null);
+        else if (r.estado === 'ya') poner(`Ya lo había marcado ${r.por || 'otra persona'}.`, null);
+        else poner('Ese recordatorio ya no está.', null);
+      }
+      window.dispatchEvent(new CustomEvent('recordatorios-cambio'));
+    } catch (e) {
+      if (de !== sesion()) return;
+      poner(e instanceof TypeError ? '❌ Sin conexión: no se guardó. Probá de nuevo.' : '❌ No se pudo guardar. Probá de nuevo.', null);
+    } finally {
+      ocupado = null; pintar();
+    }
+  }
+  function poner(texto, deshacer) { nota = { texto, deshacer, hasta: Date.now() + 8000 }; }
+
+  // "hoy 10:30", "mañana 10:30", "lun 04/01 10:30" (con lo pospuesto, si se pospuso)
+  const dos = n => String(n).padStart(2, '0');
+  function cuando(x) {
+    const d = x.pospuesto ? new Date(x.pospuesto) : null, a = new Date(ahora());
+    const f = d ? `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}` : x.fecha;
+    const h = d ? (x.hora || d.getHours() || d.getMinutes() ? `${dos(d.getHours())}:${dos(d.getMinutes())}` : '') : String(x.hora || '').slice(0, 5);
+    const dia = n => { const z = new Date(a.getFullYear(), a.getMonth(), a.getDate() + n); return `${z.getFullYear()}-${dos(z.getMonth() + 1)}-${dos(z.getDate())}`; };
+    const p = String(f).split('-').map(Number);
+    const et = f === dia(0) ? 'hoy' : f === dia(1) ? 'mañana' : f === dia(-1) ? 'ayer' : `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(p[0], p[1] - 1, p[2]).getDay()]} ${dos(p[2])}/${dos(p[1])}`;
+    return et + (h ? ' ' + h : '');
+  }
+
+  function crear(etiqueta, clase, texto) { const e = document.createElement(etiqueta); if (clase) e.className = clase; if (texto !== undefined) e.textContent = texto; return e; }
+  function boton(texto, clase, alTocar, titulo) {
+    const b = crear('button', 'rec-b ' + clase, texto);
+    b.type = 'button'; if (titulo) b.title = titulo;
+    b.disabled = ocupado !== null;
+    b.onclick = alTocar;
+    return b;
+  }
+  function estilos() {
+    if (document.getElementById('rec-estilos')) return;
+    const s = document.createElement('style');
+    s.id = 'rec-estilos';
+    s.textContent = `
+#rec-cartel{position:fixed;left:12px;bottom:12px;z-index:8990;width:min(340px,calc(100vw - 24px));background:#13161b;border:1px solid #f0b429;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.6);font-family:"DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:left;overflow:hidden;}
+#rec-cartel.rec-chico{width:auto;border-radius:999px;}
+#rec-cartel.rec-nuevo{animation:rec-late 1s ease-in-out 3;}
+@keyframes rec-late{50%{box-shadow:0 0 0 6px rgba(240,180,41,.35),0 10px 34px rgba(0,0,0,.6);}}
+@media (prefers-reduced-motion:reduce){#rec-cartel.rec-nuevo{animation:none;}}
+@media print{#rec-cartel{display:none !important;}}
+#rec-cartel .rec-cab{display:flex;align-items:center;gap:8px;background:#f0b429;color:#000;padding:7px 8px 7px 13px;font-weight:700;font-size:14.5px;}
+#rec-cartel .rec-cab span{flex:1;}
+#rec-cartel .rec-lista{max-height:min(52vh,430px);overflow:auto;}
+#rec-cartel .rec-item{padding:11px 13px 12px;border-bottom:1px solid #22262f;}
+#rec-cartel .rec-item:last-child{border-bottom:0;}
+#rec-cartel .rec-texto{font-size:15.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+#rec-cartel .rec-det{font-size:13px;line-height:1.4;color:#c9ccd3;margin-top:3px;white-space:pre-line;overflow-wrap:anywhere;max-height:110px;overflow:auto;}
+#rec-cartel .rec-info{font-size:12px;color:#8a909b;margin-top:4px;}
+#rec-cartel .rec-info b{color:#ff6b76;font-weight:600;}
+#rec-cartel .rec-bs{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;align-items:center;}
+#rec-cartel .rec-b{font:600 13px "DM Sans",system-ui,sans-serif;border-radius:9px;padding:8px 12px;cursor:pointer;border:1px solid #2c313c;background:#191c23;color:#e8eaf0;}
+#rec-cartel .rec-b:disabled{opacity:.55;cursor:default;}
+#rec-cartel .rec-si{background:#3ecf8e;border-color:#3ecf8e;color:#06140d;}
+#rec-cartel .rec-min{background:transparent;border:0;color:#000;font-size:19px;line-height:1;padding:3px 9px;}
+#rec-cartel .rec-pildora{border:0;background:#f0b429;color:#000;border-radius:999px;font-size:15px;font-weight:700;padding:10px 16px;}
+#rec-cartel .rec-nota{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.4;padding:9px 13px;background:#191c23;border-top:1px solid #22262f;}
+#rec-cartel .rec-nota span{flex:1;min-width:140px;}
+#rec-cartel .rec-pie{padding:8px 13px;border-top:1px solid #22262f;font-size:12.5px;}
+#rec-cartel .rec-pie a{color:#f0b429;}`;
+    document.head.appendChild(s);
+  }
+  // Arma el cartel (solo si cambió algo: así no se pierde un clic a medio hacer)
+  function pintar() {
+    let caja = document.getElementById('rec-cartel');
+    const items = quien && quien === sesion() ? vencidos() : [];
+    if (nota && (Date.now() > nota.hasta || !quien)) nota = null;
+    if (!items.length && !nota) { if (caja) caja.remove(); firma = ''; eligiendo = null; return; }
+    let nuevo = false;
+    items.forEach(x => { if (!vistos.has(clave(x))) { vistos.add(clave(x)); nuevo = true; } });
+    if (nuevo) achicado = EN_LA_PAGINA && estreno;
+    const f = JSON.stringify([items.map(x => [clave(x), x.texto, x.detalle, x.repite, x.privado, cuando(x)]), achicado, eligiendo, ocupado, nota && nota.texto]);
+    if (!caja || f !== firma || nuevo) {
+      firma = f;
+      estilos();
+      const arriba = caja && caja.querySelector('.rec-lista') ? caja.querySelector('.rec-lista').scrollTop : 0;
+      if (!caja) {
+        caja = crear('div');
+        caja.id = 'rec-cartel';
+        caja.setAttribute('role', 'status');
+        caja.addEventListener('mousedown', ev => { if (ev.target.closest('button')) ev.preventDefault(); });   // no saca el cursor de donde se escribe
+        caja.addEventListener('click', ev => ev.stopPropagation());
+        document.body.appendChild(caja);
+      }
+      caja.replaceChildren();
+      const chico = achicado && items.length > 0;
+      caja.className = (chico ? 'rec-chico' : '') + (nuevo ? ' rec-nuevo' : '');
+      if (chico) caja.appendChild(boton(`⏰ ${items.length}`, 'rec-pildora', () => { achicado = false; pintar(); }, 'Ver los recordatorios'));
+      else {
+        if (items.length) {
+          const cab = crear('div', 'rec-cab');
+          cab.appendChild(crear('span', '', items.length === 1 ? '⏰ Recordatorio' : `⏰ ${items.length} recordatorios`));
+          cab.appendChild(boton('–', 'rec-min', () => { achicado = true; eligiendo = null; pintar(); }, 'Achicar'));
+          caja.appendChild(cab);
+          const l = crear('div', 'rec-lista');
+          items.forEach(x => l.appendChild(renglon(x)));
+          caja.appendChild(l);
+          l.scrollTop = arriba;
+        }
+        if (nota) {
+          const n = crear('div', 'rec-nota'), de = nota.deshacer;
+          n.appendChild(crear('span', '', nota.texto));
+          if (de) n.appendChild(boton('Deshacer', '', () => hacer(de, 'recordatorio_hecho', { p_hecho: false })));
+          caja.appendChild(n);
+        }
+        if (items.length && !EN_LA_PAGINA) {
+          const pie = crear('div', 'rec-pie'), a = crear('a', '', 'Ver todos en Recordatorios');
+          a.href = 'recordatorios.html'; a.target = '_blank'; a.rel = 'noopener';   // en otra pestaña: acá no se pierde lo que se está haciendo
+          pie.appendChild(a);
+          caja.appendChild(pie);
+        }
+      }
+    }
+    // Si abajo está el aviso de "hay una versión nueva", queda arriba de ese aviso
+    const v = document.getElementById('vigia-version'), abajo = (v ? v.offsetHeight + 24 : 12) + 'px';
+    if (caja.style.bottom !== abajo) caja.style.bottom = abajo;
+  }
+  function renglon(x) {
+    const d = crear('div', 'rec-item');
+    d.dataset.id = x.id;
+    d.appendChild(crear('div', 'rec-texto', x.texto));
+    if (x.detalle) d.appendChild(crear('div', 'rec-det', x.detalle));
+    const info = crear('div', 'rec-info'), c = cuando(x), hoy = c.startsWith('hoy');
+    info.appendChild(crear(hoy ? 'span' : 'b', '', hoy ? c : `Atrasado: era ${c}`));
+    info.appendChild(document.createTextNode((x.creado_por ? ` · lo anotó ${x.creado_por}` : '') + (x.repite ? ' · 🔁 se repite' : '') + (x.privado ? ' · 🔒 solo vos' : '')));
+    d.appendChild(info);
+    const bs = crear('div', 'rec-bs');
+    if (eligiendo === x.id) {
+      [['10m', '10 min'], ['1h', '1 hora'], ['manana', 'Mañana']].forEach(([k, t]) => bs.appendChild(boton(t, '', () => hacer(x, 'recordatorio_posponer', { p_cuanto: k }))));
+      bs.appendChild(boton('✕', '', () => { eligiendo = null; pintar(); }, 'No posponer'));
+    } else {
+      bs.appendChild(boton('✓ Hecho', 'rec-si', () => hacer(x, 'recordatorio_hecho', { p_hecho: true })));
+      bs.appendChild(boton('⏳ Posponer', '', () => { eligiendo = x.id; pintar(); }));
+    }
+    d.appendChild(bs);
+    return d;
+  }
+
+  // Cada segundo (sin consultar nada): si entró o salió alguien, y si llegó la hora de algo
+  setInterval(() => {
+    const s = sesion();
+    if (s !== quien) {
+      quien = s; entroEn = Date.now(); pedido = false; estreno = true; lista = []; achicado = false; vistos = new Set(); resueltos = new Map(); eligiendo = null; ocupado = null; nota = null;
+    }
+    if (quien && !pedido && Date.now() - entroEn >= 1500) { pedido = true; pedir(); }
+    pintar();
+  }, 1000);
+  window.recordatoriosLlegaron = llegaron;
+  window.recordatoriosPedir = pedir;      // (la página Recordatorios, cuando se anota o se cambia algo que avisa ya)
+  window.recordatoriosResuelto = x => { resueltos.set(clave(x), Date.now()); pintar(); };
+  window.recordatoriosVolvio = x => { resueltos.delete(clave(x)); };
 })();
 
 // =====================

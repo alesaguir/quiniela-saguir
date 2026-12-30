@@ -1713,7 +1713,7 @@ const VIGIA = {
 //  · si no cambió nada (o le dieron más permisos) → no pasa nada: no se pierde lo que se está cargando.
 // En la misma consulta viene si el Superadmin pidió actualizar las páginas (después de subir código nuevo:
 // admin → Super Admin → 🎨 Visual): abajo aparece un aviso con un botón, y a los minutos que eligió se
-// actualiza sola. También en la pantalla de ingreso.
+// actualiza sola. También en la pantalla de ingreso. Y vienen los recordatorios que hay que avisar.
 // Es una consulta chiquita (solo las columnas que hacen falta). Lo de esta página está en VIGIA (arriba).
 // =====================
 (function () {
@@ -1738,6 +1738,7 @@ const VIGIA = {
     if (!conSesion && !conRpc) return;   // en el ingreso, solo se revisa la versión (y eso necesita el SQL)
     revisando = true;
     ultima = Date.now();
+    const quien = conSesion ? usuarioDelToken(usuarioActual.token) : null;   // (por si justo sale uno y entra otro)
     const primera = alAbrir;   // solo la primerísima revisión (aunque falle) cuenta como "apenas se abrió"
     alAbrir = false;
     try {
@@ -1756,6 +1757,7 @@ const VIGIA = {
           const j = await res.json();
           if (saliendo) return;
           revisarVersion(j, primera);
+          if (conSesion && window.recordatoriosLlegaron) recordatoriosLlegaron(j, quien);   // ⏰ los recordatorios (más abajo)
           if (!conSesion || typeof usuarioActual === 'undefined' || !usuarioActual) return;
           r = j && j.usuario;
         }
@@ -1884,6 +1886,228 @@ const VIGIA = {
     if (deLaCopia) { alAbrir = true; revisar(); }   // salió de la copia guardada: se revisa ya (una consulta chiquita)
   }
   if (document.readyState === 'complete') alCargar(); else window.addEventListener('load', alCargar, { once: true });
+})();
+
+// =====================
+// ⏰ RECORDATORIOS: EL CARTEL — Cuando llega la hora de algo anotado en Recordatorios, aparece abajo a la izquierda
+// en cualquier página con la sesión iniciada. Sin sonido, y sin sacar el cursor de donde se está escribiendo.
+//  · Lo que hay que avisar viene en la revisión de cada minuto ("Permisos al día", arriba), con 2 minutos de
+//    anticipación: así sale a la hora justa y no hay consultas de más (una sola, chiquita, al entrar).
+//  · Vale la hora de la base: no importa si el reloj de esta compu está adelantado o atrasado.
+//  · Si falta migracion_recordatorios.sql o no se tiene el permiso, no pasa nada.
+// Este bloque es igual en todas las páginas.
+// =====================
+(function () {
+  const GRACIA = 90 * 1000;             // lo que se acaba de resolver acá no vuelve a aparecer por una respuesta que venía en camino
+  const EN_LA_PAGINA = /\/recordatorios\.html$/.test(location.pathname);   // ahí ya se ve la lista: al entrar, el cartel va achicado
+  let quien = null, entroEn = 0, pedido = false, estreno = true, lista = [], desfase = 0, achicado = false;
+  let vistos = new Set(), resueltos = new Map(), eligiendo = null, ocupado = null, nota = null, firma = '';
+  const clave = x => x.id + '|' + Date.parse(x.avisa_en);
+  const usuarioDe = t => { try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; } };
+  const sesion = () => {
+    try { return !window.vigiaSaliendo && typeof usuarioActual !== 'undefined' && usuarioActual && usuarioActual.token ? usuarioDe(usuarioActual.token) : null; } catch (e) { return null; }
+  };
+  const ahora = () => Date.now() + desfase;
+  const resuelto = x => { const t = resueltos.get(clave(x)); return t !== undefined && Date.now() - t < GRACIA; };
+  const vencidos = () => lista.filter(x => Date.parse(x.avisa_en) <= ahora() && !resuelto(x));
+
+  // Lo que llega de la base (en la revisión de cada minuto o en la consulta de al entrar)
+  function llegaron(j, de) {
+    if (!j || !Array.isArray(j.avisos) || !de || de !== sesion()) { if (j && j.avisos === null && de && de === sesion()) lista = []; pintar(); return; }
+    const b = Date.parse(j.ahora);
+    if (Number.isFinite(b)) desfase = b - Date.now();
+    lista = j.avisos;
+    pintar();
+    estreno = false;
+  }
+  async function llamar(funcion, cuerpo) {
+    const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+    const res = await pedir(`${SUPABASE_URL}/rest/v1/rpc/${funcion}`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo)
+    });
+    if (!res.ok) { const e = new Error('Error ' + res.status); e.status = res.status; throw e; }
+    return res.json();
+  }
+  async function pedir() {
+    const de = sesion();
+    if (!de) return;
+    // (la misma revisión de cada minuto, sin pedir permisos; si falta migracion_recordatorios.sql, no trae avisos)
+    try { llegaron(await llamar('revisar_sesion', { p_columnas: [] }), de); } catch (e) { /* sin conexión: se espera a la revisión de cada minuto */ }
+  }
+
+  // Marcar como hecho, posponer o deshacer
+  async function hacer(x, funcion, cuerpo) {
+    if (ocupado) return;
+    const de = sesion();
+    if (!de) return;
+    ocupado = x.id; nota = null; pintar();
+    try {
+      const r = await llamar(funcion, { p_id: x.id, ...cuerpo });
+      if (de !== sesion()) return;
+      if (cuerpo.p_hecho === false) {           // Deshacer
+        if (r.estado === 'pendiente') { resueltos.delete(clave(x)); if (!lista.some(y => y.id === x.id)) lista.push(x); }
+        else poner(r.estado === 'siguio' ? 'Ya no se puede deshacer: el próximo también está hecho.' : 'Ese recordatorio ya no está.', null);
+      } else {
+        resueltos.set(clave(x), Date.now());
+        eligiendo = null;
+        if (r.estado === 'hecho') poner('✓ Hecho.' + (r.siguiente ? ` El próximo: ${cuando(r.siguiente)}.` : ''), x);
+        else if (r.estado === 'pospuesto') poner(`⏳ Avisa de nuevo ${cuando(r.fila)}.`, null);
+        else if (r.estado === 'ya') poner(`Ya lo había marcado ${r.por || 'otra persona'}.`, null);
+        else poner('Ese recordatorio ya no está.', null);
+      }
+      window.dispatchEvent(new CustomEvent('recordatorios-cambio'));
+    } catch (e) {
+      if (de !== sesion()) return;
+      poner(e instanceof TypeError ? '❌ Sin conexión: no se guardó. Probá de nuevo.' : '❌ No se pudo guardar. Probá de nuevo.', null);
+    } finally {
+      ocupado = null; pintar();
+    }
+  }
+  function poner(texto, deshacer) { nota = { texto, deshacer, hasta: Date.now() + 8000 }; }
+
+  // "hoy 10:30", "mañana 10:30", "lun 04/01 10:30" (con lo pospuesto, si se pospuso)
+  const dos = n => String(n).padStart(2, '0');
+  function cuando(x) {
+    const d = x.pospuesto ? new Date(x.pospuesto) : null, a = new Date(ahora());
+    const f = d ? `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}` : x.fecha;
+    const h = d ? (x.hora || d.getHours() || d.getMinutes() ? `${dos(d.getHours())}:${dos(d.getMinutes())}` : '') : String(x.hora || '').slice(0, 5);
+    const dia = n => { const z = new Date(a.getFullYear(), a.getMonth(), a.getDate() + n); return `${z.getFullYear()}-${dos(z.getMonth() + 1)}-${dos(z.getDate())}`; };
+    const p = String(f).split('-').map(Number);
+    const et = f === dia(0) ? 'hoy' : f === dia(1) ? 'mañana' : f === dia(-1) ? 'ayer' : `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(p[0], p[1] - 1, p[2]).getDay()]} ${dos(p[2])}/${dos(p[1])}`;
+    return et + (h ? ' ' + h : '');
+  }
+
+  function crear(etiqueta, clase, texto) { const e = document.createElement(etiqueta); if (clase) e.className = clase; if (texto !== undefined) e.textContent = texto; return e; }
+  function boton(texto, clase, alTocar, titulo) {
+    const b = crear('button', 'rec-b ' + clase, texto);
+    b.type = 'button'; if (titulo) b.title = titulo;
+    b.disabled = ocupado !== null;
+    b.onclick = alTocar;
+    return b;
+  }
+  function estilos() {
+    if (document.getElementById('rec-estilos')) return;
+    const s = document.createElement('style');
+    s.id = 'rec-estilos';
+    s.textContent = `
+#rec-cartel{position:fixed;left:12px;bottom:12px;z-index:8990;width:min(340px,calc(100vw - 24px));background:#13161b;border:1px solid #f0b429;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.6);font-family:"DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:left;overflow:hidden;}
+#rec-cartel.rec-chico{width:auto;border-radius:999px;}
+#rec-cartel.rec-nuevo{animation:rec-late 1s ease-in-out 3;}
+@keyframes rec-late{50%{box-shadow:0 0 0 6px rgba(240,180,41,.35),0 10px 34px rgba(0,0,0,.6);}}
+@media (prefers-reduced-motion:reduce){#rec-cartel.rec-nuevo{animation:none;}}
+@media print{#rec-cartel{display:none !important;}}
+#rec-cartel .rec-cab{display:flex;align-items:center;gap:8px;background:#f0b429;color:#000;padding:7px 8px 7px 13px;font-weight:700;font-size:14.5px;}
+#rec-cartel .rec-cab span{flex:1;}
+#rec-cartel .rec-lista{max-height:min(52vh,430px);overflow:auto;}
+#rec-cartel .rec-item{padding:11px 13px 12px;border-bottom:1px solid #22262f;}
+#rec-cartel .rec-item:last-child{border-bottom:0;}
+#rec-cartel .rec-texto{font-size:15.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+#rec-cartel .rec-det{font-size:13px;line-height:1.4;color:#c9ccd3;margin-top:3px;white-space:pre-line;overflow-wrap:anywhere;max-height:110px;overflow:auto;}
+#rec-cartel .rec-info{font-size:12px;color:#8a909b;margin-top:4px;}
+#rec-cartel .rec-info b{color:#ff6b76;font-weight:600;}
+#rec-cartel .rec-bs{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;align-items:center;}
+#rec-cartel .rec-b{font:600 13px "DM Sans",system-ui,sans-serif;border-radius:9px;padding:8px 12px;cursor:pointer;border:1px solid #2c313c;background:#191c23;color:#e8eaf0;}
+#rec-cartel .rec-b:disabled{opacity:.55;cursor:default;}
+#rec-cartel .rec-si{background:#3ecf8e;border-color:#3ecf8e;color:#06140d;}
+#rec-cartel .rec-min{background:transparent;border:0;color:#000;font-size:19px;line-height:1;padding:3px 9px;}
+#rec-cartel .rec-pildora{border:0;background:#f0b429;color:#000;border-radius:999px;font-size:15px;font-weight:700;padding:10px 16px;}
+#rec-cartel .rec-nota{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.4;padding:9px 13px;background:#191c23;border-top:1px solid #22262f;}
+#rec-cartel .rec-nota span{flex:1;min-width:140px;}
+#rec-cartel .rec-pie{padding:8px 13px;border-top:1px solid #22262f;font-size:12.5px;}
+#rec-cartel .rec-pie a{color:#f0b429;}`;
+    document.head.appendChild(s);
+  }
+  // Arma el cartel (solo si cambió algo: así no se pierde un clic a medio hacer)
+  function pintar() {
+    let caja = document.getElementById('rec-cartel');
+    const items = quien && quien === sesion() ? vencidos() : [];
+    if (nota && (Date.now() > nota.hasta || !quien)) nota = null;
+    if (!items.length && !nota) { if (caja) caja.remove(); firma = ''; eligiendo = null; return; }
+    let nuevo = false;
+    items.forEach(x => { if (!vistos.has(clave(x))) { vistos.add(clave(x)); nuevo = true; } });
+    if (nuevo) achicado = EN_LA_PAGINA && estreno;
+    const f = JSON.stringify([items.map(x => [clave(x), x.texto, x.detalle, x.repite, x.privado, cuando(x)]), achicado, eligiendo, ocupado, nota && nota.texto]);
+    if (!caja || f !== firma || nuevo) {
+      firma = f;
+      estilos();
+      const arriba = caja && caja.querySelector('.rec-lista') ? caja.querySelector('.rec-lista').scrollTop : 0;
+      if (!caja) {
+        caja = crear('div');
+        caja.id = 'rec-cartel';
+        caja.setAttribute('role', 'status');
+        caja.addEventListener('mousedown', ev => { if (ev.target.closest('button')) ev.preventDefault(); });   // no saca el cursor de donde se escribe
+        caja.addEventListener('click', ev => ev.stopPropagation());
+        document.body.appendChild(caja);
+      }
+      caja.replaceChildren();
+      const chico = achicado && items.length > 0;
+      caja.className = (chico ? 'rec-chico' : '') + (nuevo ? ' rec-nuevo' : '');
+      if (chico) caja.appendChild(boton(`⏰ ${items.length}`, 'rec-pildora', () => { achicado = false; pintar(); }, 'Ver los recordatorios'));
+      else {
+        if (items.length) {
+          const cab = crear('div', 'rec-cab');
+          cab.appendChild(crear('span', '', items.length === 1 ? '⏰ Recordatorio' : `⏰ ${items.length} recordatorios`));
+          cab.appendChild(boton('–', 'rec-min', () => { achicado = true; eligiendo = null; pintar(); }, 'Achicar'));
+          caja.appendChild(cab);
+          const l = crear('div', 'rec-lista');
+          items.forEach(x => l.appendChild(renglon(x)));
+          caja.appendChild(l);
+          l.scrollTop = arriba;
+        }
+        if (nota) {
+          const n = crear('div', 'rec-nota'), de = nota.deshacer;
+          n.appendChild(crear('span', '', nota.texto));
+          if (de) n.appendChild(boton('Deshacer', '', () => hacer(de, 'recordatorio_hecho', { p_hecho: false })));
+          caja.appendChild(n);
+        }
+        if (items.length && !EN_LA_PAGINA) {
+          const pie = crear('div', 'rec-pie'), a = crear('a', '', 'Ver todos en Recordatorios');
+          a.href = 'recordatorios.html'; a.target = '_blank'; a.rel = 'noopener';   // en otra pestaña: acá no se pierde lo que se está haciendo
+          pie.appendChild(a);
+          caja.appendChild(pie);
+        }
+      }
+    }
+    // Si abajo está el aviso de "hay una versión nueva", queda arriba de ese aviso
+    const v = document.getElementById('vigia-version'), abajo = (v ? v.offsetHeight + 24 : 12) + 'px';
+    if (caja.style.bottom !== abajo) caja.style.bottom = abajo;
+  }
+  function renglon(x) {
+    const d = crear('div', 'rec-item');
+    d.dataset.id = x.id;
+    d.appendChild(crear('div', 'rec-texto', x.texto));
+    if (x.detalle) d.appendChild(crear('div', 'rec-det', x.detalle));
+    const info = crear('div', 'rec-info'), c = cuando(x), hoy = c.startsWith('hoy');
+    info.appendChild(crear(hoy ? 'span' : 'b', '', hoy ? c : `Atrasado: era ${c}`));
+    info.appendChild(document.createTextNode((x.creado_por ? ` · lo anotó ${x.creado_por}` : '') + (x.repite ? ' · 🔁 se repite' : '') + (x.privado ? ' · 🔒 solo vos' : '')));
+    d.appendChild(info);
+    const bs = crear('div', 'rec-bs');
+    if (eligiendo === x.id) {
+      [['10m', '10 min'], ['1h', '1 hora'], ['manana', 'Mañana']].forEach(([k, t]) => bs.appendChild(boton(t, '', () => hacer(x, 'recordatorio_posponer', { p_cuanto: k }))));
+      bs.appendChild(boton('✕', '', () => { eligiendo = null; pintar(); }, 'No posponer'));
+    } else {
+      bs.appendChild(boton('✓ Hecho', 'rec-si', () => hacer(x, 'recordatorio_hecho', { p_hecho: true })));
+      bs.appendChild(boton('⏳ Posponer', '', () => { eligiendo = x.id; pintar(); }));
+    }
+    d.appendChild(bs);
+    return d;
+  }
+
+  // Cada segundo (sin consultar nada): si entró o salió alguien, y si llegó la hora de algo
+  setInterval(() => {
+    const s = sesion();
+    if (s !== quien) {
+      quien = s; entroEn = Date.now(); pedido = false; estreno = true; lista = []; achicado = false; vistos = new Set(); resueltos = new Map(); eligiendo = null; ocupado = null; nota = null;
+    }
+    if (quien && !pedido && Date.now() - entroEn >= 1500) { pedido = true; pedir(); }
+    pintar();
+  }, 1000);
+  window.recordatoriosLlegaron = llegaron;
+  window.recordatoriosPedir = pedir;      // (la página Recordatorios, cuando se anota o se cambia algo que avisa ya)
+  window.recordatoriosResuelto = x => { resueltos.set(clave(x), Date.now()); pintar(); };
+  window.recordatoriosVolvio = x => { resueltos.delete(clave(x)); };
 })();
 
 // =====================

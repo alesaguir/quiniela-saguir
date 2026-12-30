@@ -157,6 +157,13 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
   .rep-v-botones .btn{width:100%;justify-content:center;text-align:center;}
   .rep-v-igual{font-size:13px;color:var(--muted);}
 
+  /* FALTA EL NÚMERO DE SORTEO */
+  .nro-cartel,.nro-pend{display:none;align-items:center;gap:10px 14px;flex-wrap:wrap;font-size:14px;line-height:1.4;border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-bottom:14px;}
+  .nro-cartel.fuerte,.nro-pend{color:var(--gold);background:rgba(240,180,41,0.08);border-color:rgba(240,180,41,0.4);}
+  .nro-cartel small{display:block;font-size:12px;color:var(--muted);}
+  .nro-cartel .btn,.nro-pend .btn{width:auto;padding:7px 14px;font-size:13px;}
+  .estado-falta{font-size:10.5px;color:var(--gold);line-height:1.3;margin-top:5px;}
+
   /* PROVINCIA SECTIONS */
   .prov-section{margin-bottom:24px;}
   .prov-title{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--gold);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border);}
@@ -274,6 +281,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
       <a href="control.html" id="btn-ir-control" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">🧾 Control</a>
       <a href="fijas.html" id="btn-ir-fijas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">📌 Fijas</a>
       <a href="tareas.html" id="btn-ir-tareas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">📋 Tareas</a>
+      <a href="recordatorios.html" id="btn-ir-recordatorios" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">⏰ Recordatorios</a>
       <a href="suenos.html" id="btn-ir-suenos" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">💭 Sueños y pálpitos</a>
       <a href="raspaditas.html" id="btn-ir-raspaditas" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">🎟 Raspaditas</a>
       <a href="telekino.html" id="btn-ir-telekino" class="btn btn-ghost" style="display:none;padding:7px 14px;font-size:13px;text-decoration:none;">🎱 Telekino</a>
@@ -296,6 +304,9 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
     <div id="vista-numeros">
     <div class="rep-cartel" id="rep-cartel" role="alert"></div>
 
+    <!-- Sorteos que quedaron sin número -->
+    <div class="nro-pend" id="nro-pend"></div>
+
     <!-- FECHA Y SORTEO -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
       <div>
@@ -307,7 +318,7 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
           <label class="form-label" style="font-size:10px;">N° de Sorteo</label>
           <input type="text" id="num-sorteo" maxlength="5" placeholder="-----" inputmode="numeric" pattern="[0-9]*"
             class="form-input" style="width:120px;font-family:'JetBrains Mono',monospace;font-size:18px;text-align:center;letter-spacing:2px;"
-            oninput="this.value=this.value.replace(/\D/g,'')" onblur="completarCeroNumeroSorteo(this)">
+            oninput="this.value=this.value.replace(/\D/g,''); pintarNro()" onblur="completarCeroNumeroSorteo(this)">
           <div style="font-size:10px;color:var(--muted);max-width:120px;line-height:1.3;">Tal como figura en el extracto</div>
         </div>
         <input type="date" class="form-input" id="fecha-sel" style="width:auto;" onchange="onCambioFecha()">
@@ -315,6 +326,9 @@ window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.sto
         <button class="btn btn-ghost" onclick="copiarTablero()" id="btn-copiar-tablero" style="font-size:13px;" title="Imagen de lo que muestra la TV en este momento, para mandar por WhatsApp">🖼 Copiar tablero</button>
       </div>
     </div>
+
+    <!-- Falta el número de este sorteo -->
+    <div class="nro-cartel" id="nro-cartel"></div>
 
     <!-- TABS SORTEO -->
     <div class="tabs" id="tabs-sorteo">
@@ -1695,6 +1709,8 @@ let bloqueoActual = { bloqueado:false, descripcion:'' };
 async function onCambioFecha() {
   valoresAlCargar = {}; // se repuebla cuando cargarExistentes() termine, para la fecha nueva
   document.getElementById('num-sorteo').value = ''; // vacío (se ve "-----") hasta confirmar si hay uno guardado
+  NRO.listo = '';
+  pintarNro();
   vaciarGrillaSilencioso();
   actualizarEstadoDia();
   await verificarBloqueoFechaEspecial();
@@ -1819,6 +1835,7 @@ function aplicarBloqueoUI() {
     buildForm();
   }
   repProgramar();
+  pintarNro();
 }
 
 // =====================
@@ -3760,6 +3777,9 @@ function pintarBotonesDePermisos() {
   // Raspaditas: el Superadmin y los de nivel 2 con el permiso
   document.getElementById('btn-ir-raspaditas').style.display =
     (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && usuarioActual.puede_usar_raspaditas)) ? 'inline-block' : 'none';
+  // Recordatorios: el Superadmin y los de nivel 2 con el permiso
+  document.getElementById('btn-ir-recordatorios').style.display =
+    (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && usuarioActual.puede_usar_recordatorios)) ? 'inline-block' : 'none';
   // Tareas: el Superadmin y los de nivel 2 con el permiso
   document.getElementById('btn-ir-tareas').style.display =
     (usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && (usuarioActual.puede_ver_tareas || usuarioActual.puede_editar_tareas))) ? 'inline-block' : 'none';
@@ -3828,6 +3848,7 @@ async function login() {
       puede_editar_fijas: rolData[0].puede_editar_fijas === true,
       puede_ver_tareas: rolData[0].puede_ver_tareas === true,
       puede_editar_tareas: rolData[0].puede_editar_tareas === true,
+      puede_usar_recordatorios: rolData[0].puede_usar_recordatorios === true,
       puede_usar_quiniela: rolData[0].puede_usar_quiniela === true,
       puede_controlar_ticket: rolData[0].puede_controlar_ticket === true,
       puede_ver_suenos: rolData[0].puede_ver_suenos === true,
@@ -3933,12 +3954,128 @@ function completarCeroNumeroSorteo(el) {
   const antes = el.value;
   el.value = normalizarNumeroSorteo(antes);
   if (el.value !== antes) showToast(`Se agregó un 0 adelante: N° ${el.value}`, 'ok');
+  pintarNro();
 }
 
 // Número de sorteo que ya quedó guardado, por fecha + sorteo ('2026-10-30_vespertina').
 // Si se vuelve a publicar con el MISMO número (la carga gradual de una simulación en
 // vivo), no se repiten los controles: ya se hicieron en la primera publicación.
 const numeroSorteoGuardado = {};
+
+// ---- Si falta el número de sorteo ----
+// Se publica igual (si Lotería atrasa un sorteo, no se sabe y las otras provincias no tienen por qué esperar). Lo avisa
+// solo acá: la TV, sin número, no muestra nada. NRO.listo: el sorteo ("fecha_sorteo") del que ya se sabe qué hay publicado.
+// NRO.sugeridos: el número que correspondería. NRO.pend: los sorteos de los últimos días publicados sin número.
+const NRO = { listo: '', sugeridos: {}, pend: null, pendDe: '', volver: null, token: 0 };
+const NRO_DIAS = 7;
+const nroVale = n => /^\d{1,5}$/.test(String(n || '')) && Number(n) > 0;
+function nroReiniciar() {
+  Object.keys(numeroSorteoGuardado).forEach(k => { delete numeroSorteoGuardado[k]; });
+  NRO.token++;
+  Object.assign(NRO, { listo: '', sugeridos: {}, pend: null, pendDe: '', volver: null });
+  pintarNro();
+}
+// El número que corresponde: el último que tiene ese mismo sorteo, más 1, más los que se publicaron después sin número.
+// null: no hay con qué compararlo o no se pudo consultar
+async function nroEsperado(fecha, sorteo) {
+  const de = `agencia_id=eq.${usuarioActual.agencia_id}&sorteo=eq.${sorteo}`;
+  const ant = await consultarJson(`${SUPABASE_URL}/rest/v1/sorteos_info?${de}&fecha=lt.${fecha}&numero_sorteo=neq.00000&order=fecha.desc&limit=1&select=fecha,numero_sorteo`);
+  if (!ant || !ant[0] || !nroVale(ant[0].numero_sorteo)) return null;
+  let sinNumero = 0, hayMedio = false;
+  for (let f = sumarDias(ant[0].fecha, 1); f < fecha && !hayMedio; f = sumarDias(f, 1)) hayMedio = !esDomingo(f);
+  if (hayMedio) {   // (lo común es que sea de ayer, o del sábado: ahí no hace falta esta consulta)
+    const medio = await consultarJson(`${SUPABASE_URL}/rest/v1/resultados?${de}&fecha=gt.${ant[0].fecha}&fecha=lt.${fecha}&posicion=eq.1&select=fecha`);
+    if (!medio) return null;
+    sinNumero = new Set(medio.map(r => r.fecha)).size;
+  }
+  return { numero: String(parseInt(ant[0].numero_sorteo, 10) + 1 + sinNumero).padStart(5, '0'), anterior: ant[0], sinNumero };
+}
+const nroClave = () => `${document.getElementById('fecha-sel').value}_${sorteoActual}`;
+const nroHayPublicados = clave => Object.keys(valoresAlCargar).some(k => k.startsWith(clave + '_'));
+// Cuando ya se sabe que ese sorteo no tiene número: busca cuál sería
+async function nroBuscarSugerido(fecha, sorteo) {
+  const clave = `${fecha}_${sorteo}`, miToken = NRO.token;
+  const s = await nroEsperado(fecha, sorteo);
+  if (miToken !== NRO.token) return;
+  if (s) NRO.sugeridos[clave] = s; else delete NRO.sugeridos[clave];
+  if (nroClave() === clave) pintarNro();
+}
+// Se redibuja solo si cambió: al salir del campo con un clic en "Usar", redibujar el botón en ese instante perdería el clic
+function nroPoner(el, html) { if (el.nroHtml !== html) { el.nroHtml = html; el.innerHTML = html; } }
+function pintarNro() {
+  const c = document.getElementById('nro-cartel');
+  if (!c) return;
+  const clave = nroClave(), campo = document.getElementById('num-sorteo').value.trim(), s = NRO.sugeridos[clave];
+  let h = '', fuerte = false;
+  if (usuarioActual && NRO.listo === clave && !bloqueoActual.bloqueado && !numeroSorteoGuardado[clave]) {
+    const hay = nroHayPublicados(clave), nombre = repNombreSorteo(sorteoActual);
+    if (campo) { if (hay && normalizarNumeroSorteo(campo).length === 5) { fuerte = true; h = `<span>⚠️ El N° <b>${escH(normalizarNumeroSorteo(campo))}</b> todavía no se guardó: tocá <b>💾 Guardar y publicar</b>.</span>`; } }
+    else if (hay || s) {
+      fuerte = hay;
+      const debe = s ? `Debería ser el <b>${s.numero}</b>` : '';
+      h = `<span>${hay ? `⚠️ <b>Falta el N° de sorteo de la ${nombre}.</b> ${debe ? debe + '.' : ''}` : `${debe}.`}${s ? `<small>La última ${nombre} con número (${fechaDicha(s.anterior.fecha)}) fue la ${escH(s.anterior.numero_sorteo)}${s.sinNumero ? ` y después ${s.sinNumero === 1 ? 'hubo 1 que quedó' : `hubo ${s.sinNumero} que quedaron`} sin número` : ''}.${hay ? '' : ' Si todavía no lo sabés, publicá igual.'}</small>` : hay ? '<small>Cuando lo sepas, escribilo y tocá Guardar y publicar.</small>' : ''}</span>`
+        + (s ? `<button class="btn btn-ghost" id="nro-usar" onclick="nroUsar()">Usar ${s.numero}</button>` : '');
+    }
+  }
+  if (NRO.volver && `${NRO.volver.fecha}_${NRO.volver.sorteo}` === clave) NRO.volver = null;   // ya volvió
+  if (NRO.volver && usuarioActual)
+    h += `<button class="btn btn-ghost" id="nro-volver" onclick="nroVolver()">← Volver a la ${repNombreSorteo(NRO.volver.sorteo)} del ${fechaDicha(NRO.volver.fecha)}</button>`;
+  nroPoner(c, h);
+  c.className = 'nro-cartel' + (fuerte ? ' fuerte' : '');
+  c.style.display = h ? 'flex' : 'none';
+  pintarNroPendientes();
+}
+// Lo pone en el campo; se guarda recién con "Guardar y publicar"
+function nroUsar() {
+  const s = NRO.sugeridos[nroClave()];
+  if (!s || bloqueoActual.bloqueado) return;
+  document.getElementById('num-sorteo').value = s.numero;
+  pintarNro();
+}
+// Los que quedaron sin número en los últimos días (al entrar y cuando cambia el día)
+async function nroTraerPendientes() {
+  if (!usuarioActual) return;
+  const hoy = tabFechaStr(new Date()), de = `${hoy}_${usuarioActual.agencia_id}`, desde = sumarDias(hoy, -NRO_DIAS), miToken = NRO.token;
+  if (NRO.pendDe === de) return;
+  NRO.pendDe = de;
+  const ag = `agencia_id=eq.${usuarioActual.agencia_id}&fecha=gte.${desde}&fecha=lte.${hoy}`;
+  const [nums, info] = await Promise.all([
+    consultarJson(`${SUPABASE_URL}/rest/v1/resultados?${ag}&posicion=eq.1&select=fecha,sorteo`),
+    consultarJson(`${SUPABASE_URL}/rest/v1/sorteos_info?${ag}&select=fecha,sorteo,numero_sorteo`)
+  ]);
+  if (miToken !== NRO.token) return;
+  if (!nums || !info) { NRO.pendDe = ''; return; }   // sin conexión: se prueba la próxima vez
+  const con = new Set(info.filter(r => nroVale(r.numero_sorteo)).map(r => `${r.fecha}_${r.sorteo}`));
+  let faltan = [...new Set(nums.map(r => `${r.fecha}_${r.sorteo}`))].filter(k => !con.has(k) && SORTEOS.includes(k.slice(11)));
+  if (faltan.length) {   // los marcados "sin actividad" no se pueden abrir para cargar
+    const sin = await consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=gte.${desde}&activo=eq.false&select=fecha_especial,sorteo`);
+    if (miToken !== NRO.token) return;
+    faltan = faltan.filter(k => !esDomingo(k.slice(0, 10)) && !(sin || []).some(r => `${r.fecha_especial}_${r.sorteo}` === k));
+  }
+  NRO.pend = new Set(faltan);
+  pintarNroPendientes();
+}
+function pintarNroPendientes() {
+  const c = document.getElementById('nro-pend');
+  if (!c) return;
+  const orden = k => k.slice(0, 10) + SORTEOS.indexOf(k.slice(11)), l = [...(NRO.pend || [])].filter(k => k !== nroClave()).sort((a, b) => (orden(a) < orden(b) ? -1 : 1));
+  c.style.display = l.length && usuarioActual ? 'flex' : 'none';
+  nroPoner(c, l.length ? `<span>📌 ${l.length === 1 ? 'Quedó un sorteo' : `Quedaron ${l.length} sorteos`} sin número:</span>` + l.slice(0, 6).map(k => `<button class="btn btn-ghost" onclick="nroIr('${k.slice(0, 10)}', '${k.slice(11)}')">${repNombreSorteo(k.slice(11))} del ${fechaDicha(k.slice(0, 10))}</button>`).join('') + (l.length > 6 ? `<span>y ${l.length - 6} más</span>` : '') : '');
+}
+function nroPuedeIrse() {
+  return !haySinPublicar() || confirm(`Hay algo escrito en la ${repNombreSorteo(sorteoActual)} que todavía no publicaste. Si seguís, se borra de la pantalla.\n\n¿Seguir igual?`);
+}
+async function nroIr(fecha, sorteo) {
+  if (guardadoEnCurso || !nroPuedeIrse()) return;
+  if (!NRO.volver) NRO.volver = { fecha: document.getElementById('fecha-sel').value, sorteo: sorteoActual };
+  await irASorteo(fecha, sorteo);
+}
+async function nroVolver() {
+  const v = NRO.volver;
+  if (!v || guardadoEnCurso || !nroPuedeIrse()) return;
+  NRO.volver = null;
+  await irASorteo(v.fecha, v.sorteo);
+}
 
 async function consultarJson(url, token = SUPABASE_KEY) {
   try {
@@ -4672,6 +4809,7 @@ async function logout() {
     }).catch(()=>{});
   }
   usuarioActual = null;
+  nroReiniciar();   // en esta misma página puede entrar otra agencia
   cartelesColapsados.clear();
   carteleColapsoInicializado = false;
   reiniciarPanel();
@@ -4816,6 +4954,8 @@ async function setTab(sorteo, el) {
   document.querySelectorAll('#tabs-sorteo .tab').forEach(t=>t.classList.remove('active'));
   el.classList.add('active');
   document.getElementById('num-sorteo').value = '';
+  NRO.listo = '';
+  pintarNro();
   // La cantidad por provincia y el chequeo de "sorteo sin actividad" son independientes:
   // corren al mismo tiempo (antes, uno detrás del otro, y el formulario se armaba dos veces).
   const [cantidades] = await Promise.all([
@@ -5488,14 +5628,18 @@ async function guardarTodoInterno() {
   const fecha = document.getElementById('fecha-sel').value;
   const campoNumSorteo = document.getElementById('num-sorteo');
   campoNumSorteo.value = normalizarNumeroSorteo(campoNumSorteo.value); // por si se tocó el botón sin salir del campo
-  const numSorteo = campoNumSorteo.value;
+  let numSorteo = campoNumSorteo.value;
   const sorteoDeEsteGuardado = sorteoActual; // se congela ACÁ — si el usuario cambia de
                                                // pestaña mientras esto espera respuestas de
                                                // red, este guardado sigue apuntando al sorteo
                                                // que estaba activo cuando se tocó el botón
   if (!fecha) { showToast('Seleccioná una fecha','err'); return; }
-  if (!numSorteo) { showToast('Ingresá el número de sorteo, tal como figura en el extracto','err'); return; }
-  if (numSorteo.length !== 5) { showToast('El número de sorteo tiene que tener 5 cifras. Revisá el extracto: si figura con menos de 4, completá con ceros adelante.','err'); return; }
+  // Sin el número de sorteo se publica igual y queda el aviso (ver "Si falta el número de sorteo"). Si ya había uno
+  // publicado y el campo quedó vacío, sigue el que estaba. Escrito a medias o mal, no: es un error de tipeo.
+  const claveNumero = `${fecha}_${sorteoDeEsteGuardado}`;
+  if (!numSorteo && numeroSorteoGuardado[claveNumero]) { numSorteo = numeroSorteoGuardado[claveNumero]; campoNumSorteo.value = numSorteo; }
+  const sinNumero = !numSorteo;
+  if (!sinNumero && numSorteo.length !== 5) { showToast('El número de sorteo tiene que tener 5 cifras. Revisá el extracto: si figura con menos de 4, completá con ceros adelante.','err'); return; }
   if (numSorteo === '00000') { showToast('⚠️ No se puede cargar un sorteo con el número 00000 — ingresá el número real','err'); return; }
 
   // Incompletos, hora y fecha, repetidos y cambios sobre lo ya publicado
@@ -5530,19 +5674,21 @@ async function guardarTodoInterno() {
     }
     if (vacias.length > 0) vaciasPorProvincia[p.key] = vacias;
   });
+  if (sinNumero && !rows.length && !Object.keys(vaciasPorProvincia).length) { showToast('No hay nada para publicar: no escribiste ningún número','err'); return; }
+  // ¿Lo único nuevo es el número de un sorteo que ya estaba publicado sin él?
+  const soloElNumero = !sinNumero && !numeroSorteoGuardado[claveNumero] && rows.length > 0 && !cambiosDeCarga(fecha, sorteoDeEsteGuardado).length;
 
   // Controles del número de sorteo — solo si cambió respecto de lo ya publicado para esta
   // fecha y sorteo. En la carga gradual de una simulación en vivo, solo la primera
   // publicación los hace; las siguientes no suman ninguna consulta.
-  const claveNumero = `${fecha}_${sorteoDeEsteGuardado}`;
-  if (numeroSorteoGuardado[claveNumero] !== numSorteo) {
+  if (!sinNumero && numeroSorteoGuardado[claveNumero] !== numSorteo) {
     const ag = usuarioActual.agencia_id;
     // Las dos consultas corren al mismo tiempo, así la publicación no demora más.
-    const [dup, anterior] = await Promise.all([
+    const [dup, corresponde] = await Promise.all([
       // ¿Este número ya se usó en OTRA fecha para este mismo sorteo? (el mismo día sí puede repetirse)
       consultarJson(`${SUPABASE_URL}/rest/v1/sorteos_info?agencia_id=eq.${ag}&sorteo=eq.${sorteoDeEsteGuardado}&numero_sorteo=eq.${numSorteo}&fecha=neq.${fecha}&select=fecha`),
-      // El último número cargado de este mismo sorteo en una fecha ANTERIOR
-      consultarJson(`${SUPABASE_URL}/rest/v1/sorteos_info?agencia_id=eq.${ag}&sorteo=eq.${sorteoDeEsteGuardado}&fecha=lt.${fecha}&order=fecha.desc&limit=1&select=fecha,numero_sorteo`)
+      // El que corresponde: el siguiente al último de este mismo sorteo (contando los que quedaron sin número)
+      nroEsperado(fecha, sorteoDeEsteGuardado)
     ]);
     // Si alguna consulta falla, ese control se saltea: no se frena una publicación en vivo
     // por una falla momentánea de la base.
@@ -5550,17 +5696,15 @@ async function guardarTodoInterno() {
       showToast(`⚠️ El sorteo N° ${numSorteo} ya se usó el ${dup[0].fecha} en este mismo tipo de sorteo`,'err');
       return;
     }
-    if (anterior && anterior[0] && anterior[0].numero_sorteo) {
-      const previo = parseInt(anterior[0].numero_sorteo, 10);
-      const nuevo = parseInt(numSorteo, 10);
+    if (corresponde) {
+      const { numero: esperado, anterior, sinNumero: huecos } = corresponde;
       // Los números se cargan todos los días, así que el correcto es SIEMPRE el siguiente
       // al último cargado de este mismo sorteo. Cualquier otra diferencia pide confirmación
       // (cifra de menos o de más, cifras invertidas, número de otro día).
-      if (!isNaN(previo) && nuevo !== previo + 1) {
-        const [a, m, d] = anterior[0].fecha.split('-');
+      if (parseInt(numSorteo, 10) !== parseInt(esperado, 10)) {
+        const [a, m, d] = anterior.fecha.split('-');
         const nombreSorteo = sorteoDeEsteGuardado.charAt(0).toUpperCase() + sorteoDeEsteGuardado.slice(1);
-        const esperado = String(previo + 1).padStart(5, '0');
-        const ok = confirm(`El número de sorteo debería ser el ${esperado}: la última ${nombreSorteo} cargada (${d}/${m}/${a}) fue el N° ${anterior[0].numero_sorteo}.\nEstás cargando el N° ${numSorteo}.\n\n¿Es correcto?`);
+        const ok = confirm(`El número de sorteo debería ser el ${esperado}: la última ${nombreSorteo} cargada${huecos ? ' con número' : ''} (${d}/${m}/${a}) fue el N° ${anterior.numero_sorteo}${huecos ? ` y después ${huecos === 1 ? 'hubo 1 que quedó' : `hubo ${huecos} que quedaron`} sin número` : ''}.\nEstás cargando el N° ${numSorteo}.\n\n¿Es correcto?`);
         if (!ok) {
           showToast('Revisá el número de sorteo en el extracto y volvé a publicar','err');
           campoNumSorteo.focus();
@@ -5625,13 +5769,18 @@ async function guardarTodoInterno() {
         posiciones.forEach(pos => { delete valoresAlCargar[`${fecha}_${sorteoDeEsteGuardado}_${provincia}_${pos}`]; });
         return { provincia, posiciones, ok: true };
       });
-      const tareaNumeroSorteo = fetchConRenovacion(`${SUPABASE_URL}/rest/v1/sorteos_info?on_conflict=fecha,sorteo,agencia_id`, {
+      const tareaNumeroSorteo = sinNumero ? Promise.resolve(true) : fetchConRenovacion(`${SUPABASE_URL}/rest/v1/sorteos_info?on_conflict=fecha,sorteo,agencia_id`, {
         method: 'POST',
         headers: { ...hdrs, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
         body: JSON.stringify([{ fecha, sorteo: sorteoDeEsteGuardado, numero_sorteo: numSorteo, agencia_id: usuarioActual.agencia_id }])
       }).then(r => r.ok).catch(() => false);
       const [okNumeroSorteo, ...resultadosBorrado] = await Promise.all([tareaNumeroSorteo, ...tareasBorrado]);
-      if (okNumeroSorteo) numeroSorteoGuardado[`${fecha}_${sorteoDeEsteGuardado}`] = numSorteo;
+      if (okNumeroSorteo && !sinNumero) {
+        if (numeroSorteoGuardado[claveNumero] !== numSorteo) NRO.sugeridos = {};   // cambia la cuenta de los que siguen
+        numeroSorteoGuardado[claveNumero] = numSorteo;
+      }
+      const faltaNro = sinNumero && NRO.listo === claveNumero;   // (si no se pudo traer lo publicado, no se sabe si falta)
+      if (NRO.pend) { if (faltaNro && rows.length) NRO.pend.add(claveNumero); else if (!sinNumero && okNumeroSorteo) NRO.pend.delete(claveNumero); }
       const posicionesSinBorrar = resultadosBorrado.filter(r => !r.ok).reduce((n, r) => n + r.posiciones.length, 0);
       const guardadoIncompleto = posicionesSinBorrar > 0 || !okNumeroSorteo;
       if (cambiosPublicados.length) anotarCambiosPublicados(fecha, sorteoDeEsteGuardado, cambiosPublicados, resultadosBorrado.filter(r => !r.ok));
@@ -5643,9 +5792,12 @@ async function guardarTodoInterno() {
         if (!okNumeroSorteo) faltas.push('no se pudo guardar el número de sorteo');
         showToast(`⚠️ Guardado incompleto: ${faltas.join(' y ')} — tocá "Guardar y publicar" de nuevo`, 'err');
         registrarActividad('Guardado incompleto', `${nombreSorteo} del ${fecha} — ${faltas.join(' y ')}`);
+      } else if (soloElNumero) {
+        showToast(`✅ Guardado el N° de sorteo: ${numSorteo}`,'ok');
+        registrarActividad('Número de sorteo cargado', `${nombreSorteo} del ${fecha} — N° ${numSorteo}`);
       } else if (rows.length > 0) {
-        showToast(`✅ ${rows.length} números publicados en pantalla`,'ok');
-        registrarActividad('Carga de números', `${nombreSorteo} del ${fecha} — ${rows.length} números`);
+        showToast(`✅ ${rows.length} números publicados en pantalla${faltaNro ? ' · ⚠️ Falta el N° de sorteo' : ''}`,'ok');
+        registrarActividad('Carga de números', `${nombreSorteo} del ${fecha} — ${rows.length} números${faltaNro ? ' (sin N° de sorteo)' : ''}`);
       } else if (Object.keys(vaciasPorProvincia).length > 0) {
         // Acá se entra cuando se vació todo el formulario a propósito (por ejemplo, para
         // corregir un sorteo mal cargado) — no hay "números publicados", lo que se hizo es
@@ -5661,6 +5813,7 @@ async function guardarTodoInterno() {
       }
       actualizarEstadoDia();
       actualizarIndicadoresPublicado();
+      pintarNro();
     } else {
       const err = await res.text();
       console.error(err);
@@ -5721,7 +5874,15 @@ async function cargarExistentes(silencioso = false) {
   // Si no hay número de sorteo guardado, el campo queda vacío y se ve "-----" (igual que la
   // grilla con "----"), para dejar claro que todavía no se cargó uno real.
   document.getElementById('num-sorteo').value = (sorteoInfo[0] && sorteoInfo[0].numero_sorteo) ? sorteoInfo[0].numero_sorteo : '';
-  if (sorteoInfo[0] && sorteoInfo[0].numero_sorteo) numeroSorteoGuardado[`${fecha}_${sorteoDeEstaLlamada}`] = sorteoInfo[0].numero_sorteo;
+  const claveNro = `${fecha}_${sorteoDeEstaLlamada}`;
+  if (document.getElementById('num-sorteo').value === '00000') document.getElementById('num-sorteo').value = '';   // (de antes: es como no tenerlo)
+  if (sorteoInfo[0] && nroVale(sorteoInfo[0].numero_sorteo)) {
+    numeroSorteoGuardado[claveNro] = sorteoInfo[0].numero_sorteo;
+    if (NRO.pend) NRO.pend.delete(claveNro);   // lo cargaron desde otra computadora
+  } else delete numeroSorteoGuardado[claveNro];
+  NRO.listo = claveNro;
+  pintarNro();
+  if (!numeroSorteoGuardado[claveNro]) nroBuscarSugerido(fecha, sorteoDeEstaLlamada); // no se espera
   if (!silencioso && (rows.length > 0 || sorteoInfo.length > 0)) showToast('📋 Datos existentes cargados','ok');
   return true;
 }
@@ -5737,13 +5898,24 @@ async function actualizarEstadoDia() {
   const nombres = {previa:'Previa',primera:'Primera',matutina:'Matutina',vespertina:'Vespertina',nocturna:'Nocturna'};
   const container = document.getElementById('estado-dia');
 
-  // Dos consultas chicas: qué provincias tienen la cabeza cargada en cada sorteo de ese día (25 renglones como mucho)
-  // y qué sorteos están marcados sin actividad en "Configuración de Sorteos" (fechas especiales).
-  const [cabezas, especiales] = await Promise.all([
+  nroTraerPendientes();   // (consulta una sola vez por día)
+  // Tres consultas chicas: qué provincias tienen la cabeza cargada en cada sorteo de ese día (25 renglones como mucho),
+  // qué sorteos están marcados sin actividad en "Configuración de Sorteos" (fechas especiales) y cuáles tienen número.
+  const [cabezas, especiales, conNumero] = await Promise.all([
     consultarJson(`${SUPABASE_URL}/rest/v1/resultados?fecha=eq.${fecha}&agencia_id=eq.${encodeURIComponent(usuarioActual.agencia_id)}&posicion=eq.1&select=sorteo,provincia`),
-    consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=eq.${fecha}&select=sorteo,activo,descripcion`)
+    consultarJson(`${SUPABASE_URL}/rest/v1/configuracion_sorteos?fecha_especial=eq.${fecha}&select=sorteo,activo,descripcion`),
+    consultarJson(`${SUPABASE_URL}/rest/v1/sorteos_info?fecha=eq.${fecha}&agencia_id=eq.${encodeURIComponent(usuarioActual.agencia_id)}&select=sorteo,numero_sorteo`)
   ]);
   if (miToken !== tokenEstadoDia) return; // llegó tarde: ya se eligió otra fecha
+  if (NRO.pend) (conNumero || []).forEach(r => { if (nroVale(r.numero_sorteo)) NRO.pend.delete(`${fecha}_${r.sorteo}`); });
+  pintarNroPendientes();
+  // Si otra persona ya cargó el número de este sorteo desde otra computadora, aparece
+  const deOtro = (conNumero || []).find(r => r.sorteo === sorteoActual), claveNro = `${fecha}_${sorteoActual}`;
+  if (deOtro && nroVale(deOtro.numero_sorteo) && NRO.listo === claveNro && !numeroSorteoGuardado[claveNro]) {
+    numeroSorteoGuardado[claveNro] = deOtro.numero_sorteo;
+    if (!document.getElementById('num-sorteo').value) document.getElementById('num-sorteo').value = deOtro.numero_sorteo;
+    pintarNro();
+  }
   const domingo = new Date(fecha + 'T12:00:00').getDay() === 0; // domingo: nunca hay sorteo (igual que en la TV)
 
   container.innerHTML = SORTEOS.map(s => {
@@ -5758,9 +5930,10 @@ async function actualizarEstadoDia() {
       nota = van ? '⚠️ Tiene números cargados' : especial && especial.descripcion ? especial.descripcion : domingo ? 'Domingo' : '';
     } else if (!faltan.length) pill = ['pill-green', '✓ Cargado'];
     else if (van) { pill = ['pill-gold', `${van} de ${PROVINCIAS.length}`]; if (faltan.length <= 2) nota = (faltan.length === 1 ? 'Falta ' : 'Faltan ') + faltan.join(' y '); }
+    const faltaNro = conNumero && van && !domingo && !especial && !conNumero.some(r => r.sorteo === s && nroVale(r.numero_sorteo));
     return `<div class="estado-cell">
         <div class="estado-nombre">${nombres[s]}</div>
-        <span class="pill ${pill[0]}">${pill[1]}</span>${nota ? `<div class="estado-nota">${escH(nota)}</div>` : ''}
+        <span class="pill ${pill[0]}">${pill[1]}</span>${nota ? `<div class="estado-nota">${escH(nota)}</div>` : ''}${faltaNro ? '<div class="estado-falta">⚠️ Falta el N°</div>' : ''}
       </div>`;
   }).join('');
 }
@@ -5888,6 +6061,7 @@ async function cargarSubagencias() {
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Control</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Fijas</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Tareas</th>
+            <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Recordatorios</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Quiniela</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Sueños</th>
             <th style="padding:10px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;text-align:left;">Raspaditas</th>
@@ -6098,6 +6272,19 @@ async function cargarSubagencias() {
                       <span style="font-size:11px;color:var(--muted);">Editar</span>
                     </label>
                   </div>
+                ` : `
+                  <span style="font-size:11px;color:var(--muted);opacity:.6;">— No disponible (Nivel 1)</span>
+                `}
+              </td>
+              <td style="padding:12px 10px;">
+                ${r.rol === 'admin' ? `
+                  <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;"
+                    title="Anotar cosas y que el sistema avise a la hora elegida (lo ven todos los que tienen este permiso en la agencia)">
+                    <input type="checkbox" ${r.puede_usar_recordatorios ? 'checked' : ''}
+                      onchange="toggleRecordatorios('${r.user_id}', ${r.puede_usar_recordatorios === true})"
+                      style="width:18px;height:18px;cursor:pointer;accent-color:var(--gold);">
+                    <span style="font-size:11px;color:var(--muted);">Usar</span>
+                  </label>
                 ` : `
                   <span style="font-size:11px;color:var(--muted);opacity:.6;">— No disponible (Nivel 1)</span>
                 `}
@@ -6720,6 +6907,32 @@ async function toggleTelekino(user_id, actual) {
   } catch(e) { showToast('Error','err'); cargarSubagencias(); }
 }
 
+// Recordatorios: un solo permiso ("Usar": ver, anotar, marcar como hecho y recibir los avisos), para los de nivel 2.
+async function toggleRecordatorios(user_id, actual) {
+  const nuevoEstado = !actual;
+  try {
+    const res = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${user_id}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': `Bearer ${usuarioActual.token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ puede_usar_recordatorios: nuevoEstado })
+      }
+    );
+    if (res.ok) {
+      showToast(nuevoEstado ? '✅ Recordatorios: puede usarlos' : '🚫 Permiso de Recordatorios deshabilitado', 'ok');
+    } else {
+      // Si todavía no se corrió migracion_recordatorios.sql, la columna no existe
+      showToast(res.status === 400 ? 'Falta correr migracion_recordatorios.sql en Supabase' : 'Error al cambiar el permiso', 'err');
+    }
+    cargarSubagencias();
+  } catch(e) { showToast('Error','err'); cargarSubagencias(); }
+}
+
 async function toggleEstadisticas(user_id, actual) {
   const nuevoEstado = !actual;
   try {
@@ -6777,7 +6990,7 @@ const NOMBRES_TABLAS = {
   control_clientes: 'Fijas: clientes', manual_contenido: 'Manual', movimientos_stock: 'Registros (stock)', anulaciones_lotes: 'Anulaciones',
   estimulos_recibos: 'Recibos Estímulo', habilitaciones_subagentes: 'Habilitación/Inhabilitación', sorteos_info: 'Números de sorteo',
   tablero_poceada: 'Poceada de la TV', tablero_panel: 'Panel de la TV', tablero_panel_dias: 'Panel de la TV (días)', carteles: 'Carteles',
-  tarjetas_personas: 'Tarjetas Navideñas', tareas: 'Tareas', tareas_hechas: 'Tareas (tildes)', telekino_sorteos: 'Telekino', telekino_config: 'Telekino (diseño)', usuarios_roles: 'Usuarios'
+  tarjetas_personas: 'Tarjetas Navideñas', tareas: 'Tareas', tareas_hechas: 'Tareas (tildes)', telekino_sorteos: 'Telekino', telekino_config: 'Telekino (diseño)', recordatorios: 'Recordatorios', suenos_revisado: 'Sueños (lo revisado)', usuarios_roles: 'Usuarios'
 };
 function nombreTabla(t) { return NOMBRES_TABLAS[t] || t; }
 function tamanoLegible(b) {
@@ -9287,12 +9500,12 @@ function cargarAgenciasEnSelectorUnaVez() {
 // Lo de esta página para "Permisos al día" (más abajo)
 const VIGIA = {
   pagina: 'el panel principal',
-  columnas: 'activo,rol,agencia_id,puede_hacer_reportes,puede_ver_estadisticas,puede_cargar_registros,puede_ver_inhabilitaciones,puede_ver_anulaciones,puede_ver_estimulos,puede_ver_tarjetas,puede_editar_tarjetas,puede_ver_control,puede_editar_control,puede_ver_fijas,puede_editar_fijas,puede_ver_tareas,puede_editar_tareas,puede_usar_quiniela,puede_ver_suenos,puede_usar_raspaditas,puede_usar_telekino,puede_controlar_ticket',
+  columnas: 'activo,rol,agencia_id,puede_hacer_reportes,puede_ver_estadisticas,puede_cargar_registros,puede_ver_inhabilitaciones,puede_ver_anulaciones,puede_ver_estimulos,puede_ver_tarjetas,puede_editar_tarjetas,puede_ver_control,puede_editar_control,puede_ver_fijas,puede_editar_fijas,puede_ver_tareas,puede_editar_tareas,puede_usar_recordatorios,puede_usar_quiniela,puede_ver_suenos,puede_usar_raspaditas,puede_usar_telekino,puede_controlar_ticket',
   ahora: r => ({ entra: true, rol: r.rol, agencia: r.agencia_id || '670-00' }),
   antes: () => ({ rol: usuarioActual.rol, agencia: usuarioActual.agencia_id }),
   // Los botones de las otras páginas: se muestran u ocultan según los permisos de ahora
   alDia: r => {
-    ['puede_hacer_reportes', 'puede_ver_estadisticas', 'puede_cargar_registros', 'puede_ver_inhabilitaciones', 'puede_ver_anulaciones', 'puede_ver_estimulos', 'puede_ver_tarjetas', 'puede_editar_tarjetas', 'puede_ver_control', 'puede_editar_control', 'puede_ver_fijas', 'puede_editar_fijas', 'puede_ver_tareas', 'puede_editar_tareas', 'puede_usar_quiniela', 'puede_ver_suenos', 'puede_usar_raspaditas', 'puede_usar_telekino', 'puede_controlar_ticket'].forEach(k => { if (k in r) usuarioActual[k] = r[k] === true; });
+    ['puede_hacer_reportes', 'puede_ver_estadisticas', 'puede_cargar_registros', 'puede_ver_inhabilitaciones', 'puede_ver_anulaciones', 'puede_ver_estimulos', 'puede_ver_tarjetas', 'puede_editar_tarjetas', 'puede_ver_control', 'puede_editar_control', 'puede_ver_fijas', 'puede_editar_fijas', 'puede_ver_tareas', 'puede_editar_tareas', 'puede_usar_recordatorios', 'puede_usar_quiniela', 'puede_ver_suenos', 'puede_usar_raspaditas', 'puede_usar_telekino', 'puede_controlar_ticket'].forEach(k => { if (k in r) usuarioActual[k] = r[k] === true; });
     pintarBotonesDePermisos();
   }
 };
@@ -9306,7 +9519,7 @@ const VIGIA = {
 //  · si no cambió nada (o le dieron más permisos) → no pasa nada: no se pierde lo que se está cargando.
 // En la misma consulta viene si el Superadmin pidió actualizar las páginas (después de subir código nuevo:
 // admin → Super Admin → 🎨 Visual): abajo aparece un aviso con un botón, y a los minutos que eligió se
-// actualiza sola. También en la pantalla de ingreso.
+// actualiza sola. También en la pantalla de ingreso. Y vienen los recordatorios que hay que avisar.
 // Es una consulta chiquita (solo las columnas que hacen falta). Lo de esta página está en VIGIA (arriba).
 // =====================
 (function () {
@@ -9331,6 +9544,7 @@ const VIGIA = {
     if (!conSesion && !conRpc) return;   // en el ingreso, solo se revisa la versión (y eso necesita el SQL)
     revisando = true;
     ultima = Date.now();
+    const quien = conSesion ? usuarioDelToken(usuarioActual.token) : null;   // (por si justo sale uno y entra otro)
     const primera = alAbrir;   // solo la primerísima revisión (aunque falle) cuenta como "apenas se abrió"
     alAbrir = false;
     try {
@@ -9349,6 +9563,7 @@ const VIGIA = {
           const j = await res.json();
           if (saliendo) return;
           revisarVersion(j, primera);
+          if (conSesion && window.recordatoriosLlegaron) recordatoriosLlegaron(j, quien);   // ⏰ los recordatorios (más abajo)
           if (!conSesion || typeof usuarioActual === 'undefined' || !usuarioActual) return;
           r = j && j.usuario;
         }
@@ -9477,6 +9692,228 @@ const VIGIA = {
     if (deLaCopia) { alAbrir = true; revisar(); }   // salió de la copia guardada: se revisa ya (una consulta chiquita)
   }
   if (document.readyState === 'complete') alCargar(); else window.addEventListener('load', alCargar, { once: true });
+})();
+
+// =====================
+// ⏰ RECORDATORIOS: EL CARTEL — Cuando llega la hora de algo anotado en Recordatorios, aparece abajo a la izquierda
+// en cualquier página con la sesión iniciada. Sin sonido, y sin sacar el cursor de donde se está escribiendo.
+//  · Lo que hay que avisar viene en la revisión de cada minuto ("Permisos al día", arriba), con 2 minutos de
+//    anticipación: así sale a la hora justa y no hay consultas de más (una sola, chiquita, al entrar).
+//  · Vale la hora de la base: no importa si el reloj de esta compu está adelantado o atrasado.
+//  · Si falta migracion_recordatorios.sql o no se tiene el permiso, no pasa nada.
+// Este bloque es igual en todas las páginas.
+// =====================
+(function () {
+  const GRACIA = 90 * 1000;             // lo que se acaba de resolver acá no vuelve a aparecer por una respuesta que venía en camino
+  const EN_LA_PAGINA = /\/recordatorios\.html$/.test(location.pathname);   // ahí ya se ve la lista: al entrar, el cartel va achicado
+  let quien = null, entroEn = 0, pedido = false, estreno = true, lista = [], desfase = 0, achicado = false;
+  let vistos = new Set(), resueltos = new Map(), eligiendo = null, ocupado = null, nota = null, firma = '';
+  const clave = x => x.id + '|' + Date.parse(x.avisa_en);
+  const usuarioDe = t => { try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; } };
+  const sesion = () => {
+    try { return !window.vigiaSaliendo && typeof usuarioActual !== 'undefined' && usuarioActual && usuarioActual.token ? usuarioDe(usuarioActual.token) : null; } catch (e) { return null; }
+  };
+  const ahora = () => Date.now() + desfase;
+  const resuelto = x => { const t = resueltos.get(clave(x)); return t !== undefined && Date.now() - t < GRACIA; };
+  const vencidos = () => lista.filter(x => Date.parse(x.avisa_en) <= ahora() && !resuelto(x));
+
+  // Lo que llega de la base (en la revisión de cada minuto o en la consulta de al entrar)
+  function llegaron(j, de) {
+    if (!j || !Array.isArray(j.avisos) || !de || de !== sesion()) { if (j && j.avisos === null && de && de === sesion()) lista = []; pintar(); return; }
+    const b = Date.parse(j.ahora);
+    if (Number.isFinite(b)) desfase = b - Date.now();
+    lista = j.avisos;
+    pintar();
+    estreno = false;
+  }
+  async function llamar(funcion, cuerpo) {
+    const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+    const res = await pedir(`${SUPABASE_URL}/rest/v1/rpc/${funcion}`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo)
+    });
+    if (!res.ok) { const e = new Error('Error ' + res.status); e.status = res.status; throw e; }
+    return res.json();
+  }
+  async function pedir() {
+    const de = sesion();
+    if (!de) return;
+    // (la misma revisión de cada minuto, sin pedir permisos; si falta migracion_recordatorios.sql, no trae avisos)
+    try { llegaron(await llamar('revisar_sesion', { p_columnas: [] }), de); } catch (e) { /* sin conexión: se espera a la revisión de cada minuto */ }
+  }
+
+  // Marcar como hecho, posponer o deshacer
+  async function hacer(x, funcion, cuerpo) {
+    if (ocupado) return;
+    const de = sesion();
+    if (!de) return;
+    ocupado = x.id; nota = null; pintar();
+    try {
+      const r = await llamar(funcion, { p_id: x.id, ...cuerpo });
+      if (de !== sesion()) return;
+      if (cuerpo.p_hecho === false) {           // Deshacer
+        if (r.estado === 'pendiente') { resueltos.delete(clave(x)); if (!lista.some(y => y.id === x.id)) lista.push(x); }
+        else poner(r.estado === 'siguio' ? 'Ya no se puede deshacer: el próximo también está hecho.' : 'Ese recordatorio ya no está.', null);
+      } else {
+        resueltos.set(clave(x), Date.now());
+        eligiendo = null;
+        if (r.estado === 'hecho') poner('✓ Hecho.' + (r.siguiente ? ` El próximo: ${cuando(r.siguiente)}.` : ''), x);
+        else if (r.estado === 'pospuesto') poner(`⏳ Avisa de nuevo ${cuando(r.fila)}.`, null);
+        else if (r.estado === 'ya') poner(`Ya lo había marcado ${r.por || 'otra persona'}.`, null);
+        else poner('Ese recordatorio ya no está.', null);
+      }
+      window.dispatchEvent(new CustomEvent('recordatorios-cambio'));
+    } catch (e) {
+      if (de !== sesion()) return;
+      poner(e instanceof TypeError ? '❌ Sin conexión: no se guardó. Probá de nuevo.' : '❌ No se pudo guardar. Probá de nuevo.', null);
+    } finally {
+      ocupado = null; pintar();
+    }
+  }
+  function poner(texto, deshacer) { nota = { texto, deshacer, hasta: Date.now() + 8000 }; }
+
+  // "hoy 10:30", "mañana 10:30", "lun 04/01 10:30" (con lo pospuesto, si se pospuso)
+  const dos = n => String(n).padStart(2, '0');
+  function cuando(x) {
+    const d = x.pospuesto ? new Date(x.pospuesto) : null, a = new Date(ahora());
+    const f = d ? `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}` : x.fecha;
+    const h = d ? (x.hora || d.getHours() || d.getMinutes() ? `${dos(d.getHours())}:${dos(d.getMinutes())}` : '') : String(x.hora || '').slice(0, 5);
+    const dia = n => { const z = new Date(a.getFullYear(), a.getMonth(), a.getDate() + n); return `${z.getFullYear()}-${dos(z.getMonth() + 1)}-${dos(z.getDate())}`; };
+    const p = String(f).split('-').map(Number);
+    const et = f === dia(0) ? 'hoy' : f === dia(1) ? 'mañana' : f === dia(-1) ? 'ayer' : `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(p[0], p[1] - 1, p[2]).getDay()]} ${dos(p[2])}/${dos(p[1])}`;
+    return et + (h ? ' ' + h : '');
+  }
+
+  function crear(etiqueta, clase, texto) { const e = document.createElement(etiqueta); if (clase) e.className = clase; if (texto !== undefined) e.textContent = texto; return e; }
+  function boton(texto, clase, alTocar, titulo) {
+    const b = crear('button', 'rec-b ' + clase, texto);
+    b.type = 'button'; if (titulo) b.title = titulo;
+    b.disabled = ocupado !== null;
+    b.onclick = alTocar;
+    return b;
+  }
+  function estilos() {
+    if (document.getElementById('rec-estilos')) return;
+    const s = document.createElement('style');
+    s.id = 'rec-estilos';
+    s.textContent = `
+#rec-cartel{position:fixed;left:12px;bottom:12px;z-index:8990;width:min(340px,calc(100vw - 24px));background:#13161b;border:1px solid #f0b429;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.6);font-family:"DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:left;overflow:hidden;}
+#rec-cartel.rec-chico{width:auto;border-radius:999px;}
+#rec-cartel.rec-nuevo{animation:rec-late 1s ease-in-out 3;}
+@keyframes rec-late{50%{box-shadow:0 0 0 6px rgba(240,180,41,.35),0 10px 34px rgba(0,0,0,.6);}}
+@media (prefers-reduced-motion:reduce){#rec-cartel.rec-nuevo{animation:none;}}
+@media print{#rec-cartel{display:none !important;}}
+#rec-cartel .rec-cab{display:flex;align-items:center;gap:8px;background:#f0b429;color:#000;padding:7px 8px 7px 13px;font-weight:700;font-size:14.5px;}
+#rec-cartel .rec-cab span{flex:1;}
+#rec-cartel .rec-lista{max-height:min(52vh,430px);overflow:auto;}
+#rec-cartel .rec-item{padding:11px 13px 12px;border-bottom:1px solid #22262f;}
+#rec-cartel .rec-item:last-child{border-bottom:0;}
+#rec-cartel .rec-texto{font-size:15.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+#rec-cartel .rec-det{font-size:13px;line-height:1.4;color:#c9ccd3;margin-top:3px;white-space:pre-line;overflow-wrap:anywhere;max-height:110px;overflow:auto;}
+#rec-cartel .rec-info{font-size:12px;color:#8a909b;margin-top:4px;}
+#rec-cartel .rec-info b{color:#ff6b76;font-weight:600;}
+#rec-cartel .rec-bs{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;align-items:center;}
+#rec-cartel .rec-b{font:600 13px "DM Sans",system-ui,sans-serif;border-radius:9px;padding:8px 12px;cursor:pointer;border:1px solid #2c313c;background:#191c23;color:#e8eaf0;}
+#rec-cartel .rec-b:disabled{opacity:.55;cursor:default;}
+#rec-cartel .rec-si{background:#3ecf8e;border-color:#3ecf8e;color:#06140d;}
+#rec-cartel .rec-min{background:transparent;border:0;color:#000;font-size:19px;line-height:1;padding:3px 9px;}
+#rec-cartel .rec-pildora{border:0;background:#f0b429;color:#000;border-radius:999px;font-size:15px;font-weight:700;padding:10px 16px;}
+#rec-cartel .rec-nota{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.4;padding:9px 13px;background:#191c23;border-top:1px solid #22262f;}
+#rec-cartel .rec-nota span{flex:1;min-width:140px;}
+#rec-cartel .rec-pie{padding:8px 13px;border-top:1px solid #22262f;font-size:12.5px;}
+#rec-cartel .rec-pie a{color:#f0b429;}`;
+    document.head.appendChild(s);
+  }
+  // Arma el cartel (solo si cambió algo: así no se pierde un clic a medio hacer)
+  function pintar() {
+    let caja = document.getElementById('rec-cartel');
+    const items = quien && quien === sesion() ? vencidos() : [];
+    if (nota && (Date.now() > nota.hasta || !quien)) nota = null;
+    if (!items.length && !nota) { if (caja) caja.remove(); firma = ''; eligiendo = null; return; }
+    let nuevo = false;
+    items.forEach(x => { if (!vistos.has(clave(x))) { vistos.add(clave(x)); nuevo = true; } });
+    if (nuevo) achicado = EN_LA_PAGINA && estreno;
+    const f = JSON.stringify([items.map(x => [clave(x), x.texto, x.detalle, x.repite, x.privado, cuando(x)]), achicado, eligiendo, ocupado, nota && nota.texto]);
+    if (!caja || f !== firma || nuevo) {
+      firma = f;
+      estilos();
+      const arriba = caja && caja.querySelector('.rec-lista') ? caja.querySelector('.rec-lista').scrollTop : 0;
+      if (!caja) {
+        caja = crear('div');
+        caja.id = 'rec-cartel';
+        caja.setAttribute('role', 'status');
+        caja.addEventListener('mousedown', ev => { if (ev.target.closest('button')) ev.preventDefault(); });   // no saca el cursor de donde se escribe
+        caja.addEventListener('click', ev => ev.stopPropagation());
+        document.body.appendChild(caja);
+      }
+      caja.replaceChildren();
+      const chico = achicado && items.length > 0;
+      caja.className = (chico ? 'rec-chico' : '') + (nuevo ? ' rec-nuevo' : '');
+      if (chico) caja.appendChild(boton(`⏰ ${items.length}`, 'rec-pildora', () => { achicado = false; pintar(); }, 'Ver los recordatorios'));
+      else {
+        if (items.length) {
+          const cab = crear('div', 'rec-cab');
+          cab.appendChild(crear('span', '', items.length === 1 ? '⏰ Recordatorio' : `⏰ ${items.length} recordatorios`));
+          cab.appendChild(boton('–', 'rec-min', () => { achicado = true; eligiendo = null; pintar(); }, 'Achicar'));
+          caja.appendChild(cab);
+          const l = crear('div', 'rec-lista');
+          items.forEach(x => l.appendChild(renglon(x)));
+          caja.appendChild(l);
+          l.scrollTop = arriba;
+        }
+        if (nota) {
+          const n = crear('div', 'rec-nota'), de = nota.deshacer;
+          n.appendChild(crear('span', '', nota.texto));
+          if (de) n.appendChild(boton('Deshacer', '', () => hacer(de, 'recordatorio_hecho', { p_hecho: false })));
+          caja.appendChild(n);
+        }
+        if (items.length && !EN_LA_PAGINA) {
+          const pie = crear('div', 'rec-pie'), a = crear('a', '', 'Ver todos en Recordatorios');
+          a.href = 'recordatorios.html'; a.target = '_blank'; a.rel = 'noopener';   // en otra pestaña: acá no se pierde lo que se está haciendo
+          pie.appendChild(a);
+          caja.appendChild(pie);
+        }
+      }
+    }
+    // Si abajo está el aviso de "hay una versión nueva", queda arriba de ese aviso
+    const v = document.getElementById('vigia-version'), abajo = (v ? v.offsetHeight + 24 : 12) + 'px';
+    if (caja.style.bottom !== abajo) caja.style.bottom = abajo;
+  }
+  function renglon(x) {
+    const d = crear('div', 'rec-item');
+    d.dataset.id = x.id;
+    d.appendChild(crear('div', 'rec-texto', x.texto));
+    if (x.detalle) d.appendChild(crear('div', 'rec-det', x.detalle));
+    const info = crear('div', 'rec-info'), c = cuando(x), hoy = c.startsWith('hoy');
+    info.appendChild(crear(hoy ? 'span' : 'b', '', hoy ? c : `Atrasado: era ${c}`));
+    info.appendChild(document.createTextNode((x.creado_por ? ` · lo anotó ${x.creado_por}` : '') + (x.repite ? ' · 🔁 se repite' : '') + (x.privado ? ' · 🔒 solo vos' : '')));
+    d.appendChild(info);
+    const bs = crear('div', 'rec-bs');
+    if (eligiendo === x.id) {
+      [['10m', '10 min'], ['1h', '1 hora'], ['manana', 'Mañana']].forEach(([k, t]) => bs.appendChild(boton(t, '', () => hacer(x, 'recordatorio_posponer', { p_cuanto: k }))));
+      bs.appendChild(boton('✕', '', () => { eligiendo = null; pintar(); }, 'No posponer'));
+    } else {
+      bs.appendChild(boton('✓ Hecho', 'rec-si', () => hacer(x, 'recordatorio_hecho', { p_hecho: true })));
+      bs.appendChild(boton('⏳ Posponer', '', () => { eligiendo = x.id; pintar(); }));
+    }
+    d.appendChild(bs);
+    return d;
+  }
+
+  // Cada segundo (sin consultar nada): si entró o salió alguien, y si llegó la hora de algo
+  setInterval(() => {
+    const s = sesion();
+    if (s !== quien) {
+      quien = s; entroEn = Date.now(); pedido = false; estreno = true; lista = []; achicado = false; vistos = new Set(); resueltos = new Map(); eligiendo = null; ocupado = null; nota = null;
+    }
+    if (quien && !pedido && Date.now() - entroEn >= 1500) { pedido = true; pedir(); }
+    pintar();
+  }, 1000);
+  window.recordatoriosLlegaron = llegaron;
+  window.recordatoriosPedir = pedir;      // (la página Recordatorios, cuando se anota o se cambia algo que avisa ya)
+  window.recordatoriosResuelto = x => { resueltos.set(clave(x), Date.now()); pintar(); };
+  window.recordatoriosVolvio = x => { resueltos.delete(clave(x)); };
 })();
 
 // =====================

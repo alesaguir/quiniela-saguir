@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script>
+// Permisos al día (ver al final de la página): al sacar a alguien, sale sin preguntar "¿salir sin guardar?"
+window.addEventListener('beforeunload', ev => { if (window.vigiaSaliendo) ev.stopImmediatePropagation(); });
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f0b429">
+<link rel="manifest" href="/quiniela-saguir/manifest.json">
+<link rel="icon" type="image/png" href="/quiniela-saguir/icon-192.png">
+<link rel="apple-touch-icon" href="/quiniela-saguir/icon-192.png">
+<title>Recordatorios — Quiniela Saguir</title>
+<!-- Letras de la página (las mismas de las otras) -->
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0a0c10; --surface:#111318; --surface2:#191c23;
+    --border:#22262f; --gold:#f0b429; --red:#e63946;
+    --green:#2ec4b6; --ok:#3ecf8e; --text:#e8eaf0; --muted:#6b7280; --radius:12px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+  .login-wrap{flex:1;display:flex;align-items:center;justify-content:center;}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:40px;width:100%;max-width:380px;}
+  .login-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:2px;color:var(--gold);margin-bottom:6px;}
+  .login-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+  .form-group{margin-bottom:16px;}
+  .form-label{font-size:11px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;display:block;margin-bottom:6px;}
+  .form-input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:11px 13px;font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:all 0.2s;}
+  .form-input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,180,41,0.1);}
+  .form-input:disabled{opacity:.6;}
+  textarea.form-input{resize:vertical;min-height:64px;line-height:1.4;}
+
+  .btn{padding:12px 20px;border-radius:var(--radius);font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;border:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;}
+  .btn:disabled{opacity:.5;cursor:default;}
+  .btn-primary{background:var(--gold);color:#000;}
+  .btn-primary:hover:not(:disabled){background:#ffd166;}
+  .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+  .btn-ghost:hover:not(:disabled){border-color:var(--gold);}
+  .btn-danger{background:rgba(230,57,70,0.15);color:var(--red);border:1px solid rgba(230,57,70,0.3);}
+  .btn-chico{padding:7px 12px;font-size:12.5px;border-radius:9px;}
+  .btn-ancho{width:100%;}
+  .error-msg{color:var(--red);font-size:13px;margin-top:8px;display:none;}
+
+  .app{display:none;flex-direction:column;min-height:100vh;}
+  .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;flex-wrap:wrap;row-gap:10px;}
+  .topbar-logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px;color:var(--gold);}
+  .topbar-logo span{color:var(--text);}
+  .topbar-right{display:flex;align-items:center;gap:12px;flex-wrap:wrap;row-gap:10px;}
+  .user-chip{background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--muted);}
+  .content{padding:24px;max-width:980px;margin:0 auto;width:100%;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:18px;}
+  .card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface2);flex-wrap:wrap;gap:8px;}
+  .card-title{font-family:'Bebas Neue',sans-serif;font-size:19px;letter-spacing:1px;}
+  .card-title small{font-family:'DM Sans',sans-serif;font-size:12px;letter-spacing:0;color:var(--muted);font-weight:500;}
+  .card-body{padding:18px;}
+  .ayuda{color:var(--muted);font-size:12px;line-height:1.5;}
+
+  .toast{position:fixed;bottom:24px;right:24px;padding:14px 20px;border-radius:12px;font-size:14px;font-weight:500;box-shadow:0 8px 32px rgba(0,0,0,0.4);transform:translateY(80px);opacity:0;transition:all 0.35s cubic-bezier(0.16,1,0.3,1);z-index:9999;border:1px solid;max-width:380px;pointer-events:none;}
+  .toast.show{transform:translateY(0);opacity:1;}
+  .toast-ok{background:var(--surface);border-color:var(--green);color:var(--green);}
+  .toast-err{background:var(--surface);border-color:var(--red);color:var(--red);}
+  .loading{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,0.3);border-top-color:#000;border-radius:50%;animation:spin 0.7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .access-denied{text-align:center;padding:60px 20px;color:var(--muted);line-height:1.6;}
+  .access-denied h2{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;color:var(--text);margin-bottom:10px;}
+
+  .aviso{font-size:12.5px;line-height:1.5;border-radius:9px;padding:9px 12px;margin-bottom:12px;}
+  .aviso-oro{color:var(--gold);background:rgba(240,180,41,0.08);border:1px solid rgba(240,180,41,0.35);}
+  .aviso-rojo{color:var(--red);background:rgba(230,57,70,0.08);border:1px solid rgba(230,57,70,0.35);}
+  .aviso:empty{display:none;}
+  .vacio{color:var(--muted);font-size:13px;padding:10px 2px;}
+  .etiq{display:inline-block;font-size:11px;border-radius:999px;padding:1px 8px;white-space:nowrap;border:1px solid var(--border);color:var(--muted);}
+  .etiq-oro{color:var(--gold);border-color:rgba(240,180,41,.45);}
+  .etiq-rojo{color:var(--red);border-color:rgba(230,57,70,.5);background:rgba(230,57,70,.08);}
+  .etiq-verde{color:var(--ok);border-color:rgba(62,207,142,.45);}
+  .chk{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13.5px;}
+  .chk input{width:17px;height:17px;accent-color:var(--gold);cursor:pointer;}
+  .btn-ico{background:transparent;border:1px solid transparent;color:var(--muted);border-radius:7px;padding:5px 8px;cursor:pointer;font-size:14px;}
+  .btn-ico:hover:not(:disabled){border-color:var(--border);color:var(--text);}
+  .btn-ico:disabled{opacity:.3;cursor:default;}
+  .btn-txt{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:7px;padding:5px 9px;cursor:pointer;font-size:12px;}
+  .btn-txt:hover{border-color:var(--gold);}
+  /* Ventanas */
+  .modal-fondo{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:9000;padding:16px;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;width:100%;max-width:460px;max-height:92vh;overflow:auto;}
+  .modal-titulo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:1px;margin-bottom:8px;}
+  .modal-texto{font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;white-space:pre-line;}
+  .modal-botones{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;flex-wrap:wrap;}
+
+  @media (max-width: 640px) {
+    .topbar{padding:12px 16px;}
+    .topbar-logo{font-size:18px;flex:1 1 100%;}
+    .topbar-right{width:100%;justify-content:flex-start;}
+    .content{padding:12px;}
+    .card-body{padding:14px;}
+  }
+
+  /* Anotar */
+  .r-texto{font-size:17px;padding:14px 15px;}
+  .r-cuando{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;}
+  .r-cuando .form-input{width:auto;padding:8px 10px;}
+  .r-cuando select.form-input{padding:9px 10px;}
+  .filtro{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:999px;padding:7px 14px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;}
+  .filtro.activa{border-color:var(--gold);color:var(--gold);background:rgba(240,180,41,.08);}
+  .r-pie{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px;}
+  .r-avisa{flex:1 1 220px;font-size:13.5px;line-height:1.45;color:var(--muted);}
+  .r-avisa.si{color:var(--ok);}
+  .r-avisa.ojo{color:var(--gold);}
+  .r-avisa.mal{color:var(--red);}
+  .r-detalle{margin-top:10px;}
+  input[type=date],input[type=time],select{color-scheme:dark;}
+  .btn-txt{font-family:'DM Sans',sans-serif;}
+
+  /* La lista */
+  .g-tit{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1px;margin:18px 0 2px;display:flex;align-items:baseline;gap:8px;}
+  .g-tit:first-child{margin-top:0;}
+  .g-tit small{font-family:'DM Sans',sans-serif;font-size:12px;color:var(--muted);letter-spacing:0;font-weight:500;}
+  .g-tit.ya{color:var(--red);}
+  .rec{display:flex;gap:12px;align-items:flex-start;padding:11px 6px;border-bottom:1px solid rgba(255,255,255,.05);}
+  .rec.ya{background:rgba(230,57,70,.07);box-shadow:inset 3px 0 0 var(--red);padding-left:12px;border-radius:8px;}
+  .redondo{width:28px;height:28px;border:2px solid #4a5160;border-radius:50%;background:transparent;flex:none;cursor:pointer;color:transparent;font-size:15px;font-weight:700;line-height:1;margin-top:1px;}
+  .redondo:hover:not(:disabled){border-color:var(--ok);color:var(--ok);}
+  .rec.hecho .redondo{background:var(--ok);border-color:var(--ok);color:#06140d;cursor:default;}
+  .rec-c{flex:1;min-width:0;}
+  .rec-t{font-size:15.5px;line-height:1.4;overflow-wrap:anywhere;}
+  .rec.hecho .rec-t{color:#8a909b;text-decoration:line-through;}
+  .rec-d{font-size:13px;line-height:1.45;color:var(--muted);white-space:pre-line;overflow-wrap:anywhere;margin-top:2px;}
+  .rec-i{font-size:12px;color:var(--muted);margin-top:5px;display:flex;gap:6px 10px;flex-wrap:wrap;align-items:center;}
+  .acciones{display:flex;gap:2px;flex:none;align-items:center;}
+  .quien{color:var(--ok);font-weight:600;}
+  .plegar{width:100%;text-align:left;background:transparent;border:0;color:inherit;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0;}
+  @media (max-width: 640px) {
+    .r-cuando .form-input{flex:1 1 130px;}
+    .r-cuando select.form-input{flex:1 1 100%;}
+    .r-pie .btn-primary{width:100%;}
+  }
+</style>
+
+<body>
+
+<div class="login-wrap" id="login-wrap">
+  <div class="login-box">
+    <div class="login-title">Recordatorios</div>
+    <div class="login-sub">Quiniela Agencia N° 670 · Anotar y que avise</div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="inp-user" type="email" placeholder="tu@email.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="form-input" id="inp-pass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div class="error-msg" id="login-error">Usuario o contraseña incorrectos</div>
+    <br>
+    <button class="btn btn-primary btn-ancho" onclick="login()" id="btn-login">Ingresar</button>
+    <div style="text-align:center;margin-top:16px;">
+      <a href="admin.html" style="font-size:12.5px;color:var(--muted);text-decoration:underline;">← Volver al panel principal</a>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="topbar-logo">Quiniela<span>Saguir</span> — Recordatorios</div>
+    <div class="topbar-right">
+      <a href="admin.html" class="btn btn-ghost" style="padding:7px 14px;font-size:13px;">← Panel principal</a>
+      <span class="user-chip" id="chip-user">—</span>
+      <button class="btn btn-ghost" onclick="logout()" style="padding:7px 14px;font-size:13px;">Salir</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="sin-permiso" style="display:none;" class="access-denied">
+      <h2>Sin acceso a esta sección</h2>
+      <div>Tu usuario no tiene el permiso de Recordatorios. Pedile al Superadmin que te lo active en el panel principal.</div>
+    </div>
+    <div id="falta-sql" style="display:none;" class="access-denied">
+      <h2>Falta preparar la base de datos</h2>
+      <div>Corré una sola vez el archivo <b>migracion_recordatorios.sql</b> en Supabase → SQL Editor, y después volvé a entrar a esta página.</div>
+    </div>
+    <div id="error-carga" style="display:none;" class="access-denied">
+      <h2>No se pudieron traer los recordatorios</h2>
+      <div id="error-carga-texto"></div>
+      <button class="btn btn-ghost" style="margin-top:16px;" onclick="initApp()">🔄 Volver a intentar</button>
+    </div>
+    <div id="cargando" style="display:none;" class="access-denied">Cargando…</div>
+
+    <div id="contenido" style="display:none;">
+      <div class="card">
+        <div class="card-header"><div class="card-title">✏️ Anotar</div></div>
+        <div class="card-body" id="n-campos"></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">⏰ Pendientes <small id="r-cuantos"></small></div>
+          <button class="btn btn-ghost btn-chico" id="btn-actualizar" onclick="actualizar()">🔄 Actualizar</button>
+        </div>
+        <div class="card-body" id="r-lista"></div>
+      </div>
+      <div class="card">
+        <div class="card-header"><button class="plegar" id="h-boton" aria-expanded="false" onclick="verHechos()"><span class="card-title">✅ Hechos <small>— los últimos</small></span><span id="h-flecha">▸</span></button></div>
+        <div class="card-body" id="h-lista" style="display:none;"></div>
+      </div>
+      <div class="ayuda" style="padding:0 4px 90px;">Cuando llega la hora aparece un cartel abajo a la izquierda, en cualquier página del sistema que esté abierta con la sesión iniciada. Si a esa hora no hay ninguna abierta, avisa apenas se abra una.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Ventana para confirmar -->
+<div class="modal-fondo" id="modal">
+  <div class="modal">
+    <div class="modal-titulo" id="modal-titulo"></div>
+    <div class="modal-texto" id="modal-texto"></div>
+    <div class="modal-botones">
+      <button class="btn btn-ghost btn-chico" id="modal-cancelar">Cancelar</button>
+      <button class="btn btn-primary btn-chico" id="modal-aceptar">Aceptar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Ventana para cambiar un recordatorio -->
+<div class="modal-fondo" id="modal-editar">
+  <div class="modal" style="max-width:620px;">
+    <div class="modal-titulo">Cambiar el recordatorio</div>
+    <div id="e-campos"></div>
+    <div class="error-msg" id="e-error"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = 'https://tpqmmktgkvdtpxdmdfzl.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_IvCH3LrdfZmCSwbN0TGvCg_-FuOVyYM';
+
+let usuarioActual = null;
+
+const $ = id => document.getElementById(id);
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function showToast(msg, tipo = 'ok') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast toast-${tipo} show`;
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => t.classList.remove('show'), tipo === 'err' ? 5500 : 3200);
+}
+const AG = () => usuarioActual.agencia_id;
+const agq = () => encodeURIComponent(AG());
+
+// =====================
+// FECHAS Y HORAS
+// =====================
+const NOMBRE_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+function fParse(f) { const p = f.split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+function fISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function sumarDias(f, n) { const d = fParse(f); d.setDate(d.getDate() + n); return fISO(d); }
+function diaSemana(f) { return fParse(f).getDay(); }
+function fechaCorta(f) { const p = f.split('-'); return `${NOMBRE_DIA[diaSemana(f)].toLowerCase()} ${p[2]}/${p[1]}`; }
+const esFecha = f => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && !Number.isNaN(fParse(f).getTime());
+const horaCorta = h => (h ? String(h).slice(0, 5) : '');                       // "20:15:00" → "20:15"
+const horaDe = ts => { const d = new Date(ts); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const diaDe = ts => fISO(new Date(ts));                                          // el día en que se hizo
+
+// =====================
+// LOGIN / SESIÓN
+// =====================
+async function login() {
+  const email = $('inp-user').value.trim();
+  const pass = $('inp-pass').value;
+  const btn = $('btn-login');
+  btn.innerHTML = '<div class="loading"></div> Ingresando...';
+  btn.disabled = true;
+  try {
+    const res = await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: pass })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.access_token) { mostrarErrorLogin('Usuario o contraseña incorrectos'); return; }
+
+    // select=* : si todavía no se corrió el SQL, los permisos nuevos no existen y no se rompe el ingreso
+    const rolRes = await fetchConRenovacion(
+      `${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${data.user.id}&select=*`,
+      { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${data.access_token}` } }
+    );
+    const rolData = await rolRes.json();
+    if (!Array.isArray(rolData) || rolData.length === 0 || !rolData[0].activo) { mostrarErrorLogin('Usuario sin acceso al sistema.'); return; }
+
+    const r = rolData[0];
+    usuarioActual = {
+      user_id: data.user.id,
+      nombre: r.nombre,
+      rol: r.rol,
+      agencia_id: r.agencia_id || '670-00',
+      puede_usar_recordatorios: r.puede_usar_recordatorios === true,
+      email,
+      token: data.access_token,
+      refreshToken: data.refresh_token
+    };
+    iniciarRenovacionSesion();
+    $('login-wrap').style.display = 'none';
+    $('app').style.display = 'flex';
+    $('chip-user').textContent = usuarioActual.nombre + (usuarioActual.rol === 'superadmin' ? ' ⬟' : '');
+
+    // Si la base todavía no tiene el permiso de Recordatorios, falta correr el archivo
+    if (!('puede_usar_recordatorios' in r)) { mostrarSolo('falta-sql'); btn.innerHTML = 'Ingresar'; btn.disabled = false; return; }
+    // El Superadmin entra siempre. Los de nivel 2, con el permiso.
+    const puedeUsar = usuarioActual.rol === 'superadmin' || (usuarioActual.rol === 'admin' && usuarioActual.puede_usar_recordatorios);
+    mostrarSolo(puedeUsar ? 'cargando' : 'sin-permiso');
+    if (puedeUsar) await initApp();
+  } catch (e) {
+    console.error(e);
+    mostrarErrorLogin('Ocurrió un error de conexión.');
+  }
+  btn.innerHTML = 'Ingresar';
+  btn.disabled = false;
+}
+function mostrarErrorLogin(msg) {
+  const err = $('login-error');
+  err.textContent = msg;
+  err.style.display = 'block';
+  $('btn-login').innerHTML = 'Ingresar';
+  $('btn-login').disabled = false;
+}
+let renovacionSesionTimer = null;
+function iniciarRenovacionSesion() {
+  if (renovacionSesionTimer) clearInterval(renovacionSesionTimer);
+  renovacionSesionTimer = setInterval(renovarSesion, 20 * 60 * 1000);
+}
+function detenerRenovacionSesion() {
+  if (renovacionSesionTimer) { clearInterval(renovacionSesionTimer); renovacionSesionTimer = null; }
+}
+async function renovarSesion() {
+  if (!usuarioActual || !usuarioActual.refreshToken) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: usuarioActual.refreshToken })
+    });
+    const data = await res.json();
+    if (res.ok && data.access_token) {
+      usuarioActual.token = data.access_token;
+      usuarioActual.refreshToken = data.refresh_token || usuarioActual.refreshToken;
+    }
+  } catch (e) { console.error('Error de red al renovar la sesión', e); }
+}
+async function fetchConRenovacion(url, opciones) {
+  let res = await fetch(url, opciones);
+  if (res.status === 401 && usuarioActual?.refreshToken) {
+    await renovarSesion();
+    res = await fetch(url, { ...opciones, headers: { ...(opciones.headers || {}), 'Authorization': `Bearer ${usuarioActual.token}` } });
+  }
+  return res;
+}
+async function logout() {
+  detenerRenovacionSesion();
+  if (usuarioActual && usuarioActual.token) {
+    await fetchConRenovacion(`${SUPABASE_URL}/auth/v1/logout`, {
+      method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` }
+    }).catch(() => {});
+  }
+  usuarioActual = null;
+  // Se olvida todo lo que se trajo
+  R.sesion++; R.cargado = false; R.cargando = null; R.faltaSQL = false; R.error = null; R.lista = []; R.hechos = null; R.verHechos = false; R.ocupado = false; R.firma = '';
+  cerrarEditar();
+  ['n-campos', 'r-lista', 'h-lista', 'r-cuantos'].forEach(x => { $(x).textContent = ''; });
+  $('h-lista').style.display = 'none'; $('h-flecha').textContent = '▸'; $('h-boton').setAttribute('aria-expanded', 'false');
+  mostrarSolo('');
+  $('login-wrap').style.display = 'flex';
+  $('app').style.display = 'none';
+  $('inp-pass').value = ''; $('inp-user').value = '';
+  $('login-error').style.display = 'none';
+}
+async function registrarActividad(accion, detalle) {
+  try {
+    const dispositivo = `${navigator.platform} — ${navigator.userAgent.split('(')[1]?.split(')')[0] || 'Desconocido'}`.substring(0, 100);
+    await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/actividad_log`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify([{ usuario: usuarioActual.nombre, accion, detalle, dispositivo }])
+    });
+  } catch (e) { console.error('No se pudo registrar actividad', e); }
+}
+
+// Llamada a la base. Si falla, tira un error con el mensaje de Supabase.
+async function api(ruta, { method = 'GET', body, prefer } = {}) {
+  const headers = { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (prefer) headers['Prefer'] = prefer;
+  const res = await fetchConRenovacion(`${SUPABASE_URL}/rest/v1/${ruta}`, {
+    method, headers, body: body !== undefined ? JSON.stringify(body) : undefined
+  });
+  const txt = await res.text();
+  let data = null;
+  if (txt) { try { data = JSON.parse(txt); } catch (e) { data = null; } }
+  if (!res.ok) {
+    const err = new Error((data && (data.message || data.hint)) || `Error ${res.status}`);
+    err.status = res.status;
+    err.code = data && data.code;
+    throw err;
+  }
+  return data;
+}
+// Cambios: se pide que devuelva lo que cambió, para saber si de verdad se guardó
+async function apiCambiar(ruta, method, body) {
+  const filas = await api(ruta, { method, body, prefer: 'return=representation' });
+  if (!Array.isArray(filas) || filas.length === 0) {
+    const err = new Error('No se guardó');
+    err.code = 'sin-filas';
+    throw err;
+  }
+  return filas;
+}
+function textoError(e) {
+  if (!e) return 'error desconocido';
+  if (e.code === 'sin-filas') return 'no tenés permiso para cambiar esto (o ya no existe: tocá 🔄 Actualizar)';
+  if ((e.code === '42501' || e.status === 403) && e.message && !/row-level security/i.test(e.message)) return e.message;
+  if (e.code === '42501' || e.status === 403) return 'no tenés permiso para cambiar esto (o ya no existe: tocá 🔄 Actualizar)';
+  if (e.code === '23514') return e.message && !/violates check constraint/i.test(e.message) ? e.message : 'algún dato no es válido';
+  if (e instanceof TypeError) return 'sin conexión';
+  return e.message || 'error desconocido';
+}
+function errorGuardar(e) { console.error(e); showToast('❌ No se pudo guardar: ' + textoError(e), 'err'); }
+function esFaltaSQL(e) { return !!e && (e.status === 404 || ['42P01', 'PGRST205', 'PGRST202', '42883', '42703'].includes(e.code)); }
+function mostrarSolo(id) {
+  ['sin-permiso', 'falta-sql', 'error-carga', 'cargando', 'contenido'].forEach(x => { $(x).style.display = x === id ? 'block' : 'none'; });
+}
+
+// =====================
+// DATOS
+// =====================
+const R = {
+  sesion: 0,            // cambia al salir: lo que llegue después de salir no se usa
+  cargado: false,
+  cargando: null,
+  faltaSQL: false,
+  error: null,
+  lista: [],            // los pendientes
+  hechos: null,         // los últimos hechos (se traen al abrir esa parte)
+  verHechos: false,
+  ocupado: false,
+  editando: null,       // el que se está cambiando
+  firma: '',            // lo que está dibujado (para no volver a dibujar si no cambió nada)
+  ultimaCarga: 0
+};
+const TOPE_HECHOS = 50;
+const hoyISO = () => fISO(new Date());
+// Cuándo avisa ese día a esa hora (la agencia está en la Argentina; la compu también)
+const momento = (f, h) => { const d = fParse(f), p = (h || '00:00').split(':').map(Number); d.setHours(p[0], p[1], 0, 0); return d.getTime(); };
+const vence = x => (x.avisa_en ? Date.parse(x.avisa_en) : null);
+const REPITE = [['', 'No se repite'], ['dia', 'Todos los días'], ['lun_vie', 'De lunes a viernes'], ['lun_sab', 'De lunes a sábado'], ['semana', 'Todas las semanas'], ['mes', 'Todos los meses'], ['anio', 'Todos los años']];
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function textoRepite(k, f) {
+  if (k === 'semana' && f) return `todos los ${NOMBRE_DIA[diaSemana(f)].toLowerCase().replace(/^(s[áa]bado|domingo)$/, '$1s')}`;
+  if (k === 'mes' && f) return `el ${Number(f.slice(8))} de cada mes`;
+  if (k === 'anio' && f) return `cada ${Number(f.slice(8))} de ${MESES[Number(f.slice(5, 7)) - 1]}`;
+  const e = REPITE.find(x => x[0] === k);
+  return e && k ? e[1].toLowerCase() : '';
+}
+// "hoy", "mañana", "ayer" o "lunes 04/01" (con el año, si no es este)
+function diaTexto(f) {
+  const h = hoyISO();
+  if (f === h) return 'hoy';
+  if (f === sumarDias(h, 1)) return 'mañana';
+  if (f === sumarDias(h, -1)) return 'ayer';
+  return fechaCorta(f) + (f.slice(0, 4) !== h.slice(0, 4) && Math.abs(fParse(f) - fParse(h)) > 180 * 864e5 ? '/' + f.slice(0, 4) : '');
+}
+const cuandoTexto = (f, h) => diaTexto(f) + (h ? ` a las ${horaCorta(h)}` : '');
+const avisaEl = (f, h) => cuandoTexto(f, h).replace(/^(?!hoy|mañana|ayer)/, 'el ');   // "Avisa el lunes 04/01 a las 10:30"
+
+const PENDIENTES = () => `recordatorios?agencia_id=eq.${agq()}&hecho_en=is.null&select=*&order=avisa_en.asc.nullslast,id.asc`;
+async function cargarTodo() {
+  const ses = R.sesion;
+  try {
+    const filas = await api(PENDIENTES());
+    if (ses !== R.sesion) return;
+    R.lista = filas || [];
+    R.cargado = true; R.faltaSQL = false; R.error = null; R.ultimaCarga = Date.now();
+  } catch (e) {
+    if (ses !== R.sesion) return;
+    console.error(e);
+    if (esFaltaSQL(e)) { R.faltaSQL = true; R.error = null; } else { R.faltaSQL = false; R.error = e; }
+  }
+}
+function asegurarCarga() {
+  if (!R.cargando) R.cargando = cargarTodo().finally(() => { R.cargando = null; });
+  return R.cargando;
+}
+async function initApp() {
+  const ses = R.sesion;
+  mostrarSolo('cargando');
+  await asegurarCarga();
+  if (ses !== R.sesion || !usuarioActual) return;
+  if (R.faltaSQL) { mostrarSolo('falta-sql'); return; }
+  if (R.error) { $('error-carga-texto').textContent = textoError(R.error); mostrarSolo('error-carga'); return; }
+  mostrarSolo('contenido');
+  $('n-campos').innerHTML = camposHTML('n', {});
+  cambio('n');
+  R.firma = '';
+  pintar();
+  $('n-texto').focus();
+}
+async function actualizar(callado = false) {
+  if (R.ocupado || !R.cargado) return;
+  const ses = R.sesion;
+  await asegurarCarga();
+  if (ses !== R.sesion) return;
+  if (R.error || R.faltaSQL) { if (!callado) showToast('❌ No se pudo actualizar: ' + textoError(R.error), 'err'); return; }
+  if (R.verHechos) await traerHechos();
+  if (ses !== R.sesion) return;
+  pintar();
+  if (!callado) showToast('✅ Lista al día');
+}
+// Cada medio minuto: si llegó la hora de algo o cambió el día, se vuelve a dibujar; y cada 2 minutos se trae lo que anotaron los demás
+setInterval(() => {
+  if (!usuarioActual || !R.cargado || R.ocupado || document.visibilityState !== 'visible') return;
+  cambio('n');
+  if (R.editando) cambio('e');
+  if (Date.now() - R.ultimaCarga > 2 * 60 * 1000) { R.ultimaCarga = Date.now(); actualizar(true); } else pintar();
+}, 30 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && usuarioActual && R.cargado && Date.now() - R.ultimaCarga > 60 * 1000) { R.ultimaCarga = Date.now(); actualizar(true); }
+});
+// Lo que se marca o se pospone desde el cartel
+window.addEventListener('recordatorios-cambio', () => { if (usuarioActual && R.cargado) actualizar(true); });
+
+// =====================
+// ANOTAR Y CAMBIAR (los mismos campos arriba, "n", y en la ventana de cambiar, "e")
+// =====================
+function camposHTML(p, x) {
+  const puedePrivado = p === 'n' || x.creado_id === usuarioActual.user_id;
+  return `<input class="form-input r-texto" id="${p}-texto" maxlength="300" autocomplete="off" placeholder="¿Qué hay que recordar?" value="${esc(x.texto || '')}"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();${p === 'n' ? 'anotar()' : 'guardarCambio()'};}">
+    <div class="r-detalle" id="${p}-caja-detalle"${x.detalle ? '' : ' style="display:none;"'}><textarea class="form-input" id="${p}-detalle" maxlength="1000" placeholder="Detalle (si hace falta)">${esc(x.detalle || '')}</textarea></div>
+    <div class="r-cuando">
+      <button type="button" class="filtro" id="${p}-hoy" onclick="ponerDia('${p}', 0)">Hoy</button>
+      <button type="button" class="filtro" id="${p}-manana" onclick="ponerDia('${p}', 1)">Mañana</button>
+      <input type="date" class="form-input" id="${p}-fecha" title="El día" aria-label="El día" min="2020-01-01" max="2100-12-31" value="${esc(x.fecha || '')}" oninput="cambio('${p}')">
+      <input type="time" class="form-input" id="${p}-hora" title="La hora" aria-label="La hora" value="${esc(horaCorta(x.hora))}" oninput="cambioHora('${p}')">
+      <button type="button" class="btn-txt" id="${p}-sin" onclick="sinDia('${p}')" title="Sacar el día y la hora: queda en la lista y no avisa">✕ Sin día</button>
+      <select class="form-input" id="${p}-repite" aria-label="Se repite" onchange="cambio('${p}')">${REPITE.map(([k, t]) => `<option value="${k}"${(x.repite || '') === k ? ' selected' : ''}>${k ? '🔁 ' : ''}${t}</option>`).join('')}</select>
+    </div>
+    <div class="r-pie">
+      ${puedePrivado ? `<label class="chk" title="No lo ven los demás"><input type="checkbox" id="${p}-privado"${x.privado ? ' checked' : ''}> 🔒 Solo para mí</label>` : ''}
+      <button type="button" class="btn-txt" id="${p}-mas" onclick="verDetalle('${p}')"${x.detalle ? ' style="display:none;"' : ''}>＋ Detalle</button>
+      <div class="r-avisa" id="${p}-avisa"></div>
+      ${p === 'n' ? '<button class="btn btn-primary" id="n-guardar" onclick="anotar()">Anotar</button>'
+    : '<button class="btn btn-ghost btn-chico" onclick="cerrarEditar()">Cancelar</button><button class="btn btn-primary btn-chico" id="e-guardar" onclick="guardarCambio()">Guardar</button>'}
+    </div>`;
+}
+function verDetalle(p) { $(p + '-caja-detalle').style.display = ''; $(p + '-mas').style.display = 'none'; $(p + '-detalle').focus(); }
+function ponerDia(p, n) { $(p + '-fecha').value = sumarDias(hoyISO(), n); cambio(p); if (!$(p + '-hora').value) $(p + '-hora').focus(); }
+function sinDia(p) { $(p + '-fecha').value = ''; $(p + '-hora').value = ''; $(p + '-repite').value = ''; cambio(p); }
+// Si se pone la hora sin el día: hoy; y si hoy esa hora ya pasó, mañana (se ve abajo)
+function cambioHora(p) {
+  const h = $(p + '-hora').value;
+  if (h && !$(p + '-fecha').value) $(p + '-fecha').value = momento(hoyISO(), h) > Date.now() ? hoyISO() : sumarDias(hoyISO(), 1);
+  cambio(p);
+}
+function leer(p) {
+  const priv = $(p + '-privado');
+  return {
+    texto: $(p + '-texto').value.replace(/\s+/g, ' ').trim(),
+    detalle: $(p + '-detalle').value.trim() || null,
+    fecha: $(p + '-fecha').value || null,
+    hora: $(p + '-hora').value || null,
+    repite: $(p + '-repite').value || null,
+    ...(priv ? { privado: priv.checked } : {})
+  };
+}
+const aMedias = p => $(p + '-fecha').validity.badInput || $(p + '-hora').validity.badInput;   // escrito a medias
+// Lo que está mal de cuándo avisar (vacío: está bien). Al cambiar uno viejo sin tocar el día ni la hora, no se controla que haya pasado.
+function malCuando(p, c) {
+  if (aMedias(p)) return 'El día o la hora están incompletos.';
+  if (c.fecha && (!esFecha(c.fecha) || c.fecha < '2020-01-01' || c.fecha > '2100-12-31')) return 'Revisá el día.';
+  if (c.hora && !c.fecha) return 'Falta el día.';
+  if (c.repite && !c.fecha) return 'Para que se repita, elegí desde qué día.';
+  const o = R.editando;
+  if (p === 'e' && o && c.fecha === o.fecha && horaCorta(c.hora) === horaCorta(o.hora)) return '';
+  if (c.fecha && c.fecha < hoyISO()) return 'Ese día ya pasó.';
+  if (c.fecha && c.hora && momento(c.fecha, c.hora) < Date.now() - 60 * 1000) return 'Esa hora ya pasó.';
+  return '';
+}
+// Abajo de los campos: cuándo va a avisar
+function cambio(p) {
+  const el = $(p + '-avisa');
+  if (!el) return;
+  const c = leer(p), hoy = hoyISO(), mal = malCuando(p, c);
+  $(p + '-hoy').classList.toggle('activa', c.fecha === hoy);
+  $(p + '-manana').classList.toggle('activa', c.fecha === sumarDias(hoy, 1));
+  $(p + '-sin').style.display = c.fecha || c.hora || aMedias(p) ? '' : 'none';
+  let t, clase = 'si';
+  const rep = c.repite ? ` Se repite ${textoRepite(c.repite, c.fecha)}.` : '';
+  if (mal) { t = '⚠️ ' + mal; clase = 'mal'; }
+  else if (!c.fecha) { t = 'Sin día ni hora: queda en la lista, pero no avisa.'; clase = 'ojo'; }
+  else if (c.hora) t = `⏰ Avisa ${avisaEl(c.fecha, c.hora)}.` + rep;
+  else if (c.fecha <= hoy) { t = 'Sin hora: el cartel aparece enseguida y queda hasta que se marque como hecho.' + rep; clase = 'ojo'; }
+  else t = `⏰ Avisa ${avisaEl(c.fecha)}, apenas se abra el sistema.` + rep;
+  if (el.textContent !== t) el.textContent = t;
+  el.className = 'r-avisa ' + clase;
+}
+// Si avisa ya (o en un ratito), que el cartel se entere sin esperar a la revisión de cada minuto
+function siAvisaYa(x) { if (vence(x) !== null && vence(x) < Date.now() + 3 * 60 * 1000 && window.recordatoriosPedir) recordatoriosPedir(); }
+
+async function anotar() {
+  if (R.ocupado || !R.cargado) return;
+  const c = leer('n'), mal = malCuando('n', c);
+  if (!c.texto) { showToast('Escribí qué hay que recordar', 'err'); $('n-texto').focus(); return; }
+  if (mal) { showToast('❌ ' + mal, 'err'); return; }
+  const ses = R.sesion, btn = $('n-guardar');
+  R.ocupado = true; btn.disabled = true;
+  try {
+    const x = (await apiCambiar('recordatorios', 'POST', [{ agencia_id: AG(), ...c }]))[0];
+    if (ses !== R.sesion) return;
+    R.lista.push(x);
+    $('n-campos').innerHTML = camposHTML('n', {});
+    cambio('n');
+    showToast('✅ Anotado' + (x.fecha ? `: avisa ${x.hora || x.fecha > hoyISO() ? avisaEl(x.fecha, x.hora) : 'ahora'}` : ' (sin aviso)'));
+    siAvisaYa(x);
+  } catch (e) { if (ses === R.sesion) errorGuardar(e); }
+  finally { if (ses === R.sesion) { R.ocupado = false; if ($('n-guardar')) $('n-guardar').disabled = false; } }
+  if (ses !== R.sesion) return;
+  pintar();
+  $('n-texto').focus();
+}
+function editar(id) {
+  const x = R.lista.find(y => y.id === id);
+  if (!x || R.ocupado) return;
+  R.editando = x;
+  $('e-campos').innerHTML = camposHTML('e', x);
+  $('e-error').style.display = 'none';
+  cambio('e');
+  $('modal-editar').style.display = 'flex';
+  $('e-texto').focus();
+}
+function cerrarEditar() { R.editando = null; $('modal-editar').style.display = 'none'; $('e-campos').innerHTML = ''; }
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && R.editando && !R.ocupado) cerrarEditar(); });
+async function guardarCambio() {
+  const x = R.editando;
+  if (!x || R.ocupado) return;
+  const c = leer('e'), mal = !c.texto ? 'Escribí qué hay que recordar.' : malCuando('e', c), err = $('e-error');
+  if (mal) { err.textContent = mal; err.style.display = 'block'; return; }
+  // Solo lo que cambió (así no se pisa lo que otro haya cambiado, ni se pierde el "pospuesto")
+  const antes = { texto: x.texto, detalle: x.detalle, fecha: x.fecha, hora: horaCorta(x.hora) || null, repite: x.repite, privado: x.privado }, cambios = {};
+  Object.keys(c).forEach(k => { if (c[k] !== antes[k]) cambios[k] = c[k]; });
+  if (!Object.keys(cambios).length) { cerrarEditar(); return; }
+  const ses = R.sesion;
+  R.ocupado = true; $('e-guardar').disabled = true; err.style.display = 'none';
+  let ok = false;
+  try {
+    const y = (await apiCambiar(`recordatorios?id=eq.${x.id}&hecho_en=is.null`, 'PATCH', cambios))[0];
+    if (ses !== R.sesion) return;
+    if (y.avisa_en !== x.avisa_en && x.avisa_en && window.recordatoriosResuelto) recordatoriosResuelto(x);   // el aviso de antes ya no va
+    R.lista = R.lista.filter(z => z.id !== x.id).concat(y);
+    ok = true;
+    showToast('✅ Guardado');
+    if (window.recordatoriosPedir) recordatoriosPedir();
+  } catch (e) {
+    if (ses !== R.sesion) return;
+    console.error(e);
+    err.textContent = 'No se guardó: ' + (e.code === 'sin-filas' ? 'ya lo hicieron o lo borraron desde otra computadora. Cerrá esta ventana y tocá 🔄 Actualizar.' : textoError(e));
+    err.style.display = 'block';
+  } finally { if (ses === R.sesion) { R.ocupado = false; if ($('e-guardar')) $('e-guardar').disabled = false; } }
+  if (ok) cerrarEditar();
+  pintar();
+}
+
+// =====================
+// HECHO, POSPONER Y BORRAR
+// =====================
+async function accion(hacer) {
+  if (R.ocupado) return;
+  const ses = R.sesion;
+  R.ocupado = true; pintar();
+  let recargar = false;
+  try { recargar = await hacer(ses); } catch (e) { if (ses === R.sesion) errorGuardar(e); }
+  if (ses !== R.sesion) return;
+  R.ocupado = false;
+  if (recargar) await actualizar(true); else { if (R.verHechos) await traerHechos(); if (ses === R.sesion) pintar(); }
+}
+const rpc = (f, body) => api('rpc/' + f, { method: 'POST', body });
+function yaNoEsta(r) {
+  showToast(r.estado === 'ya' ? `Ya lo había marcado ${r.por || 'otra persona'}. Actualicé la lista.` : 'Ese recordatorio ya no está. Actualicé la lista.', 'err');
+  return true;
+}
+function marcarHecho(id) {
+  const x = R.lista.find(y => y.id === id);
+  if (!x) return;
+  accion(async ses => {
+    const r = await rpc('recordatorio_hecho', { p_id: id, p_hecho: true });
+    if (ses !== R.sesion) return false;
+    if (x.avisa_en && window.recordatoriosResuelto) recordatoriosResuelto(x);
+    if (r.estado !== 'hecho') return yaNoEsta(r);
+    R.lista = R.lista.filter(y => y.id !== id);
+    if (r.siguiente) R.lista.push(r.siguiente);
+    showToast('✅ Hecho' + (r.siguiente ? `. El próximo: ${cuandoTexto(r.siguiente.fecha, r.siguiente.hora)}` : ''));
+    return false;
+  });
+}
+function posponer(id, cuanto) {
+  const x = R.lista.find(y => y.id === id);
+  if (!x || !cuanto) return;
+  accion(async ses => {
+    const r = await rpc('recordatorio_posponer', { p_id: id, p_cuanto: cuanto });
+    if (ses !== R.sesion) return false;
+    if (x.avisa_en && window.recordatoriosResuelto) recordatoriosResuelto(x);
+    if (r.estado !== 'pospuesto') return yaNoEsta(r);
+    R.lista = R.lista.filter(y => y.id !== id).concat(r.fila);
+    showToast(`⏳ Avisa de nuevo ${textoPospuesto(r.fila)}`);
+    return false;
+  });
+}
+function volver(id) {
+  const x = (R.hechos || []).find(y => y.id === id);
+  if (!x) return;
+  accion(async ses => {
+    const r = await rpc('recordatorio_hecho', { p_id: id, p_hecho: false });
+    if (ses !== R.sesion) return false;
+    if (r.estado === 'siguio') { showToast('Ese se repite y el próximo ya está hecho: no hace falta volverlo a pendientes.', 'err'); return false; }
+    if (r.estado !== 'pendiente') return yaNoEsta(r);
+    if (window.recordatoriosVolvio && r.fila.avisa_en) recordatoriosVolvio(r.fila);
+    R.lista = R.lista.filter(y => y.id !== id && y.id !== r.sacado).concat(r.fila);
+    showToast('↩ Volvió a pendientes');
+    if (window.recordatoriosPedir) recordatoriosPedir();
+    return false;
+  });
+}
+async function borrar(id) {
+  const x = R.lista.find(y => y.id === id);
+  if (!x || R.ocupado) return;
+  if (!(await dialogo({ titulo: 'Borrar', texto: `«${x.texto}»${x.repite ? `\nSe repite (${textoRepite(x.repite, x.ancla || x.fecha)}): si lo borrás, no avisa más.` : ''}`, aceptar: 'Borrar', peligro: true }))) return;
+  accion(async ses => {
+    try { await apiCambiar(`recordatorios?id=eq.${id}&hecho_en=is.null`, 'DELETE'); }
+    catch (e) { if (e.code !== 'sin-filas' || ses !== R.sesion) throw e; return yaNoEsta({}); }
+    if (ses !== R.sesion) return false;
+    if (x.avisa_en && window.recordatoriosResuelto) recordatoriosResuelto(x);
+    R.lista = R.lista.filter(y => y.id !== id);
+    showToast('🗑 Borrado');
+    if (!x.privado) registrarActividad('Recordatorios', `Borró «${x.texto}»${x.creado_por ? ` (lo había anotado ${x.creado_por})` : ''}`);
+    return false;
+  });
+}
+
+// =====================
+// LA LISTA
+// =====================
+const textoPospuesto = x => { const d = new Date(x.pospuesto); return cuandoTexto(fISO(d), x.hora || d.getHours() || d.getMinutes() ? horaDe(d) : null); };
+// Para ordenar y agrupar: el día en que avisa (contando lo pospuesto)
+const diaDeAviso = x => (vence(x) === null ? null : fISO(new Date(vence(x))));
+function pintar() {
+  if (!R.cargado || !usuarioActual) return;
+  const ahora = Date.now(), hoy = hoyISO(), man = sumarDias(hoy, 1);
+  const orden = (a, b) => (vence(a) === null ? Infinity : vence(a)) - (vence(b) === null ? Infinity : vence(b)) || a.id - b.id;
+  const l = R.lista.slice().sort((a, b) => (vence(a) === null && vence(b) === null ? a.id - b.id : orden(a, b)));
+  const grupos = [['ya', '🔔 Ahora', x => vence(x) !== null && vence(x) <= ahora], ['', 'Hoy', x => diaDeAviso(x) === hoy], ['', 'Mañana', x => diaDeAviso(x) === man],
+    ['', 'Más adelante', x => vence(x) !== null], ['', 'Sin día', () => true]];
+  const puestos = new Set();
+  let h = '';
+  grupos.forEach(([clase, titulo, va]) => {
+    const del = l.filter(x => !puestos.has(x.id) && va(x));
+    if (!del.length) return;
+    del.forEach(x => puestos.add(x.id));
+    h += `<div class="g-tit ${clase}">${titulo} <small>${del.length}</small></div>` + del.map(x => fila(x, clase === 'ya')).join('');
+  });
+  if (!l.length) h = '<div class="vacio">No hay nada pendiente. Anotá arriba lo que quieras recordar.</div>';
+  const hh = R.verHechos ? hechosHTML() : '';
+  const firma = h + '\u0001' + hh;
+  if (firma === R.firma) return;       // no cambió nada: no se vuelve a dibujar (no se pierde un clic a medio hacer)
+  R.firma = firma;
+  $('r-cuantos').textContent = l.length ? `· ${l.length}` : '';
+  $('r-lista').innerHTML = h;
+  $('h-lista').innerHTML = hh;
+}
+function fila(x, ya) {
+  const info = [], d = R.ocupado ? ' disabled' : '';
+  if (x.fecha || x.pospuesto) {
+    const atrasado = ya && diaDeAviso(x) < hoyISO();
+    info.push(`<span class="etiq ${ya ? 'etiq-rojo' : 'etiq-oro'}">⏰ ${atrasado ? 'era ' : ''}${esc(x.pospuesto ? textoPospuesto(x) : cuandoTexto(x.fecha, x.hora))}</span>`);
+  }
+  if (x.pospuesto) info.push('<span class="etiq">⏳ pospuesto</span>');
+  if (x.repite) info.push(`<span class="etiq">🔁 ${esc(textoRepite(x.repite, x.ancla || x.fecha))}</span>`);
+  if (x.privado) info.push('<span class="etiq">🔒 solo vos</span>');
+  if (x.creado_por && !x.privado) info.push(`<span>lo anotó ${esc(x.creado_por)}</span>`);
+  return `<div class="rec${ya ? ' ya' : ''}" data-id="${x.id}">
+    <button class="redondo" title="Marcar como hecho" aria-label="Marcar como hecho: ${esc(x.texto)}" onclick="marcarHecho(${x.id})"${d}>✓</button>
+    <div class="rec-c"><div class="rec-t">${esc(x.texto)}</div>${x.detalle ? `<div class="rec-d">${esc(x.detalle)}</div>` : ''}<div class="rec-i">${info.join('')}</div></div>
+    <div class="acciones">${ya ? `<select class="btn-txt" title="Posponer" aria-label="Posponer" onchange="posponer(${x.id}, this.value)"${d}><option value="">⏳ Posponer</option><option value="10m">10 minutos</option><option value="1h">1 hora</option><option value="manana">Mañana</option></select>` : ''}
+      <button class="btn-ico" title="Cambiar" onclick="editar(${x.id})"${d}>✏️</button><button class="btn-ico" title="Borrar" onclick="borrar(${x.id})"${d}>🗑</button></div>
+  </div>`;
+}
+// Los hechos: los últimos, quién y cuándo
+async function traerHechos() {
+  const ses = R.sesion;
+  try {
+    const filas = await api(`recordatorios?agencia_id=eq.${agq()}&hecho_en=not.is.null&select=*&order=hecho_en.desc,id.desc&limit=${TOPE_HECHOS}`);
+    if (ses === R.sesion) R.hechos = filas || [];
+  } catch (e) { if (ses === R.sesion) { console.error(e); R.hechos = R.hechos || []; showToast('❌ No se pudieron traer los hechos: ' + textoError(e), 'err'); } }
+}
+async function verHechos() {
+  R.verHechos = !R.verHechos;
+  $('h-lista').style.display = R.verHechos ? '' : 'none';
+  $('h-flecha').textContent = R.verHechos ? '▾' : '▸';
+  $('h-boton').setAttribute('aria-expanded', String(R.verHechos));
+  if (R.verHechos) { R.hechos = null; pintar(); await traerHechos(); }
+  pintar();
+}
+function hechosHTML() {
+  if (!R.hechos) return '<div class="vacio">Cargando…</div>';
+  if (!R.hechos.length) return '<div class="vacio">Todavía no hay ninguno hecho.</div>';
+  return R.hechos.map(x => `<div class="rec hecho" data-hecho="${x.id}"><button class="redondo" disabled tabindex="-1" aria-hidden="true">✓</button>
+    <div class="rec-c"><div class="rec-t">${esc(x.texto)}</div><div class="rec-i"><span class="quien">✔ ${esc(x.hecho_por || '?')} · ${esc(cuandoTexto(diaDe(x.hecho_en), horaDe(x.hecho_en)))}</span>${x.repite ? `<span class="etiq">🔁 ${esc(textoRepite(x.repite, x.ancla || x.fecha))}</span>` : ''}${x.privado ? '<span class="etiq">🔒 solo vos</span>' : ''}</div></div>
+    <div class="acciones"><button class="btn-txt" onclick="volver(${x.id})"${R.ocupado ? ' disabled' : ''}>↩ Volver a pendientes</button></div></div>`).join('')
+    + (R.hechos.length >= TOPE_HECHOS ? `<div class="ayuda" style="margin-top:10px;">Se ven los últimos ${TOPE_HECHOS}.</div>` : '');
+}
+
+// =====================
+// VENTANA PARA CONFIRMAR
+// =====================
+function dialogo({ titulo, texto, aceptar = 'Aceptar', peligro = false }) {
+  return new Promise(resolver => {
+    const fondo = $('modal'), ok = $('modal-aceptar'), no = $('modal-cancelar');
+    $('modal-titulo').textContent = titulo || '';
+    $('modal-texto').textContent = texto || '';
+    ok.textContent = aceptar;
+    ok.className = 'btn btn-chico ' + (peligro ? 'btn-danger' : 'btn-primary');
+    fondo.style.display = 'flex';
+    const cerrar = r => {
+      fondo.style.display = 'none';
+      ok.onclick = no.onclick = fondo.onclick = null;
+      document.removeEventListener('keydown', teclas);
+      resolver(r);
+    };
+    const teclas = ev => { if (ev.key === 'Escape') cerrar(false); };
+    ok.onclick = () => cerrar(true);
+    no.onclick = () => cerrar(false);
+    fondo.onclick = ev => { if (ev.target === fondo) cerrar(false); };
+    document.addEventListener('keydown', teclas);
+    setTimeout(() => ok.focus(), 30);
+  });
+}
+</script>
+<script>
+// Lo de esta página para "Permisos al día" (más abajo)
+const VIGIA = {
+  pagina: 'Recordatorios',
+  columnas: 'activo,rol,agencia_id,puede_usar_recordatorios',
+  ahora: r => ({ entra: r.rol === 'superadmin' || (r.rol === 'admin' && r.puede_usar_recordatorios === true), rol: r.rol, agencia: r.agencia_id || '670-00' }),
+  antes: () => ({ rol: usuarioActual.rol, agencia: usuarioActual.agencia_id })
+};
+// =====================
+// PERMISOS AL DÍA — Cada minuto (solo con la página a la vista; si no, apenas se vuelve a ella) se revisa
+// el usuario en la base:
+//  · si lo suspendieron → se avisa y sale (al panel principal);
+//  · si le sacaron el permiso de esta página → se avisa y va al panel principal;
+//  · si le sacaron una parte (por ejemplo, "editar") o le cambiaron el nivel o la agencia → se avisa y
+//    vuelve a entrar, para que quede con los permisos nuevos;
+//  · si no cambió nada (o le dieron más permisos) → no pasa nada: no se pierde lo que se está cargando.
+// En la misma consulta viene si el Superadmin pidió actualizar las páginas (después de subir código nuevo:
+// admin → Super Admin → 🎨 Visual): abajo aparece un aviso con un botón, y a los minutos que eligió se
+// actualiza sola. También en la pantalla de ingreso. Y vienen los recordatorios que hay que avisar.
+// Es una consulta chiquita (solo las columnas que hacen falta). Lo de esta página está en VIGIA (arriba).
+// =====================
+(function () {
+  const CADA_MS = 60 * 1000;
+  const SEGUNDOS_PARA_SALIR = 10;
+  let columnas = VIGIA.columnas, ultima = 0, revisando = false, saliendo = false;
+  let conRpc = true;                    // revisar_sesion (migracion_actualizar_paginas.sql); si falta, como antes
+  let avisoVersion = null;              // el aviso de "hay una versión nueva", si ya apareció
+  const cargadaEn = Date.now();         // cuándo se abrió esta página (con el reloj de esta compu)
+  // ¿Esta página salió de la copia guardada en la compu, sin ir a buscarla a GitHub? (GitHub deja que la compu
+  // la guarde hasta 10 minutos.) Si el Superadmin pidió actualizar en ese rato, puede ser la versión vieja.
+  // Se mira cuando la página terminó de cargar (antes, el navegador todavía no tiene esos datos).
+  let deLaCopia = false;
+  let alAbrir = false;                  // la revisión de apenas se abre (solo si salió de la copia guardada)
+  // El usuario del token (para las páginas que no lo guardan aparte)
+  const usuarioDelToken = t => {
+    try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; }
+  };
+  async function revisar() {
+    if (revisando || saliendo) return;
+    const conSesion = typeof usuarioActual !== 'undefined' && !!usuarioActual && !!usuarioActual.token;
+    if (!conSesion && !conRpc) return;   // en el ingreso, solo se revisa la versión (y eso necesita el SQL)
+    revisando = true;
+    ultima = Date.now();
+    const quien = conSesion ? usuarioDelToken(usuarioActual.token) : null;   // (por si justo sale uno y entra otro)
+    const primera = alAbrir;   // solo la primerísima revisión (aunque falle) cuenta como "apenas se abrió"
+    alAbrir = false;
+    try {
+      let r;
+      if (conRpc) {
+        // Una sola consulta: la hora de la base, si se pidió actualizar y (con sesión) los permisos
+        const pedir = conSesion && typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+        const res = await pedir(`${SUPABASE_URL}/rest/v1/rpc/revisar_sesion`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${conSesion ? usuarioActual.token : SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ p_columnas: VIGIA.columnas.split(',') })
+        });
+        if (res.status === 404) conRpc = false;   // falta migracion_actualizar_paginas.sql: como antes (abajo)
+        else {
+          if (!res.ok) return;   // sin conexión o la sesión venció: se prueba en el próximo minuto
+          const j = await res.json();
+          if (saliendo) return;
+          revisarVersion(j, primera);
+          if (conSesion && window.recordatoriosLlegaron) recordatoriosLlegaron(j, quien);   // ⏰ los recordatorios (más abajo)
+          if (!conSesion || typeof usuarioActual === 'undefined' || !usuarioActual) return;
+          r = j && j.usuario;
+        }
+      }
+      if (!conRpc) {
+        if (!conSesion) return;
+        const id = usuarioActual.user_id || usuarioDelToken(usuarioActual.token);
+        if (!id) return;
+        const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+        const res = await pedir(`${SUPABASE_URL}/rest/v1/usuarios_roles?user_id=eq.${encodeURIComponent(id)}&select=${columnas}`,
+          { headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}` } });
+        // Si falta alguna columna (un SQL todavía sin correr), la próxima vez se pide todo
+        if (res.status === 400 && columnas !== '*') { columnas = '*'; return; }
+        if (!res.ok) return;
+        const filas = await res.json();
+        if (saliendo || !usuarioActual) return;
+        r = Array.isArray(filas) ? filas[0] : null;
+      }
+      if (!r || r.activo !== true) { salir('suspendido'); return; }
+      const ahora = VIGIA.ahora(r), antes = VIGIA.antes();
+      if (!ahora.entra) { salir('sin-permiso'); return; }
+      const cambio = Object.keys(antes).some(k => (typeof antes[k] === 'boolean' ? antes[k] && !ahora[k] : antes[k] !== ahora[k]));
+      if (cambio) { salir('cambio'); return; }
+      if (VIGIA.alDia) VIGIA.alDia(r);   // por ejemplo, el panel principal muestra u oculta sus botones
+    } catch (e) {
+      // sin conexión: se prueba en el próximo minuto
+    } finally {
+      revisando = false;
+    }
+  }
+  // ¿El Superadmin pidió actualizar las páginas después de que se abrió esta? (con la hora de la base:
+  // no importa si el reloj de esta compu está adelantado o atrasado)
+  function revisarVersion(j, primera) {
+    if (!j || !j.pedido_en || avisoVersion) return;
+    const pedido = Date.parse(j.pedido_en), ahoraBase = Date.parse(j.ahora);
+    if (!Number.isFinite(pedido) || !Number.isFinite(ahoraBase)) return;
+    const abiertaEn = cargadaEn + (ahoraBase - Date.now());   // cuándo se abrió, en hora de la base
+    const minutos = Math.min(60, Math.max(1, Math.round(Number(j.espera_min)) || 5));
+    if (pedido > abiertaEn + 2000) { mostrarAvisoVersion(minutos); return; }
+    // Abierta poco después del pedido, pero con la copia guardada: puede ser la vieja
+    if (deLaCopia && pedido > abiertaEn - 11 * 60 * 1000) {
+      const clave = 'vigia-actualizada:' + location.pathname;
+      let ya = null;
+      try { ya = sessionStorage.getItem(clave); } catch (e) { ya = null; }
+      if (ya === String(j.pedido_en)) return;   // esta página ya se actualizó por este pedido (por si la compu insiste con la copia)
+      try { sessionStorage.setItem(clave, String(j.pedido_en)); } catch (e) { /* nada */ }
+      if (primera) { avisoVersion = true; actualizarPagina(true); }   // recién abierta: todavía no se cargó nada
+      else mostrarAvisoVersion(minutos);
+    }
+  }
+  function mostrarAvisoVersion(minutos) {
+    const vence = Date.now() + minutos * 60 * 1000;
+    const barra = document.createElement('div');
+    barra.id = 'vigia-version';
+    barra.setAttribute('role', 'status');
+    barra.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147482000;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;'
+      + 'background:#13161b;border:1px solid #f0b429;border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.55);'
+      + 'font:500 14px "DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:center;';
+    barra.innerHTML = '<span>🔄 <b>Hay una versión nueva del sistema.</b> Guardá lo que estés haciendo y tocá Actualizar. Se actualiza sola en <b id="vigia-version-cuenta"></b>.</span>'
+      + '<button id="vigia-version-boton" style="background:#f0b429;color:#000;border:0;border-radius:9px;padding:8px 16px;font:700 13.5px \'DM Sans\',system-ui,sans-serif;cursor:pointer;">Actualizar ahora</button>';
+    document.body.appendChild(barra);
+    const cuenta = () => {
+      const s = Math.max(0, Math.ceil((vence - Date.now()) / 1000));
+      document.getElementById('vigia-version-cuenta').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      return s;
+    };
+    cuenta();
+    avisoVersion = setInterval(() => { if (cuenta() <= 0) { clearInterval(avisoVersion); actualizarPagina(true); } }, 1000);
+    document.getElementById('vigia-version-boton').onclick = () => actualizarPagina(false);
+  }
+  // Vuelve a cargar la página trayendo el archivo nuevo (sin usar la copia guardada en la compu).
+  // Sola (se cumplió el tiempo): sin preguntar "¿salir sin guardar?". Con el botón: si hay algo sin
+  // guardar, la página pregunta como siempre.
+  async function actualizarPagina(sola) {
+    if (sola) window.vigiaSaliendo = true;
+    try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) { /* igual se recarga */ }
+    location.reload();
+  }
+  function salir(motivo) {
+    saliendo = true;
+    window.vigiaSaliendo = true;   // así no se pregunta "¿salir sin guardar?" (ver el principio de la página)
+    const destino = motivo === 'cambio' ? null : 'admin.html';   // null: volver a entrar a esta misma página
+    const textos = {
+      'suspendido': ['Tu usuario fue suspendido', 'El Superadmin suspendió tu usuario y se cerró la sesión. Si creés que es un error, hablá con él.', 'Aceptar'],
+      'sin-permiso': [`Ya no tenés permiso para ${VIGIA.pagina}`, 'El Superadmin te sacó ese permiso. Te llevo al panel principal.', 'Ir al panel principal'],
+      'cambio': ['Cambiaron tus permisos', `El Superadmin cambió lo que podés hacer en ${VIGIA.pagina}. Volvé a entrar para seguir con los permisos nuevos.`, 'Volver a entrar']
+    }[motivo];
+    // Se deja de ver todo lo de la página (lo que estaba cargado ya no se muestra)
+    Array.from(document.body.children).forEach(el => { el.style.display = 'none'; });
+    const caja = document.createElement('div');
+    caja.id = 'vigia-aviso';
+    caja.setAttribute('role', 'alertdialog');
+    caja.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0c0f;font-family:"DM Sans",system-ui,sans-serif;';
+    caja.innerHTML = `<div style="max-width:440px;width:100%;background:#13161b;border:1px solid #f0b429;border-radius:16px;padding:26px 24px;text-align:center;color:#e8eaf0;">
+      <div style="font-size:38px;line-height:1;margin-bottom:10px;">${motivo === 'cambio' ? '🔄' : '🔒'}</div>
+      <div id="vigia-titulo" style="font-weight:700;font-size:19px;margin-bottom:10px;"></div>
+      <div id="vigia-texto" style="font-size:14.5px;line-height:1.55;color:#c9ccd3;margin-bottom:18px;"></div>
+      <button id="vigia-boton" style="background:#f0b429;color:#000;border:0;border-radius:10px;padding:11px 22px;font:700 14.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;"></button>
+      <div id="vigia-cuenta" style="font-size:12.5px;color:#8a909b;margin-top:12px;"></div>
+    </div>`;
+    document.body.appendChild(caja);
+    caja.style.display = 'flex';
+    document.getElementById('vigia-titulo').textContent = textos[0];
+    document.getElementById('vigia-texto').textContent = textos[1];
+    document.getElementById('vigia-boton').textContent = textos[2];
+    const ir = () => {
+      try { if (typeof detenerRenovacionSesion === 'function') detenerRenovacionSesion(); } catch (e) { /* nada */ }
+      if (destino) location.href = destino; else location.reload();
+    };
+    document.getElementById('vigia-boton').onclick = ir;
+    let quedan = SEGUNDOS_PARA_SALIR;
+    const cuenta = () => { document.getElementById('vigia-cuenta').textContent = `(en ${quedan} segundos, solo)`; };
+    cuenta();
+    const t = setInterval(() => { quedan--; if (quedan <= 0) { clearInterval(t); ir(); } else cuenta(); }, 1000);
+  }
+  setInterval(() => { if (document.visibilityState === 'visible') revisar(); }, CADA_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - ultima >= CADA_MS) revisar();
+  });
+  window.revisarPermisosAhora = revisar;   // (para probarlo sin esperar el minuto)
+  function alCargar() {
+    try {
+      const n = performance.getEntriesByType('navigation')[0];
+      deLaCopia = !!n && n.responseEnd > 0 && n.transferSize === 0 && n.decodedBodySize > 0;
+    } catch (e) { deLaCopia = false; }
+    if (deLaCopia) { alAbrir = true; revisar(); }   // salió de la copia guardada: se revisa ya (una consulta chiquita)
+  }
+  if (document.readyState === 'complete') alCargar(); else window.addEventListener('load', alCargar, { once: true });
+})();
+
+// =====================
+// ⏰ RECORDATORIOS: EL CARTEL — Cuando llega la hora de algo anotado en Recordatorios, aparece abajo a la izquierda
+// en cualquier página con la sesión iniciada. Sin sonido, y sin sacar el cursor de donde se está escribiendo.
+//  · Lo que hay que avisar viene en la revisión de cada minuto ("Permisos al día", arriba), con 2 minutos de
+//    anticipación: así sale a la hora justa y no hay consultas de más (una sola, chiquita, al entrar).
+//  · Vale la hora de la base: no importa si el reloj de esta compu está adelantado o atrasado.
+//  · Si falta migracion_recordatorios.sql o no se tiene el permiso, no pasa nada.
+// Este bloque es igual en todas las páginas.
+// =====================
+(function () {
+  const GRACIA = 90 * 1000;             // lo que se acaba de resolver acá no vuelve a aparecer por una respuesta que venía en camino
+  const EN_LA_PAGINA = /\/recordatorios\.html$/.test(location.pathname);   // ahí ya se ve la lista: al entrar, el cartel va achicado
+  let quien = null, entroEn = 0, pedido = false, estreno = true, lista = [], desfase = 0, achicado = false;
+  let vistos = new Set(), resueltos = new Map(), eligiendo = null, ocupado = null, nota = null, firma = '';
+  const clave = x => x.id + '|' + Date.parse(x.avisa_en);
+  const usuarioDe = t => { try { return JSON.parse(atob(String(t).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null; } catch (e) { return null; } };
+  const sesion = () => {
+    try { return !window.vigiaSaliendo && typeof usuarioActual !== 'undefined' && usuarioActual && usuarioActual.token ? usuarioDe(usuarioActual.token) : null; } catch (e) { return null; }
+  };
+  const ahora = () => Date.now() + desfase;
+  const resuelto = x => { const t = resueltos.get(clave(x)); return t !== undefined && Date.now() - t < GRACIA; };
+  const vencidos = () => lista.filter(x => Date.parse(x.avisa_en) <= ahora() && !resuelto(x));
+
+  // Lo que llega de la base (en la revisión de cada minuto o en la consulta de al entrar)
+  function llegaron(j, de) {
+    if (!j || !Array.isArray(j.avisos) || !de || de !== sesion()) { if (j && j.avisos === null && de && de === sesion()) lista = []; pintar(); return; }
+    const b = Date.parse(j.ahora);
+    if (Number.isFinite(b)) desfase = b - Date.now();
+    lista = j.avisos;
+    pintar();
+    estreno = false;
+  }
+  async function llamar(funcion, cuerpo) {
+    const pedir = typeof fetchConRenovacion === 'function' ? fetchConRenovacion : fetch;
+    const res = await pedir(`${SUPABASE_URL}/rest/v1/rpc/${funcion}`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${usuarioActual.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo)
+    });
+    if (!res.ok) { const e = new Error('Error ' + res.status); e.status = res.status; throw e; }
+    return res.json();
+  }
+  async function pedir() {
+    const de = sesion();
+    if (!de) return;
+    // (la misma revisión de cada minuto, sin pedir permisos; si falta migracion_recordatorios.sql, no trae avisos)
+    try { llegaron(await llamar('revisar_sesion', { p_columnas: [] }), de); } catch (e) { /* sin conexión: se espera a la revisión de cada minuto */ }
+  }
+
+  // Marcar como hecho, posponer o deshacer
+  async function hacer(x, funcion, cuerpo) {
+    if (ocupado) return;
+    const de = sesion();
+    if (!de) return;
+    ocupado = x.id; nota = null; pintar();
+    try {
+      const r = await llamar(funcion, { p_id: x.id, ...cuerpo });
+      if (de !== sesion()) return;
+      if (cuerpo.p_hecho === false) {           // Deshacer
+        if (r.estado === 'pendiente') { resueltos.delete(clave(x)); if (!lista.some(y => y.id === x.id)) lista.push(x); }
+        else poner(r.estado === 'siguio' ? 'Ya no se puede deshacer: el próximo también está hecho.' : 'Ese recordatorio ya no está.', null);
+      } else {
+        resueltos.set(clave(x), Date.now());
+        eligiendo = null;
+        if (r.estado === 'hecho') poner('✓ Hecho.' + (r.siguiente ? ` El próximo: ${cuando(r.siguiente)}.` : ''), x);
+        else if (r.estado === 'pospuesto') poner(`⏳ Avisa de nuevo ${cuando(r.fila)}.`, null);
+        else if (r.estado === 'ya') poner(`Ya lo había marcado ${r.por || 'otra persona'}.`, null);
+        else poner('Ese recordatorio ya no está.', null);
+      }
+      window.dispatchEvent(new CustomEvent('recordatorios-cambio'));
+    } catch (e) {
+      if (de !== sesion()) return;
+      poner(e instanceof TypeError ? '❌ Sin conexión: no se guardó. Probá de nuevo.' : '❌ No se pudo guardar. Probá de nuevo.', null);
+    } finally {
+      ocupado = null; pintar();
+    }
+  }
+  function poner(texto, deshacer) { nota = { texto, deshacer, hasta: Date.now() + 8000 }; }
+
+  // "hoy 10:30", "mañana 10:30", "lun 04/01 10:30" (con lo pospuesto, si se pospuso)
+  const dos = n => String(n).padStart(2, '0');
+  function cuando(x) {
+    const d = x.pospuesto ? new Date(x.pospuesto) : null, a = new Date(ahora());
+    const f = d ? `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}` : x.fecha;
+    const h = d ? (x.hora || d.getHours() || d.getMinutes() ? `${dos(d.getHours())}:${dos(d.getMinutes())}` : '') : String(x.hora || '').slice(0, 5);
+    const dia = n => { const z = new Date(a.getFullYear(), a.getMonth(), a.getDate() + n); return `${z.getFullYear()}-${dos(z.getMonth() + 1)}-${dos(z.getDate())}`; };
+    const p = String(f).split('-').map(Number);
+    const et = f === dia(0) ? 'hoy' : f === dia(1) ? 'mañana' : f === dia(-1) ? 'ayer' : `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(p[0], p[1] - 1, p[2]).getDay()]} ${dos(p[2])}/${dos(p[1])}`;
+    return et + (h ? ' ' + h : '');
+  }
+
+  function crear(etiqueta, clase, texto) { const e = document.createElement(etiqueta); if (clase) e.className = clase; if (texto !== undefined) e.textContent = texto; return e; }
+  function boton(texto, clase, alTocar, titulo) {
+    const b = crear('button', 'rec-b ' + clase, texto);
+    b.type = 'button'; if (titulo) b.title = titulo;
+    b.disabled = ocupado !== null;
+    b.onclick = alTocar;
+    return b;
+  }
+  function estilos() {
+    if (document.getElementById('rec-estilos')) return;
+    const s = document.createElement('style');
+    s.id = 'rec-estilos';
+    s.textContent = `
+#rec-cartel{position:fixed;left:12px;bottom:12px;z-index:8990;width:min(340px,calc(100vw - 24px));background:#13161b;border:1px solid #f0b429;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.6);font-family:"DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:left;overflow:hidden;}
+#rec-cartel.rec-chico{width:auto;border-radius:999px;}
+#rec-cartel.rec-nuevo{animation:rec-late 1s ease-in-out 3;}
+@keyframes rec-late{50%{box-shadow:0 0 0 6px rgba(240,180,41,.35),0 10px 34px rgba(0,0,0,.6);}}
+@media (prefers-reduced-motion:reduce){#rec-cartel.rec-nuevo{animation:none;}}
+@media print{#rec-cartel{display:none !important;}}
+#rec-cartel .rec-cab{display:flex;align-items:center;gap:8px;background:#f0b429;color:#000;padding:7px 8px 7px 13px;font-weight:700;font-size:14.5px;}
+#rec-cartel .rec-cab span{flex:1;}
+#rec-cartel .rec-lista{max-height:min(52vh,430px);overflow:auto;}
+#rec-cartel .rec-item{padding:11px 13px 12px;border-bottom:1px solid #22262f;}
+#rec-cartel .rec-item:last-child{border-bottom:0;}
+#rec-cartel .rec-texto{font-size:15.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+#rec-cartel .rec-det{font-size:13px;line-height:1.4;color:#c9ccd3;margin-top:3px;white-space:pre-line;overflow-wrap:anywhere;max-height:110px;overflow:auto;}
+#rec-cartel .rec-info{font-size:12px;color:#8a909b;margin-top:4px;}
+#rec-cartel .rec-info b{color:#ff6b76;font-weight:600;}
+#rec-cartel .rec-bs{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;align-items:center;}
+#rec-cartel .rec-b{font:600 13px "DM Sans",system-ui,sans-serif;border-radius:9px;padding:8px 12px;cursor:pointer;border:1px solid #2c313c;background:#191c23;color:#e8eaf0;}
+#rec-cartel .rec-b:disabled{opacity:.55;cursor:default;}
+#rec-cartel .rec-si{background:#3ecf8e;border-color:#3ecf8e;color:#06140d;}
+#rec-cartel .rec-min{background:transparent;border:0;color:#000;font-size:19px;line-height:1;padding:3px 9px;}
+#rec-cartel .rec-pildora{border:0;background:#f0b429;color:#000;border-radius:999px;font-size:15px;font-weight:700;padding:10px 16px;}
+#rec-cartel .rec-nota{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.4;padding:9px 13px;background:#191c23;border-top:1px solid #22262f;}
+#rec-cartel .rec-nota span{flex:1;min-width:140px;}
+#rec-cartel .rec-pie{padding:8px 13px;border-top:1px solid #22262f;font-size:12.5px;}
+#rec-cartel .rec-pie a{color:#f0b429;}`;
+    document.head.appendChild(s);
+  }
+  // Arma el cartel (solo si cambió algo: así no se pierde un clic a medio hacer)
+  function pintar() {
+    let caja = document.getElementById('rec-cartel');
+    const items = quien && quien === sesion() ? vencidos() : [];
+    if (nota && (Date.now() > nota.hasta || !quien)) nota = null;
+    if (!items.length && !nota) { if (caja) caja.remove(); firma = ''; eligiendo = null; return; }
+    let nuevo = false;
+    items.forEach(x => { if (!vistos.has(clave(x))) { vistos.add(clave(x)); nuevo = true; } });
+    if (nuevo) achicado = EN_LA_PAGINA && estreno;
+    const f = JSON.stringify([items.map(x => [clave(x), x.texto, x.detalle, x.repite, x.privado, cuando(x)]), achicado, eligiendo, ocupado, nota && nota.texto]);
+    if (!caja || f !== firma || nuevo) {
+      firma = f;
+      estilos();
+      const arriba = caja && caja.querySelector('.rec-lista') ? caja.querySelector('.rec-lista').scrollTop : 0;
+      if (!caja) {
+        caja = crear('div');
+        caja.id = 'rec-cartel';
+        caja.setAttribute('role', 'status');
+        caja.addEventListener('mousedown', ev => { if (ev.target.closest('button')) ev.preventDefault(); });   // no saca el cursor de donde se escribe
+        caja.addEventListener('click', ev => ev.stopPropagation());
+        document.body.appendChild(caja);
+      }
+      caja.replaceChildren();
+      const chico = achicado && items.length > 0;
+      caja.className = (chico ? 'rec-chico' : '') + (nuevo ? ' rec-nuevo' : '');
+      if (chico) caja.appendChild(boton(`⏰ ${items.length}`, 'rec-pildora', () => { achicado = false; pintar(); }, 'Ver los recordatorios'));
+      else {
+        if (items.length) {
+          const cab = crear('div', 'rec-cab');
+          cab.appendChild(crear('span', '', items.length === 1 ? '⏰ Recordatorio' : `⏰ ${items.length} recordatorios`));
+          cab.appendChild(boton('–', 'rec-min', () => { achicado = true; eligiendo = null; pintar(); }, 'Achicar'));
+          caja.appendChild(cab);
+          const l = crear('div', 'rec-lista');
+          items.forEach(x => l.appendChild(renglon(x)));
+          caja.appendChild(l);
+          l.scrollTop = arriba;
+        }
+        if (nota) {
+          const n = crear('div', 'rec-nota'), de = nota.deshacer;
+          n.appendChild(crear('span', '', nota.texto));
+          if (de) n.appendChild(boton('Deshacer', '', () => hacer(de, 'recordatorio_hecho', { p_hecho: false })));
+          caja.appendChild(n);
+        }
+        if (items.length && !EN_LA_PAGINA) {
+          const pie = crear('div', 'rec-pie'), a = crear('a', '', 'Ver todos en Recordatorios');
+          a.href = 'recordatorios.html'; a.target = '_blank'; a.rel = 'noopener';   // en otra pestaña: acá no se pierde lo que se está haciendo
+          pie.appendChild(a);
+          caja.appendChild(pie);
+        }
+      }
+    }
+    // Si abajo está el aviso de "hay una versión nueva", queda arriba de ese aviso
+    const v = document.getElementById('vigia-version'), abajo = (v ? v.offsetHeight + 24 : 12) + 'px';
+    if (caja.style.bottom !== abajo) caja.style.bottom = abajo;
+  }
+  function renglon(x) {
+    const d = crear('div', 'rec-item');
+    d.dataset.id = x.id;
+    d.appendChild(crear('div', 'rec-texto', x.texto));
+    if (x.detalle) d.appendChild(crear('div', 'rec-det', x.detalle));
+    const info = crear('div', 'rec-info'), c = cuando(x), hoy = c.startsWith('hoy');
+    info.appendChild(crear(hoy ? 'span' : 'b', '', hoy ? c : `Atrasado: era ${c}`));
+    info.appendChild(document.createTextNode((x.creado_por ? ` · lo anotó ${x.creado_por}` : '') + (x.repite ? ' · 🔁 se repite' : '') + (x.privado ? ' · 🔒 solo vos' : '')));
+    d.appendChild(info);
+    const bs = crear('div', 'rec-bs');
+    if (eligiendo === x.id) {
+      [['10m', '10 min'], ['1h', '1 hora'], ['manana', 'Mañana']].forEach(([k, t]) => bs.appendChild(boton(t, '', () => hacer(x, 'recordatorio_posponer', { p_cuanto: k }))));
+      bs.appendChild(boton('✕', '', () => { eligiendo = null; pintar(); }, 'No posponer'));
+    } else {
+      bs.appendChild(boton('✓ Hecho', 'rec-si', () => hacer(x, 'recordatorio_hecho', { p_hecho: true })));
+      bs.appendChild(boton('⏳ Posponer', '', () => { eligiendo = x.id; pintar(); }));
+    }
+    d.appendChild(bs);
+    return d;
+  }
+
+  // Cada segundo (sin consultar nada): si entró o salió alguien, y si llegó la hora de algo
+  setInterval(() => {
+    const s = sesion();
+    if (s !== quien) {
+      quien = s; entroEn = Date.now(); pedido = false; estreno = true; lista = []; achicado = false; vistos = new Set(); resueltos = new Map(); eligiendo = null; ocupado = null; nota = null;
+    }
+    if (quien && !pedido && Date.now() - entroEn >= 1500) { pedido = true; pedir(); }
+    pintar();
+  }, 1000);
+  window.recordatoriosLlegaron = llegaron;
+  window.recordatoriosPedir = pedir;      // (la página Recordatorios, cuando se anota o se cambia algo que avisa ya)
+  window.recordatoriosResuelto = x => { resueltos.set(clave(x), Date.now()); pintar(); };
+  window.recordatoriosVolvio = x => { resueltos.delete(clave(x)); };
+})();
+
+// =====================
+// CIERRE POR FALTA DE USO (solo el Superadmin): si esta página queda 30 minutos sin que se toque nada
+// (teclado, mouse o pantalla), la sesión se cierra sola. 2 minutos antes aparece un aviso con "Sigo acá".
+// Cuenta cada página por separado: si se trabaja en otra pestaña, esta igual se cierra (así nadie puede
+// usar una sesión de Superadmin que quedó abierta). Lo que no esté guardado se pierde.
+// =====================
+(function () {
+  const MS_CIERRE = window.__cierreMs || 30 * 60 * 1000;
+  const MS_AVISO = window.__avisoMs || 2 * 60 * 1000;
+  let ultimoUso = Date.now(), aviso = null, cerrada = false, ultimoMovimiento = 0;
+  const esSuperadmin = () => {
+    try { return typeof usuarioActual !== 'undefined' && !!usuarioActual && !!usuarioActual.token && usuarioActual.rol === 'superadmin'; }
+    catch (e) { return false; }
+  };
+  function uso() {
+    if (cerrada) return;
+    ultimoUso = Date.now();
+    if (aviso) { aviso.remove(); aviso = null; }
+  }
+  ['pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach(ev => document.addEventListener(ev, uso, { passive: true, capture: true }));
+  document.addEventListener('mousemove', () => {
+    const t = Date.now();
+    if (t - ultimoMovimiento > 3000) { ultimoMovimiento = t; uso(); }
+  }, { passive: true, capture: true });
+
+  function revisarUso() {
+    if (cerrada) return;
+    if (!esSuperadmin()) { ultimoUso = Date.now(); if (aviso) { aviso.remove(); aviso = null; } return; }
+    const sinUso = Date.now() - ultimoUso;
+    if (sinUso >= MS_CIERRE) { cerrar(); return; }
+    if (sinUso >= MS_CIERRE - MS_AVISO && !aviso) mostrarAviso();
+    if (aviso) {
+      const s = Math.max(0, Math.ceil((MS_CIERRE - sinUso) / 1000));
+      const el = document.getElementById('vigia-uso-cuenta');
+      if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+  }
+  function mostrarAviso() {
+    aviso = document.createElement('div');
+    aviso.id = 'vigia-uso';
+    aviso.setAttribute('role', 'alert');
+    aviso.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:2147482500;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;'
+      + 'background:#13161b;border:1px solid #e63946;border-radius:12px;padding:10px 14px;box-shadow:0 8px 28px rgba(0,0,0,.55);'
+      + 'font:500 14px "DM Sans",system-ui,sans-serif;color:#e8eaf0;text-align:center;';
+    aviso.innerHTML = '<span>🔒 <b>Tu sesión de Superadmin se cierra en <span id="vigia-uso-cuenta"></span></b> porque no se usa. Lo que no esté guardado se pierde.</span>'
+      + '<button id="vigia-uso-boton" style="background:#f0b429;color:#000;border:0;border-radius:9px;padding:8px 16px;font:700 13.5px \'DM Sans\',system-ui,sans-serif;cursor:pointer;">Sigo acá</button>';
+    document.body.appendChild(aviso);
+    document.getElementById('vigia-uso-boton').onclick = uso;
+  }
+  async function cerrar() {
+    cerrada = true;
+    window.vigiaSaliendo = true;   // al volver a entrar, sin preguntar "¿salir sin guardar?"
+    if (aviso) { aviso.remove(); aviso = null; }
+    let token = null;
+    try { token = usuarioActual && usuarioActual.token; } catch (e) { token = null; }
+    try { if (typeof detenerRenovacionSesion === 'function') detenerRenovacionSesion(); } catch (e) { /* nada */ }
+    try { usuarioActual = null; } catch (e) { /* nada */ }
+    // Se deja de ver todo lo de la página
+    Array.from(document.body.children).forEach(el => { el.style.display = 'none'; });
+    const caja = document.createElement('div');
+    caja.id = 'vigia-cerrada';
+    caja.setAttribute('role', 'alertdialog');
+    caja.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:#0a0c0f;font-family:"DM Sans",system-ui,sans-serif;';
+    caja.innerHTML = `<div style="max-width:440px;width:100%;background:#13161b;border:1px solid #f0b429;border-radius:16px;padding:26px 24px;text-align:center;color:#e8eaf0;">
+      <div style="font-size:38px;line-height:1;margin-bottom:10px;">🔒</div>
+      <div style="font-weight:700;font-size:19px;margin-bottom:10px;">Se cerró tu sesión de Superadmin</div>
+      <div style="font-size:14.5px;line-height:1.55;color:#c9ccd3;margin-bottom:18px;">Pasaron ${Math.round(MS_CIERRE / 60000)} minutos sin usar esta página. Para seguir, volvé a entrar.</div>
+      <button id="vigia-cerrada-boton" style="background:#f0b429;color:#000;border:0;border-radius:10px;padding:11px 22px;font:700 14.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;">Volver a entrar</button>
+    </div>`;
+    document.body.appendChild(caja);
+    document.getElementById('vigia-cerrada-boton').onclick = () => location.reload();
+    // Que esa sesión ya no sirva (solo esta: las del celular u otras compus siguen)
+    if (token) {
+      try {
+        await fetch(`${SUPABASE_URL}/auth/v1/logout?scope=local`, { method: 'POST', headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${token}` } });
+      } catch (e) { /* sin conexión: igual ya no se ve nada y no se puede seguir */ }
+    }
+  }
+  setInterval(revisarUso, 5000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') revisarUso(); });
+  window.revisarUsoAhora = revisarUso;   // (para probarlo sin esperar)
+})();
+</script>
+</body>
+</html>
